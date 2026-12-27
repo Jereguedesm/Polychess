@@ -84,6 +84,7 @@ Las reglas configurables están al principio del bloque `Engine` en `index.html`
 - v6.1: escudo heráldico como logo, pantalla de inicio más grande en PC y sin textos encimados.
 - v6.2: conexión en línea con más servidores STUN y relevo TURN, mensajes de error precisos, diagnóstico de conexión y aviso para Brave.
 - v6.3: parejas del 2 contra 2 más parejas: Blanco y Rojo contra Azul y Negro.
+- v6.4: arrastrar piezas con mouse o dedo (además de tocar y tocar); galería de estilos con las seis piezas de cada uno en el color del ejército; tres estilos nuevos dibujados en SVG (geométrico, insignias, píxel).
 
 ## Pruebas
 

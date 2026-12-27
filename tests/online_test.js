@@ -107,7 +107,9 @@ function openWindow(name, url = 'http://localhost/') {
   ok(A.$('lobbyDiag').textContent.includes('jugador 1: conectada') && A.$('lobbyDiag').textContent.includes('jugador 3: conectada'), 'el anfitrión ve el estado de cada conexión entrante');
   const bs = B.d.querySelector('.seatstylepick[data-q="1"]');
   ok(bs && !B.d.querySelector('.seatstylepick[data-q="0"]'), 'cada uno elige estilo solo en sus lugares');
-  bs.value = 'letras'; bs.dispatchEvent(new B.w.Event('change')); await tick(40);
+  bs.dispatchEvent(new B.w.MouseEvent('click', { bubbles: true }));
+  ok(!B.$('styleOverlay').classList.contains('hidden') && B.d.querySelectorAll('#styleList .styleopt').length === 7, 'en la sala se abre la galería de estilos');
+  B.d.querySelector('#styleList .styleopt[data-style="letras"]').dispatchEvent(new B.w.MouseEvent('click', { bubbles: true })); await tick(40);
   ok(A.$('seats').textContent.includes('Letras'), 'el estilo elegido llega a la sala');
   ok(B.$('btnLobbyStart').classList.contains('hidden'), 'solo el anfitrión ve Empezar');
   ok(D.$('seats').textContent.includes('Dani (vos)') && D.$('seats').textContent.includes('Ana'), 'nombres en la sala');

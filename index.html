@@ -185,6 +185,24 @@
   .vnote{font-size:12px;color:var(--muted);margin:8px 2px;line-height:1.4}
   .lobbyvariant{background:var(--panel);border-radius:12px;padding:10px 12px;margin-top:12px;font-size:13px;line-height:1.4;color:#cfd5df}
   .pl small.team{color:var(--muted);margin-left:4px}
+  #board{touch-action:none;-webkit-user-select:none;user-select:none}
+  .sq.dragfrom .pc{opacity:.25}
+  .sq.dragover{outline:3px solid rgba(255,220,80,.9);outline-offset:-3px;z-index:2}
+  .dragghost{position:fixed;left:0;top:0;width:var(--cell);height:var(--cell);
+    transform:translate(-50%,-60%) scale(1.3);pointer-events:none;z-index:1000;display:flex;align-items:center;justify-content:center;
+    filter:drop-shadow(0 4px 6px rgba(0,0,0,.45))}
+  .pc.svgpc{width:88%;height:88%;display:flex;align-items:center;justify-content:center;text-shadow:none}
+  .pc.svgpc svg{width:100%;height:100%;display:block;filter:drop-shadow(0 1px 1px rgba(0,0,0,.35))}
+  .stylebtn{cursor:pointer;min-width:104px;text-align:left}
+  .widedlg{max-width:520px}
+  .styleopt{display:flex;align-items:center;gap:10px;width:100%;background:var(--panel2);border:2px solid transparent;border-radius:12px;
+    padding:8px 10px;margin-bottom:8px;cursor:pointer;color:var(--text)}
+  .styleopt.on{border-color:var(--accent)}
+  .styleopt .sname{width:92px;text-align:left;font-weight:700;font-size:14px;flex:0 0 auto}
+  .spieces{display:flex;gap:3px;flex-wrap:wrap}
+  .gcell{width:44px;height:44px;--cell:44px;display:flex;align-items:center;justify-content:center;border-radius:6px}
+  .gcell.gl{background:var(--light)} .gcell.gd{background:var(--dark)}
+  @media (max-width:520px){ .gcell{width:36px;height:36px;--cell:36px} .styleopt .sname{width:70px;font-size:13px} }
   .stylerow{display:flex;align-items:center;gap:10px;padding:5px 0}
   .stylerow .pos{width:78px;font-size:14px;color:var(--muted)}
   .stylerow .prev{width:34px;height:34px;display:flex;align-items:center;justify-content:center;--cell:34px;
@@ -407,6 +425,13 @@
 
 <div class="overlay hidden" id="promoOverlay">
   <div class="dialog"><h2>Coronación</h2><p>Elegí la pieza nueva.</p><div class="promo" id="promoChoices"></div></div>
+</div>
+<div class="overlay hidden" id="styleOverlay">
+  <div class="dialog widedlg">
+    <h2 id="styleTitle">Estilo de piezas</h2>
+    <div id="styleList"></div>
+    <button class="btn secondary" id="styleClose">Cerrar</button>
+  </div>
 </div>
 <div class="overlay hidden" id="winOverlay">
   <div class="dialog">
@@ -1049,7 +1074,8 @@ const Engine = (() => {
   let prefs = {};
   try { prefs = JSON.parse(localStorage.getItem(PREFS_KEY)) || {}; } catch (e) {}
   if (Array.isArray(prefs.colors) && prefs.colors.length === 4 && prefs.colors.every(k => PALETTE[k]) && new Set(prefs.colors).size === 4) colorSel = prefs.colors;
-  if (Array.isArray(prefs.styles) && prefs.styles.length === 4) styleSel = prefs.styles.map(x => ['clasico', 'contorno', 'fichas', 'letras'].includes(x) ? x : 'clasico');
+  const STYLE_KEYS = ['clasico', 'contorno', 'fichas', 'letras', 'geometrico', 'insignias', 'pixel'];
+  if (Array.isArray(prefs.styles) && prefs.styles.length === 4) styleSel = prefs.styles.map(x => STYLE_KEYS.includes(x) ? x : 'clasico');
   let myToken = null;
   try { myToken = localStorage.getItem(TOKEN_KEY); } catch (e) {}
   if (!myToken) { myToken = Math.random().toString(36).slice(2) + Date.now().toString(36); try { localStorage.setItem(TOKEN_KEY, myToken); } catch (e) {} }
@@ -1062,8 +1088,35 @@ const Engine = (() => {
               colors: null, started: false, hostLost: false, joinTimer: null };
 
   const colOf = q => PALETTE[(state && state.colors && state.colors[q]) || (net.colors && net.colors[q]) || DEFAULT_COLORS[q]];
-  // Estilos de piezas, a elegir por jugador antes de empezar.
-  const STYLES = { clasico: 'Clásico', contorno: 'Contorno', fichas: 'Fichas', letras: 'Letras' };
+  // Estilos de piezas, a elegir por jugador antes de empezar. Los de dibujo propio son SVG.
+  const STYLES = { clasico: 'Clásico', contorno: 'Contorno', fichas: 'Fichas', letras: 'Letras',
+                   geometrico: 'Geométrico', insignias: 'Insignias', pixel: 'Píxel' };
+  const GEO = { // figuras simples en un cuadro de 100 x 100
+    P: '<circle cx="50" cy="33" r="13"/><path d="M30 86 L70 86 L62 54 L38 54 Z"/>',
+    R: '<path d="M26 86 H74 V74 H67 V40 H76 V16 H64 V27 H56 V16 H44 V27 H36 V16 H24 V40 H33 V74 H26 Z"/>',
+    B: '<path d="M50 9 C65 24 71 42 62 60 H38 C29 42 35 24 50 9 Z"/><path d="M30 86 H70 V66 H30 Z"/>',
+    N: '<path d="M28 86 H74 V74 C74 52 70 33 56 19 L50 8 L44 21 C33 26 25 36 21 49 L31 56 L40 49 C44 54 41 62 33 74 H28 Z"/>',
+    Q: '<path d="M23 28 L34 56 L42 24 L50 54 L58 24 L66 56 L77 28 L70 72 H30 Z"/><path d="M26 86 H74 V76 H26 Z"/>',
+    K: '<path d="M46 6 h8 v8 h8 v8 h-8 v10 h-8 v-10 h-8 v-8 h8 z"/><path d="M30 72 C25 52 34 36 50 36 C66 36 75 52 70 72 Z"/><path d="M26 86 H74 V76 H26 Z"/>',
+  };
+  const PIX = {"K": ["....##....", "...####...", "....##....", "..######..", ".########.", ".########.", "..######..", "...####...", "..######..", ".########."], "Q": [".#..##..#.", ".#.####.#.", ".########.", "..######..", "..######..", "...####...", "...####...", "..######..", ".########.", ".########."], "R": [".##.##.##.", ".########.", "..######..", "...####...", "...####...", "...####...", "...####...", "..######..", ".########.", ".########."], "B": ["....##....", "...####...", "..###.##..", "..##.###..", "..######..", "...####...", "....##....", "..######..", ".########.", ".########."], "N": ["...##.....", "..#####...", ".###.###..", "########..", "###.####..", "....####..", "...#####..", "..######..", ".########.", ".########."], "P": ["..........", "....##....", "...####...", "...####...", "....##....", "...####...", "...####...", "..######..", ".########.", ".........."]};
+  function pixelSVG(t, fill, line) {
+    const rows = PIX[t]; let back = '', front = '';
+    rows.forEach((row, y) => [...row].forEach((ch, x) => {
+      if (ch !== '#') return;
+      front += `<rect x="${x + 1}" y="${y + 1}" width="1.02" height="1.02"/>`;
+      back += `<rect x="${x + 0.55}" y="${y + 0.55}" width="1.9" height="1.9"/>`;
+    }));
+    return `<svg viewBox="0 0 12 12" shape-rendering="crispEdges"><g fill="${line}">${back}</g><g fill="${fill}">${front}</g></svg>`;
+  }
+  function svgPiece(st, t, fill, line, ink) {
+    if (st === 'geometrico')
+      return `<svg viewBox="0 0 100 100"><g fill="${fill}" stroke="${line}" stroke-width="5" stroke-linejoin="round">${GEO[t]}</g></svg>`;
+    if (st === 'insignias')
+      return `<svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="45" fill="${fill}" stroke="${line}" stroke-width="5"/>` +
+             `<g fill="${ink}" transform="translate(19 18) scale(.62)">${GEO[t]}</g></svg>`;
+    return pixelSVG(t, fill, line);
+  }
   const OUTLINE = { K:'\u2654', Q:'\u2655', R:'\u2656', B:'\u2657', N:'\u2658', P:'\u2659' };
   const LETTER = { K:'R', Q:'D', R:'T', B:'A', N:'C', P:'P' };
   const inkOn = hex => { // texto oscuro o claro según el brillo del color de fondo
@@ -1075,6 +1128,11 @@ const Engine = (() => {
     const c = colorOverride || colOf(q), st = styleOverride || styleOf(q);
     const fill = alive ? c.fill : '#8d8d8d';
     const rotate = `transform:rotate(${rot}deg)`;
+    if (st === 'geometrico' || st === 'insignias' || st === 'pixel') {
+      const line = !alive ? '#333' : c.light ? '#e8e8e8' : '#161616';
+      const ink = alive ? inkOn(fill) : '#3a3a3a';
+      return `<span class="pc svgpc" style="${rotate}">${svgPiece(st, t, fill, line, ink)}</span>`;
+    }
     if (st === 'fichas' || st === 'letras') {
       const ink = alive ? inkOn(fill) : '#3a3a3a';
       const inner = st === 'letras' ? LETTER[t] : GLYPH[t] + VS;
@@ -1107,7 +1165,7 @@ const Engine = (() => {
       Object.keys(PALETTE).map(k =>
         `<button class="sw ${colorSel[q] === k ? 'on' : ''}" data-q="${q}" data-k="${k}" title="${PALETTE[k].name}" aria-label="${PALETTE[k].name}" style="background:${PALETTE[k].fill}"></button>`).join('') +
       `</span><span class="stylecell"><span class="prev">${pieceHTML(q, 'N', true, 0, styleSel[q], PALETTE[colorSel[q]])}</span>` +
-      styleSelectHTML(q, styleSel[q], 'stylepick') + `</span></div>`).join('') +
+      styleButtonHTML(q, styleSel[q], 'stylepick') + `</span></div>`).join('') +
       `<div class="chint">Abajo juega contra arriba, izquierda contra derecha. Si elegís un color que ya usa otro, se intercambian.</div>`;
     $('colorRows').querySelectorAll('.sw').forEach(b => b.onclick = () => {
       const q = +b.dataset.q, k = b.dataset.k, other = colorSel.indexOf(k);
@@ -1117,12 +1175,25 @@ const Engine = (() => {
       drawColorRows();
       drawVariant();
     });
-    $('colorRows').querySelectorAll('.stylepick').forEach(sel => sel.onchange = () => {
-      styleSel[+sel.dataset.q] = sel.value; savePrefs(); drawColorRows();
+    $('colorRows').querySelectorAll('.stylepick').forEach(b => b.onclick = () => {
+      const q = +b.dataset.q;
+      openStyleGallery(q, PALETTE[colorSel[q]], styleSel[q], st => { styleSel[q] = st; savePrefs(); drawColorRows(); });
     });
   }
-  const styleSelectHTML = (q, cur, cls) => `<select class="pick ${cls}" data-q="${q}" aria-label="Estilo de piezas de ${POS[q].toLowerCase()}">` +
-    Object.keys(STYLES).map(k => `<option value="${k}" ${k === cur ? 'selected' : ''}>${STYLES[k]}</option>`).join('') + `</select>`;
+  const styleButtonHTML = (q, cur, cls) => `<button class="pick stylebtn ${cls}" data-q="${q}" aria-label="Elegir estilo de piezas de ${POS[q].toLowerCase()}">${STYLES[cur]} ▾</button>`;
+  // Galería de estilos: una fila por estilo con las seis piezas en el color del ejército.
+  function openStyleGallery(q, color, current, onPick) {
+    $('styleTitle').textContent = `Estilo de piezas · ${color.name}`;
+    $('styleList').innerHTML = Object.keys(STYLES).map(st =>
+      `<button class="styleopt ${st === current ? 'on' : ''}" data-style="${st}"><span class="sname">${STYLES[st]}</span><span class="spieces">` +
+      ['K', 'Q', 'R', 'B', 'N', 'P'].map(t => `<span class="gcell ${['K', 'R', 'N'].includes(t) ? 'gl' : 'gd'}">${pieceHTML(q, t, true, 0, st, color)}</span>`).join('') +
+      `</span></button>`).join('');
+    $('styleList').querySelectorAll('.styleopt').forEach(b => b.onclick = () => {
+      $('styleOverlay').classList.add('hidden'); onPick(b.dataset.style);
+    });
+    $('styleOverlay').classList.remove('hidden');
+  }
+  $('styleClose').onclick = () => $('styleOverlay').classList.add('hidden');
   // ----- Tipo de partida -----
   const variantOpts = () => ({ variant: prefs.variant === 'teams' ? 'teams' : 'ffa', teamRule: prefs.teamRule === 'bughouse' ? 'bughouse' : 'refuerzo',
     fog: !!prefs.fog, showCheck: prefs.showCheck !== false, allowPass: !!prefs.allowPass,
@@ -1275,12 +1346,74 @@ const Engine = (() => {
         d.classList.add((r + c) % 2 === 1 ? 'light' : 'dark');
         const z = E.homeZone(r, c);
         if (z >= 0) d.classList.add('home' + z);
-        d.addEventListener('click', () => onSquare(r, c));
+        d.addEventListener('click', () => { if (drag.skipClick) { drag.skipClick = false; return; } onSquare(r, c); });
       }
       boardEl.appendChild(d);
       cells.push(d);
     }
   }
+
+  // Arrastrar piezas (mouse y dedo). Tocar y tocar sigue funcionando: un toque sin movimiento cae en el click.
+  const drag = { on: false, r: -1, c: -1, x: 0, y: 0, ghost: null, moved: false, skipClick: false, id: null };
+  function sqAt(x, y) {
+    const el = document.elementFromPoint(x, y);
+    const d = el && el.closest ? el.closest('.sq') : null;
+    const i = d ? cells.indexOf(d) : -1;
+    return i < 0 ? null : [Math.floor(i / N), i % N];
+  }
+  function endDrag() {
+    if (drag.ghost) drag.ghost.remove();
+    drag.ghost = null; drag.on = false; drag.moved = false;
+    cells.forEach(d => d.classList.remove('dragfrom', 'dragover'));
+  }
+  boardEl.addEventListener('pointerdown', e => {
+    drag.skipClick = false;
+    if (e.button !== undefined && e.button !== 0) return;
+    const st = viewOf();
+    if (!st || E.isOver(st) || pendingPromo) return;
+    if (st.awaitQueen !== null && st.awaitQueen !== undefined) return;
+    const at = sqAt(e.clientX, e.clientY);
+    if (!at || !canAct(st.turn)) return;
+    const x = st.board[E.id(at[0], at[1])];
+    if (!x || x.p !== st.turn || !st.alive[x.p]) return;
+    Object.assign(drag, { on: true, r: at[0], c: at[1], x: e.clientX, y: e.clientY, moved: false, id: e.pointerId });
+    try { boardEl.setPointerCapture(e.pointerId); } catch (err) {}
+  });
+  boardEl.addEventListener('pointermove', e => {
+    if (!drag.on || e.pointerId !== drag.id) return;
+    if (!drag.moved) {
+      if (Math.hypot(e.clientX - drag.x, e.clientY - drag.y) < 6) return;
+      drag.moved = true;
+      const st = viewOf(), x = st.board[E.id(drag.r, drag.c)];
+      selected = [drag.r, drag.c]; moves = E.legalMoves(st, drag.r, drag.c);
+      render();
+      const g = document.createElement('div');
+      g.className = 'dragghost';
+      g.innerHTML = pieceHTML(x.p, x.t, true, 0);
+      document.body.appendChild(g);
+      drag.ghost = g;
+      cells[E.id(drag.r, drag.c)].classList.add('dragfrom');
+    }
+    e.preventDefault();
+    drag.ghost.style.left = e.clientX + 'px'; drag.ghost.style.top = e.clientY + 'px';
+    const at = sqAt(e.clientX, e.clientY);
+    cells.forEach(d => d.classList.remove('dragover'));
+    if (at && moves.some(m => m.tr === at[0] && m.tc === at[1])) cells[E.id(at[0], at[1])].classList.add('dragover');
+  });
+  function dropDrag(e) {
+    if (!drag.on || e.pointerId !== drag.id) return;
+    const moved = drag.moved;
+    const at = moved && e.type === 'pointerup' ? sqAt(e.clientX, e.clientY) : null;
+    endDrag();
+    if (!moved) return; // fue un toque: lo resuelve el click
+    drag.skipClick = true;
+    setTimeout(() => { drag.skipClick = false; }, 400);
+    const mv = at && moves.find(m => m.tr === at[0] && m.tc === at[1]);
+    if (mv) onSquare(at[0], at[1]);
+    else render(); // casilla ilegal: la pieza vuelve y queda seleccionada con sus jugadas
+  }
+  boardEl.addEventListener('pointerup', dropDrag);
+  boardEl.addEventListener('pointercancel', dropDrag);
 
   function layout() {
     const narrow = window.innerWidth <= window.innerHeight;
@@ -1329,6 +1462,7 @@ const Engine = (() => {
       if (!E.valid(r, c)) continue;
       const i = E.id(r, c), d = cells[i], x = state.board[i];
       d.classList.remove('last', 'sel', 'check', 'move', 'cap');
+      d.classList.toggle('dragfrom', drag.moved && drag.r === r && drag.c === c);
       d.classList.toggle('fog', !!(state.vis && state.vis[i] === '0'));
       const L = state.last;
       if (L && ((L.fr === r && L.fc === c) || (L.tr === r && L.tc === c))) d.classList.add('last');
@@ -1888,10 +2022,13 @@ const Engine = (() => {
       return `<div class="seat"><span class="dot" style="background:${c.fill}"></span>
         <div class="seatinfo"><div class="seatname">${c.name} · ${POS[q].toLowerCase()}</div><div class="seatwho">${who}</div>
         <div class="seatstyle"><span class="prev">${pieceHTML(q, 'N', true, 0, (s && STYLES[s.style]) ? s.style : 'clasico', c)}</span>${
-          mine ? styleSelectHTML(q, (s && STYLES[s.style]) ? s.style : 'clasico', 'seatstylepick') : `<small>${STYLES[(s && STYLES[s.style]) ? s.style : 'clasico']}</small>`}</div></div>${btn}</div>`;
+          mine ? styleButtonHTML(q, (s && STYLES[s.style]) ? s.style : 'clasico', 'seatstylepick') : `<small>${STYLES[(s && STYLES[s.style]) ? s.style : 'clasico']}</small>`}</div></div>${btn}</div>`;
     }).join('');
     $('seats').querySelectorAll('.seatbtn').forEach(b => b.onclick = () => seatAction(+b.dataset.q, b.dataset.a));
-    $('seats').querySelectorAll('.seatstylepick').forEach(sel => sel.onchange = () => seatAction(+sel.dataset.q, 'style', sel.value));
+    $('seats').querySelectorAll('.seatstylepick').forEach(b => b.onclick = () => {
+      const q = +b.dataset.q, cur = net.seats[q] && STYLES[net.seats[q].style] ? net.seats[q].style : 'clasico';
+      openStyleGallery(q, PALETTE[(net.colors || DEFAULT_COLORS)[q]], cur, st => seatAction(q, 'style', st));
+    });
     const full = net.seats.every(Boolean);
     $('btnLobbyStart').classList.toggle('hidden', mode !== 'host');
     $('btnLobbyStart').disabled = !full;
