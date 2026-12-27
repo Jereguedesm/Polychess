@@ -66,6 +66,16 @@ s = empty(); s.turn = 0;
 put(s, 13, 7, 0, 'K', false); put(s, 13, 10, 0, 'R', false);
 put(s, 5, 8, 3, 'R'); put(s, 7, 0, 1, 'K'); put(s, 0, 4, 2, 'K'); put(s, 3, 13, 3, 'K');
 ok(!find(s, 13, 7, 13, 9), 'no enroca si pasa por casilla atacada por un rival');
+// enroque estando en jaque: permitido si no pasa por casilla atacada ni llega a una
+s = empty(); s.turn = 0;
+put(s, 13, 7, 0, 'K', false); put(s, 13, 10, 0, 'R', false); put(s, 13, 3, 0, 'R', false);
+put(s, 5, 7, 2, 'R'); put(s, 7, 0, 1, 'K'); put(s, 0, 4, 2, 'K'); put(s, 3, 13, 3, 'K');
+ok(E.inCheck(s, 0), 'Blanco en jaque por la torre negra');
+ok(!!find(s, 13, 7, 13, 9) && !!find(s, 13, 7, 13, 5), 'puede enrocar en jaque hacia ambos lados');
+put(s, 6, 5, 3, 'R');
+ok(!find(s, 13, 7, 13, 5) && !!find(s, 13, 7, 13, 9), 'en jaque no enroca si la llegada queda atacada');
+s.board[E.id(6,5)] = null; put(s, 6, 8, 3, 'R');
+ok(!find(s, 13, 7, 13, 9), 'en jaque no enroca si pasa por casilla atacada');
 
 // 6. No se puede dejar el rey en jaque ante cualquier rival
 s = empty(); s.turn = 0;

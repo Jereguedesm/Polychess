@@ -164,7 +164,8 @@
         <li>Abajo contra arriba e izquierda contra derecha son dos partidas superpuestas y perpendiculares: las damas quedan enfrentadas con las damas y los reyes con los reyes.</li>
         <li>Las piezas mueven como en el ajedrez de siempre. Se puede capturar cualquier pieza rival.</li>
         <li>Turnos en sentido horario: abajo, izquierda, arriba, derecha.</li>
-        <li>No se puede dejar el propio rey atacado por ningún rival. Enroque como en el ajedrez normal.</li>
+        <li>No se puede dejar el propio rey atacado por ningún rival.</li>
+        <li>Enroque como en el ajedrez normal, con una diferencia: se puede enrocar estando en jaque, siempre que el rey no pase por una casilla atacada ni termine en una.</li>
         <li>Captura al paso: después de un avance doble, cualquier rival puede capturar ese peón al paso hasta que su dueño vuelva a mover.</li>
         <li>El peón corona al llegar a la primera fila del ejército de enfrente.</li>
         <li>Si al llegarle el turno un jugador no tiene jugadas legales, queda eliminado (jaque mate o ahogado). Si un rival le captura el rey, también queda eliminado. Sus piezas quedan en gris, inmóviles y capturables.</li>
@@ -216,6 +217,9 @@ const Engine = (() => {
   const EP_WINDOW = 'round';
   // Orden del fondo, de izquierda a derecha desde el punto de vista de Blanco (índice 3 = dama, 4 = rey).
   const ORDER = ['R','N','B','Q','K','B','N','R'];
+  // Enroque estando en jaque: true = permitido, siempre que el rey no pase por una casilla atacada
+  // ni llegue a una atacada (regla de Polychess). false = como en el ajedrez de dos.
+  const CASTLE_IN_CHECK = true;
 
   const PLAYERS = [
     { name: 'Blanco',   fwd: [-1, 0] },  // abajo, avanza hacia arriba
@@ -384,9 +388,9 @@ const Engine = (() => {
     const p = pc.p;
     let moves = pseudoMoves(state, r, c);
 
-    // Enroque: rey y torre sin mover, casillas intermedias vacías, rey sin jaque
-    // y sin pasar por casillas atacadas. El rey se desplaza dos casillas hacia la torre.
-    if (pc.t === 'K' && !pc.m && !isAttacked(state.board, state.alive, r, c, p)) {
+    // Enroque: rey y torre sin mover, casillas intermedias vacías y el rey sin pasar por casillas
+    // atacadas. Con CASTLE_IN_CHECK se puede enrocar estando en jaque. El rey se desplaza dos casillas hacia la torre.
+    if (pc.t === 'K' && !pc.m && (CASTLE_IN_CHECK || !isAttacked(state.board, state.alive, r, c, p))) {
       const a = perp(p);
       for (const d of [1, -1]) {
         let k = 1, rr = r + a[0] * d, cc = c + a[1] * d;
