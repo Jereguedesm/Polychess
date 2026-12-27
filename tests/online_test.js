@@ -229,7 +229,30 @@ function openWindow(name, url = 'http://localhost/') {
   B2.click(B2.sq(5, 0)); await tick(40);
   ok([A2, C2, D2].every(P => P.sq(5, 0).querySelector('.pc')) && D2.pc().state.turn === 3, 'Azul coloca la dama y todos la ven; juega Rojo');
 
-  const errs = [A, B, C, D, Z, L, X, A2, B2, C2, D2].flatMap(P => P.errors);
+  // ---------- Sala 2 contra 2 con niebla ----------
+  const [A3, B3, C3, D3] = ['A3', 'B3', 'C3', 'D3'].map(n => openWindow(n));
+  A3.click(A3.$('btnOnline'));
+  A3.click(A3.d.querySelector('#variantOnline [data-v="teams"]'));
+  const fg = A3.d.querySelector('#variantOnline .o-fog'); fg.checked = true; fg.dispatchEvent(new A3.w.Event('change'));
+  ok(!A3.d.querySelector('#variantMenu .o-fog'), 'la niebla solo se ofrece en línea');
+  A3.$('nameInput').value = 'Ana'; A3.click(A3.$('btnCreate')); await tick(60);
+  const code3 = A3.$('lobbyCode').textContent;
+  for (const P of [B3, C3, D3]) { P.click(P.$('btnOnline')); P.$('codeInput').value = code3; P.click(P.$('btnJoin')); }
+  await tick(100);
+  ok(C3.$('lobbyVariant').textContent.includes('niebla de guerra'), 'la sala avisa que hay niebla');
+  claim(A3, 0); await tick(30); claim(B3, 1); await tick(30); claim(C3, 2); await tick(30); claim(D3, 3); await tick(50);
+  A3.click(A3.$('btnLobbyStart')); await tick(60);
+  const pieces = (P, f) => P.pc().state.board.filter(x => x && f(x)).length;
+  ok(pieces(C3, x => x.p === 0 || x.p === 1) === 0 && pieces(C3, x => x.p === 2 || x.p === 3) === 32, 'el invitado recibe solo las piezas de su equipo (no se puede espiar)');
+  ok(A3.d.querySelectorAll('#board .sq.fog').length > 50 && !A3.sq(0, 7).querySelector('.pc') && A3.sq(0, 7).classList.contains('fog'), 'el anfitrión también ve el tablero tapado');
+  ok(B3.sq(5, 2).classList.contains('fog') === false && B3.sq(0, 7).classList.contains('fog'), 'cada equipo ve lo que descubren sus piezas');
+  ok(!A3.d.querySelector('#board .sq.check'), 'sin aviso de rey atacado con niebla');
+  A3.move(12, 7, 10, 7); await tick(40);
+  ok(!C3.pc().state.log.some(l => l.startsWith('Blanco')) && B3.pc().state.log.some(l => l.startsWith('Blanco')), 'el registro de jugadas también llega filtrado');
+  B3.move(7, 1, 7, 3); await tick(40);
+  ok(C3.pc().state.turn === 2 && A3.pc().state.turn === 2, 'la partida avanza con niebla');
+
+  const errs = [A, B, C, D, Z, L, X, A2, B2, C2, D2, A3, B3, C3, D3].flatMap(P => P.errors);
   ok(errs.length === 0, 'sin errores de JavaScript ' + JSON.stringify(errs));
   console.log(fails ? fails + ' FALLAS' : 'Todo OK');
   process.exit(fails ? 1 : 0);

@@ -98,6 +98,7 @@
   .edge.e0{left:0;right:0;bottom:0;height:18%} .edge.e2{left:0;right:0;top:0;height:18%}
   .edge.e1{top:0;bottom:0;left:0;width:18%} .edge.e3{top:0;bottom:0;right:0;width:18%}
   @keyframes pulse{0%,100%{opacity:1}50%{opacity:.55}}
+  .sq.fog::before{content:"";position:absolute;inset:0;background:rgba(18,20,26,.84);z-index:4}
   .sq.move::after{content:"";position:absolute;width:30%;height:30%;border-radius:50%;background:rgba(20,20,20,.35);z-index:3}
   .sq.cap::after{content:"";position:absolute;inset:6%;border-radius:50%;border:calc(var(--cell)*.09) solid rgba(20,20,20,.38);z-index:3}
   .pc{position:relative;z-index:2;font-size:calc(var(--cell)*.82);line-height:1;transition:transform .6s ease;
@@ -421,7 +422,8 @@ const Engine = (() => {
              teamRule: opts.variant === 'teams' ? (opts.teamRule === 'bughouse' ? 'bughouse' : 'refuerzo') : null,
              duels: opts.variant === 'teams' ? DUELS.map(([a, b]) => ({ a, b, result: null })) : null,
              awaitQueen: null, over: false, winTeam: null,
-             opts: { showCheck: opts.showCheck !== false, allowPass: !!opts.allowPass,
+             opts: { fog: opts.variant === 'teams' && !!opts.fog,
+                     showCheck: opts.showCheck !== false && !(opts.variant === 'teams' && opts.fog), allowPass: !!opts.allowPass,
                      passLimit: Number.isInteger(opts.passLimit) && opts.passLimit >= 0 ? opts.passLimit : 3 },
              passesUsed: [0, 0, 0, 0], passStreak: 0 };
   }
@@ -725,6 +727,41 @@ const Engine = (() => {
     return state;
   }
 
+  // ----- Niebla de guerra (2 contra 2 en línea) -----
+  // Un equipo ve sus piezas y las casillas a las que esas piezas pueden moverse o atacar.
+  function visibleSquares(state, team) {
+    const vis = new Array(N * N).fill(0);
+    for (let i = 0; i < N * N; i++) {
+      const x = state.board[i];
+      if (!x || !state.alive[x.p] || TEAM_OF[x.p] !== team) continue;
+      const r = Math.floor(i / N), c = i % N;
+      vis[i] = 1;
+      for (const m of pseudoMoves(state, r, c)) vis[id(m.tr, m.tc)] = 1;
+      if (x.t === 'P') {
+        const f = PLAYERS[x.p].fwd, pp = perp(x.p);
+        for (const s of [1, -1]) { const rr = r + f[0] + s * pp[0], cc = c + f[1] + s * pp[1]; if (valid(rr, cc)) vis[id(rr, cc)] = 1; }
+      }
+    }
+    return vis;
+  }
+  // Lo que puede ver un equipo: tablero tapado, registro y última jugada filtrados, sin estadísticas hasta el final.
+  function fogView(state, team) {
+    if (!state.opts || !state.opts.fog || isOver(state)) return state;
+    const v = JSON.parse(JSON.stringify(state));
+    const vis = team === 0 || team === 1 ? visibleSquares(state, team) : new Array(N * N).fill(0);
+    v.board = v.board.map((x, i) => vis[i] ? x : null);
+    v.vis = vis.join('');
+    const by = state.logBy || [];
+    const keep = state.log.map((_, i) => by[i] === undefined || by[i] === -1 || TEAM_OF[by[i]] === team);
+    v.log = state.log.filter((_, i) => keep[i]);
+    v.logBy = by.filter((_, i) => keep[i]);
+    if (v.last && !vis[id(v.last.tr, v.last.tc)]) v.last = null;
+    v.ep = v.ep.map(e => e && vis[id(e.pr, e.pc)] ? e : null);
+    v.stats = null;
+    v.fogTeam = team;
+    return v;
+  }
+
   // Aplica una jugada legal y devuelve el estado nuevo (no modifica el anterior).
   function applyMove(prev, mv, promoType) {
     const state = JSON.parse(JSON.stringify(prev));
@@ -790,7 +827,7 @@ const Engine = (() => {
     return place;
   }
 
-  return { N, PLAYERS, NAMES, PROMO_PROGRESS, KING_CAPTURE, nm, passTurn, canPass, passLeft, VALUE, standings, isOver, placeQueen, queenSquares, partner, TEAM_OF, valid, id, homeZone, newGame, legalMoves, allLegal,
+  return { N, PLAYERS, NAMES, PROMO_PROGRESS, KING_CAPTURE, nm, fogView, visibleSquares, passTurn, canPass, passLeft, VALUE, standings, isOver, placeQueen, queenSquares, partner, TEAM_OF, valid, id, homeZone, newGame, legalMoves, allLegal,
            applyMove, inCheck, kingPos, isAttacked, advanceTurn };
 })();
 // ===================== ENGINE END =====================
@@ -901,7 +938,7 @@ const Engine = (() => {
     Object.keys(STYLES).map(k => `<option value="${k}" ${k === cur ? 'selected' : ''}>${STYLES[k]}</option>`).join('') + `</select>`;
   // ----- Tipo de partida -----
   const variantOpts = () => ({ variant: prefs.variant === 'teams' ? 'teams' : 'ffa', teamRule: prefs.teamRule === 'bughouse' ? 'bughouse' : 'refuerzo',
-    showCheck: prefs.showCheck !== false, allowPass: !!prefs.allowPass,
+    fog: !!prefs.fog, showCheck: prefs.showCheck !== false, allowPass: !!prefs.allowPass,
     passLimit: Number.isInteger(prefs.passLimit) && prefs.passLimit >= 0 ? prefs.passLimit : 3 });
   // Opciones de la partida (las decide quien crea la partida o la sala).
   function drawGameOpts() {
@@ -929,9 +966,9 @@ const Engine = (() => {
     const n = q => PALETTE[colors[q]].name;
     return `${n(0)} y ${n(1)} contra ${n(2)} y ${n(3)}. Cada uno tiene a su rival enfrente y a su compañero al costado. No se captura al compañero; al rival del otro duelo sí.`;
   }
-  function variantSummary(v, rule, colors) {
+  function variantSummary(v, rule, colors, fog) {
     if (v !== 'teams') return '<b>Todos contra todos.</b> Gana el último rey en pie.';
-    return `<b>2 contra 2, ${rule === 'bughouse' ? 'Bughouse' : 'Refuerzo'}.</b> ${teamsText(colors)} Quien pierde el rey pierde su duelo. ${RULE_TEXT[rule]} Gana el equipo que gane más duelos; si quedan iguales, es empate.`;
+    return `<b>2 contra 2, ${rule === 'bughouse' ? 'Bughouse' : 'Refuerzo'}${fog ? ', con niebla de guerra' : ''}.</b> ${teamsText(colors)} Quien pierde el rey pierde su duelo. ${RULE_TEXT[rule]} Gana el equipo que gane más duelos; si quedan iguales, es empate.${fog ? ' Cada equipo ve solo sus piezas y las casillas a las que llegan.' : ''}`;
   }
   function drawVariant() {
     const v = variantOpts();
@@ -945,8 +982,12 @@ const Engine = (() => {
         <button class="vopt ${v.teamRule === 'refuerzo' ? 'selected' : ''}" data-r="refuerzo"><b>Refuerzo</b><span>${RULE_TEXT.refuerzo}</span></button>
         <button class="vopt ${v.teamRule === 'bughouse' ? 'selected' : ''}" data-r="bughouse"><b>Bughouse</b><span>${RULE_TEXT.bughouse}</span></button>
       </div>` : '');
+    const fogHtml = v.variant === 'teams' ? `<label class="opt" style="margin-top:10px"><input type="checkbox" class="o-fog" ${v.fog ? 'checked' : ''}>
+      <span>Niebla de guerra<br><small style="color:var(--muted)">Cada equipo ve sus piezas y las casillas a las que pueden moverse o atacar; el resto queda tapado. Sin aviso de rey atacado.</small></span></label>` : '';
     ['variantMenu', 'variantOnline'].forEach(idc => {
-      const el = $(idc); el.innerHTML = html;
+      const el = $(idc); el.innerHTML = html + (idc === 'variantOnline' ? fogHtml : '');
+      const fg = el.querySelector('.o-fog');
+      if (fg) fg.onchange = () => { prefs.fog = fg.checked; savePrefs(); };
       el.querySelectorAll('[data-v]').forEach(b => b.onclick = () => { prefs.variant = b.dataset.v; savePrefs(); drawVariant(); });
       el.querySelectorAll('[data-r]').forEach(b => b.onclick = () => { prefs.teamRule = b.dataset.r; savePrefs(); drawVariant(); });
     });
@@ -1012,7 +1053,7 @@ const Engine = (() => {
       state = saved.state; history = saved.history || [];
       if (typeof saved.rotate === 'boolean') rotateOpt = saved.rotate;
     } else {
-      state = E.newGame(colorSel.map(k => PALETTE[k].name), variantOpts());
+      state = E.newGame(colorSel.map(k => PALETTE[k].name), { ...variantOpts(), fog: false }); // la niebla es solo en línea
       state.colors = colorSel.slice();
       state.styles = styleSel.slice();
       history = [];
@@ -1085,7 +1126,14 @@ const Engine = (() => {
     return ` · ${esc(s.name)}${s.token === myToken ? ' (vos)' : ''}`;
   }
 
+  // Lo que ve este dispositivo: con niebla, el anfitrión ve solo lo de su equipo (los invitados ya reciben el estado tapado).
+  function viewOf() {
+    if (state && mode === 'host' && state.opts && state.opts.fog && !E.isOver(state)) return E.fogView(state, teamOfToken(myToken));
+    return state;
+  }
+
   function render() {
+    const state = viewOf();
     if (!state) return;
     const showCheck = !state.opts || state.opts.showCheck !== false;
     const checked = [0, 1, 2, 3].map(q => showCheck && state.alive[q] && E.inCheck(state, q));
@@ -1096,12 +1144,14 @@ const Engine = (() => {
     const act = awaiting ? state.awaitQueen : state.turn;
     const t0 = !E.isOver(state) ? act : -1; // franja del color de quien juega, en su borde
     if (awaiting && canAct(act) && !moves.length) {
-      E.queenSquares(state, act).forEach(([r, c]) => targets.set(E.id(r, c), { tr: r, tc: c, cap: false, queen: true }));
+      E.queenSquares(state, act).filter(([r, c]) => !state.vis || state.vis[E.id(r, c)] === '1')
+        .forEach(([r, c]) => targets.set(E.id(r, c), { tr: r, tc: c, cap: false, queen: true }));
     }
     for (let r = 0; r < N; r++) for (let c = 0; c < N; c++) {
       if (!E.valid(r, c)) continue;
       const i = E.id(r, c), d = cells[i], x = state.board[i];
       d.classList.remove('last', 'sel', 'check', 'move', 'cap');
+      d.classList.toggle('fog', !!(state.vis && state.vis[i] === '0'));
       const L = state.last;
       if (L && ((L.fr === r && L.fc === c) || (L.tr === r && L.tc === c))) d.classList.add('last');
       if (selected && selected[0] === r && selected[1] === c) d.classList.add('sel');
@@ -1196,6 +1246,7 @@ const Engine = (() => {
   }
 
   function onSquare(r, c) {
+    const state = viewOf();
     if (!state || E.isOver(state) || pendingPromo) return;
     if (state.awaitQueen !== null && state.awaitQueen !== undefined) {
       if (canAct(state.awaitQueen) && E.queenSquares(state, state.awaitQueen).some(([rr, cc]) => rr === r && cc === c)) doQueen(r, c);
@@ -1244,6 +1295,12 @@ const Engine = (() => {
       sendTo(net.hostConn, { type: 'move', mv: { fr: mv.fr, fc: mv.fc, tr: mv.tr, tc: mv.tc }, promo: promoType });
       selected = null; moves = []; render();
       return;
+    }
+    if (mode === 'host' && state.opts && state.opts.fog) {
+      // la jugada se eligió sobre la vista tapada: se valida contra el tablero completo
+      const real = E.legalMoves(state, mv.fr, mv.fc).find(m => m.tr === mv.tr && m.tc === mv.tc);
+      if (!real) { $('banner').textContent = 'Esa jugada no es posible.'; $('banner').classList.remove('hidden'); selected = null; moves = []; return; }
+      mv = real;
     }
     if (mode === 'local') history.push(state);
     setState(E.applyMove(state, mv, promoType));
@@ -1437,9 +1494,9 @@ const Engine = (() => {
 
   function hostSnapshot(token) {
     const chat = visibleChat(token), v = { variant: net.variant, teamRule: net.teamRule,
-      showCheck: net.showCheck, allowPass: net.allowPass, passLimit: net.passLimit };
+      showCheck: net.showCheck, allowPass: net.allowPass, passLimit: net.passLimit, fog: net.fog };
     return net.started
-      ? { type: 'state', code: net.code, seats: net.seats, colors: net.colors, state, chat, ...v }
+      ? { type: 'state', code: net.code, seats: net.seats, colors: net.colors, state: E.fogView(state, teamOfToken(token)), chat, ...v }
       : { type: 'lobby', code: net.code, seats: net.seats, colors: net.colors, chat, ...v };
   }
   function hostBroadcast() {
@@ -1455,6 +1512,7 @@ const Engine = (() => {
   // El chat de equipo se activa recién cuando empieza la partida (en la sala de espera solo hay chat general).
   const teamsNow = () => (state && state.teams && net.started) ? state.teams : null;
   const seatsOf = token => [0, 1, 2, 3].filter(q => net.seats[q] && net.seats[q].token === token);
+  const teamOfToken = token => { const s = seatsOf(token); return s.length ? E.TEAM_OF[s[0]] : -1; };
   function teamOf(token) {
     const T = teamsNow();
     if (!T) return null;
@@ -1525,14 +1583,14 @@ const Engine = (() => {
   function hostStart() {
     if (net.seats.some(s => !s)) return;
     net.started = true;
-    state = E.newGame(net.colors.map(k => PALETTE[k].name), { variant: net.variant, teamRule: net.teamRule, showCheck: net.showCheck, allowPass: net.allowPass, passLimit: net.passLimit });
+    state = E.newGame(net.colors.map(k => PALETTE[k].name), { variant: net.variant, teamRule: net.teamRule, showCheck: net.showCheck, allowPass: net.allowPass, passLimit: net.passLimit, fog: net.variant === 'teams' && net.fog });
     state.colors = net.colors.slice();
     state.styles = net.seats.map(s => (s && STYLES[s.style]) ? s.style : 'clasico');
     enterGame();
     hostBroadcast();
   }
   function hostNewGame() {
-    state = E.newGame(net.colors.map(k => PALETTE[k].name), { variant: net.variant, teamRule: net.teamRule, showCheck: net.showCheck, allowPass: net.allowPass, passLimit: net.passLimit });
+    state = E.newGame(net.colors.map(k => PALETTE[k].name), { variant: net.variant, teamRule: net.teamRule, showCheck: net.showCheck, allowPass: net.allowPass, passLimit: net.passLimit, fog: net.variant === 'teams' && net.fog });
     state.colors = net.colors.slice();
     state.styles = net.seats.map(s => (s && STYLES[s.style]) ? s.style : 'clasico');
     angle = rotateOpt ? nearest(0) : angle;
@@ -1583,7 +1641,7 @@ const Engine = (() => {
       if (Array.isArray(msg.chat)) net.chatView = msg.chat.slice(-150);
       net.variant = msg.variant === 'teams' ? 'teams' : 'ffa';
       net.teamRule = msg.teamRule === 'bughouse' ? 'bughouse' : 'refuerzo';
-      net.showCheck = msg.showCheck !== false; net.allowPass = !!msg.allowPass; net.passLimit = msg.passLimit;
+      net.showCheck = msg.showCheck !== false; net.allowPass = !!msg.allowPass; net.passLimit = msg.passLimit; net.fog = !!msg.fog;
       renderChat();
     }
     if (msg.type === 'lobby') {
@@ -1621,7 +1679,7 @@ const Engine = (() => {
   function renderLobby() {
     if ($('lobby').classList.contains('hidden')) return;
     $('lobbyCode').textContent = net.code || '';
-    $('lobbyVariant').innerHTML = variantSummary(net.variant, net.teamRule, net.colors || DEFAULT_COLORS) + '<br>' + esc(optsSummary(net));
+    $('lobbyVariant').innerHTML = variantSummary(net.variant, net.teamRule, net.colors || DEFAULT_COLORS, net.variant === 'teams' && net.fog) + '<br>' + esc(optsSummary({ ...net, showCheck: net.showCheck && !(net.variant === 'teams' && net.fog) }));
     $('lobbyLink').textContent = shareLink();
     const colors = net.colors || DEFAULT_COLORS;
     $('seats').innerHTML = [0, 1, 2, 3].map(q => {

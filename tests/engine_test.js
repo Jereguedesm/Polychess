@@ -252,6 +252,22 @@ ok(E.isOver(s) && s.duels[1].result === 'draw' && s.winTeam === 0, '2 contra 2 t
 // Aviso de rey atacado guardado como opción
 ok(E.newGame(null, { showCheck: false }).opts.showCheck === false && E.newGame().opts.showCheck === true, 'opción de aviso de rey atacado');
 
+// 15. Niebla de guerra
+s = E.newGame(null, { variant: 'teams', fog: true });
+ok(s.opts.fog && s.opts.showCheck === false, 'niebla activa y sin aviso de rey atacado');
+let v0 = E.fogView(s, 0);
+const cnt = (st, f) => st.board.filter(x => x && f(x)).length;
+ok(cnt(v0, x => x.p === 0 || x.p === 1) === 32 && cnt(v0, x => x.p === 2 || x.p === 3) === 0, 'al empezar, el equipo ve sus 32 piezas y ninguna rival');
+ok(v0.vis[E.id(10, 7)] === '1' && v0.vis[E.id(9, 7)] === '0' && v0.vis[E.id(5, 7)] === '0', 've hasta donde llegan sus peones, no más');
+ok(v0.vis[E.id(11, 5)] === '1', 've las casillas del caballo');
+s = play(s, 12, 7, 10, 7); s = play(s, 7, 1, 7, 3); s = play(s, 1, 6, 3, 6);
+v0 = E.fogView(s, 0);
+ok(!v0.log.some(l => l.startsWith('Negro')) && E.fogView(s, 1).log.some(l => l.startsWith('Negro')), 'el registro oculta las jugadas del equipo rival');
+ok(v0.last === null && v0.stats === null, 'sin última jugada rival visible ni estadísticas');
+ok(E.fogView(E.newGame(null, { variant: 'teams' }), 0).vis === undefined, 'sin niebla, la vista es completa');
+// lo que ve el compañero también lo ve uno: el caballo azul descubre casillas para Blanco
+ok(v0.vis[E.id(5, 2)] === '1', 'casillas que ve el compañero (caballo azul) también son visibles');
+
 // 12. Partida aleatoria larga sin errores ni estados imposibles
 let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
 let games = 0, plies = 0, ends = 0;

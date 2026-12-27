@@ -35,6 +35,7 @@ La conexión es directa entre navegadores (WebRTC) con la librería [PeerJS](htt
   - **Refuerzo:** al terminar un duelo salen sus dos ejércitos y el compañero del ganador recibe una dama, que coloca en una casilla libre de su primera fila. El otro duelo sigue uno contra uno.
   - **Bughouse:** la primera captura de un rey gana la partida para el equipo.
   - Gana el equipo que gane más duelos; un duelo para cada uno es empate.
+  - **Niebla de guerra** (opcional, solo en línea): cada equipo ve sus piezas y las casillas a las que pueden moverse o atacar; lo que descubre el compañero también lo ve uno. Cada dispositivo recibe solo lo que puede ver, así que no se puede espiar. Sin aviso de rey atacado.
 
 ## Reglas del modo de 4
 
@@ -72,6 +73,7 @@ Las reglas configurables están al principio del bloque `Engine` en `index.html`
 - v4: modo 2 contra 2 (Refuerzo o Bughouse), local y en línea, con chat de equipo y resultado de cada duelo en las estadísticas.
 - v5: sin restricción de jaque; se gana capturando el rey y quien no puede mover pasa el turno.
 - v5.1: opciones de sala para el aviso de rey atacado y para pasar el turno; chat de equipo solo una vez empezada la partida.
+- v5.2: niebla de guerra opcional en 2 contra 2 en línea.
 
 ## Pruebas
 
