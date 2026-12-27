@@ -236,11 +236,12 @@
         <li>Abajo contra arriba e izquierda contra derecha son dos partidas superpuestas y perpendiculares: las damas quedan enfrentadas con las damas y los reyes con los reyes.</li>
         <li>Las piezas mueven como en el ajedrez de siempre. Se puede capturar cualquier pieza rival.</li>
         <li>Turnos en sentido horario: abajo, izquierda, arriba, derecha.</li>
-        <li>No se puede dejar el propio rey atacado por ningún rival.</li>
-        <li>Enroque como en el ajedrez normal, con una diferencia: se puede enrocar estando en jaque, siempre que el rey no pase por una casilla atacada ni termine en una.</li>
+        <li>No hay restricción de jaque: se puede dejar el propio rey atacado. Se pierde cuando un rival captura el rey. Un rey atacado se marca en rojo como aviso.</li>
+        <li>Si alguien no tiene ninguna jugada posible, pasa el turno.</li>
+        <li>Enroque como en el ajedrez normal: el rey puede salir de una casilla atacada, pero no pasar por una ni terminar en una.</li>
         <li>Captura al paso: después de un avance doble, cualquier rival puede capturar ese peón al paso hasta que su dueño vuelva a mover.</li>
         <li>El peón corona al llegar a la primera fila del ejército de enfrente.</li>
-        <li>Si al llegarle el turno un jugador no tiene jugadas legales, queda eliminado (jaque mate o ahogado). Si un rival le captura el rey, también queda eliminado. Sus piezas quedan en gris, inmóviles y capturables.</li>
+        <li>Cuando un rival le captura el rey, el jugador queda eliminado. Sus piezas quedan en gris, inmóviles y capturables.</li>
         <li>Gana el último rey en pie.</li>
       </ul>
     </details>
@@ -354,6 +355,9 @@ const Engine = (() => {
   const DUELS = [[0, 2], [1, 3]];
   // Si con la regla de refuerzo cada equipo gana un duelo: 'draw' = empate (decisión abierta).
   const SPLIT_RESULT = 'draw';
+  // Captura del rey (regla de Polychess): no hay restricción de jaque. Se puede dejar el propio rey atacado y se
+  // pierde cuando lo capturan. Quien no tiene ninguna jugada pasa el turno. false = jaque y mate clásicos.
+  const KING_CAPTURE = true;
 
   const PLAYERS = [
     { name: 'Blanco',   fwd: [-1, 0] },  // abajo, avanza hacia arriba
@@ -561,6 +565,7 @@ const Engine = (() => {
         }
       }
     }
+    if (KING_CAPTURE) return moves;
     return moves.filter(mv => {
       const b = simulate(state.board, mv);
       const k = kingPos(b, p);
@@ -584,13 +589,20 @@ const Engine = (() => {
     return false;
   };
 
+  // Registro de jugadas. by = jugador que la hizo (-1 = público); sirve para la niebla de guerra.
+  function addLog(state, text, by) {
+    state.log.push(text);
+    (state.logBy = state.logBy || []).length = state.log.length - 1;
+    state.logBy.push(by === undefined ? -1 : by);
+  }
+
   function eliminate(state, q, reason) {
     if (!state.alive[q]) return;
     state.alive[q] = false;
     state.out[q] = reason;
     state.ep[q] = null;
     (state.elimOrder = state.elimOrder || []).push(q);
-    state.log.push(`${nm(state, q)} queda eliminado (${reason}).`);
+    addLog(state, `${nm(state, q)} queda eliminado (${reason}).`);
   }
 
   // ----- Modo 2 contra 2 -----
@@ -608,21 +620,21 @@ const Engine = (() => {
     const draw = how === 'ahogado';
     duel.result = draw ? 'draw' : w;
     duel.how = how;
-    state.log.push(draw ? `Duelo ${nm(state, duel.a)}–${nm(state, duel.b)}: empate por ahogado.`
+    addLog(state, draw ? `Duelo ${nm(state, duel.a)}–${nm(state, duel.b)}: empate por ahogado.`
                         : `${nm(state, w)} gana su duelo contra ${nm(state, loser)} (${how}).`);
     state.out[loser] = draw ? 'duelo empatado (ahogado)' : `perdió el duelo (${how})`;
     state.out[w] = draw ? 'duelo empatado (ahogado)' : 'ganó su duelo';
     (state.elimOrder = state.elimOrder || []).push(loser, w);
     if (state.teamRule === 'bughouse' && !draw) {
       state.over = true; state.winTeam = TEAM_OF[w];
-      state.log.push(`Gana el equipo de ${nm(state, w)} y ${nm(state, partner(w))}.`);
+      addLog(state, `Gana el equipo de ${nm(state, w)} y ${nm(state, partner(w))}.`);
       return;
     }
     removeArmy(state, loser); removeArmy(state, w);
     const m = partner(w);
     if (!draw && state.teamRule === 'refuerzo' && state.alive[m] && queenSquares(state, m).length) {
       state.awaitQueen = m;
-      state.log.push(`${nm(state, m)} recibe una dama de refuerzo.`);
+      addLog(state, `${nm(state, m)} recibe una dama de refuerzo.`);
     }
     if (state.duels.every(d => d.result !== null)) finishTeams(state);
   }
@@ -632,7 +644,7 @@ const Engine = (() => {
     state.over = true;
     if (wins[0] !== wins[1]) state.winTeam = wins[0] > wins[1] ? 0 : 1;
     else state.winTeam = null; // SPLIT_RESULT === 'draw'
-    state.log.push(state.winTeam === null ? 'Empate.' : `Gana el equipo ${state.winTeam === 0 ? `${nm(state, 0)} y ${nm(state, 1)}` : `${nm(state, 2)} y ${nm(state, 3)}`}.`);
+    addLog(state, state.winTeam === null ? 'Empate.' : `Gana el equipo ${state.winTeam === 0 ? `${nm(state, 0)} y ${nm(state, 1)}` : `${nm(state, 2)} y ${nm(state, 3)}`}.`);
   }
   // Casillas libres de la primera fila donde se puede poner la dama de refuerzo.
   function queenSquares(state, q) {
@@ -647,13 +659,14 @@ const Engine = (() => {
     const state = JSON.parse(JSON.stringify(prev));
     state.board[id(r, c)] = { p: q, t: 'Q', m: true };
     state.awaitQueen = null;
-    state.log.push(`${nm(state, q)} coloca la dama de refuerzo.`);
+    addLog(state, `${nm(state, q)} coloca la dama de refuerzo.`);
     state.last = { fr: r, fc: c, tr: r, tc: c };
     advanceTurn(state);
     return state;
   }
 
   function advanceTurn(state) {
+    let passes = 0;
     for (let guard = 0; guard < 12; guard++) {
       if (isOver(state) || (state.awaitQueen !== null && state.awaitQueen !== undefined)) return;
       const aliveList = [0, 1, 2, 3].filter(q => state.alive[q]);
@@ -664,6 +677,16 @@ const Engine = (() => {
       state.turn = n;
       if (EP_WINDOW === 'round') state.ep[n] = null; // vuelve a mover: su peón ya no se puede tomar al paso
       if (hasLegal(state, n)) return;
+      if (KING_CAPTURE) {
+        // Sin jugadas posibles: pasa el turno. Si nadie puede mover, la partida termina.
+        addLog(state, `${nm(state, n)} no tiene jugadas y pasa.`, -1);
+        passes++;
+        if (passes >= aliveList.length) {
+          if (state.teams) finishTeams(state); else { state.over = true; addLog(state, 'Nadie puede mover: empate.', -1); }
+          return;
+        }
+        continue;
+      }
       if (state.teams) resolveDuel(state, n, inCheck(state, n) ? 'jaque mate' : 'ahogado');
       else eliminate(state, n, inCheck(state, n) ? 'jaque mate' : 'ahogado');
     }
@@ -693,7 +716,7 @@ const Engine = (() => {
     if (captured) txt += ` captura ${NAMES[captured.t]} ${state.alive[captured.p] ? 'de ' + nm(state, captured.p) : 'gris'}`;
     if (mv.ep) txt += ' al paso';
     if (mv.promo) txt += `, corona ${NAMES[promoType || 'Q']}`;
-    state.log.push(txt + '.');
+    addLog(state, txt + '.', p);
 
     // Estadísticas
     if (!state.stats) state.stats = blankStats();
@@ -733,7 +756,7 @@ const Engine = (() => {
     return place;
   }
 
-  return { N, PLAYERS, NAMES, PROMO_PROGRESS, nm, VALUE, standings, isOver, placeQueen, queenSquares, partner, TEAM_OF, valid, id, homeZone, newGame, legalMoves, allLegal,
+  return { N, PLAYERS, NAMES, PROMO_PROGRESS, KING_CAPTURE, nm, VALUE, standings, isOver, placeQueen, queenSquares, partner, TEAM_OF, valid, id, homeZone, newGame, legalMoves, allLegal,
            applyMove, inCheck, kingPos, isAttacked, advanceTurn };
 })();
 // ===================== ENGINE END =====================
@@ -846,7 +869,7 @@ const Engine = (() => {
   const variantOpts = () => ({ variant: prefs.variant === 'teams' ? 'teams' : 'ffa', teamRule: prefs.teamRule === 'bughouse' ? 'bughouse' : 'refuerzo' });
   const RULE_TEXT = {
     refuerzo: 'Cuando termina un duelo, salen sus dos ejércitos y el compañero del ganador recibe una dama para su primera fila.',
-    bughouse: 'El primer jaque mate gana la partida para el equipo.',
+    bughouse: 'La primera captura de un rey gana la partida para el equipo.',
   };
   function teamsText(colors) {
     const n = q => PALETTE[colors[q]].name;
@@ -854,7 +877,7 @@ const Engine = (() => {
   }
   function variantSummary(v, rule, colors) {
     if (v !== 'teams') return '<b>Todos contra todos.</b> Gana el último rey en pie.';
-    return `<b>2 contra 2, ${rule === 'bughouse' ? 'Bughouse' : 'Refuerzo'}.</b> ${teamsText(colors)} ${RULE_TEXT[rule]} Si un duelo termina en ahogado, salen los dos ejércitos sin refuerzo. Gana el equipo que gane más duelos; si quedan iguales, es empate.`;
+    return `<b>2 contra 2, ${rule === 'bughouse' ? 'Bughouse' : 'Refuerzo'}.</b> ${teamsText(colors)} Quien pierde el rey pierde su duelo. ${RULE_TEXT[rule]} Gana el equipo que gane más duelos; si quedan iguales, es empate.`;
   }
   function drawVariant() {
     const v = variantOpts();
@@ -1039,12 +1062,12 @@ const Engine = (() => {
       ? (state.winner !== null ? dotHTML(state.winner, true) : '') + esc(resultText())
       : awaiting
         ? `${dotHTML(t, true)}${esc(E.nm(state, t))} coloca la dama de refuerzo${canAct(t) ? ': tocá una casilla libre de tu primera fila' : ''}`
-        : `${dotHTML(t, true)}${esc(E.nm(state, t))}${mine ? ' · te toca' : ''}${checked[t] ? ' · jaque' : ''}`;
+        : `${dotHTML(t, true)}${esc(E.nm(state, t))}${mine ? ' · te toca' : ''}${checked[t] ? ' · rey atacado' : ''}`;
     $('players').innerHTML = [0, 1, 2, 3].map(q => {
       const seat = net.seats[q];
       const off = online() && seat && !seat.connected;
       const outText = state.teams ? (state.out[q] || 'Fuera') : `Eliminado (${state.out[q]})`;
-      const st = !state.alive[q] ? outText : off ? 'Desconectado' : checked[q] ? 'En jaque' : (q === t ? 'Juega' : '');
+      const st = !state.alive[q] ? outText : off ? 'Desconectado' : checked[q] ? 'Rey atacado' : (q === t ? 'Juega' : '');
       return `<div class="pl ${q === t && state.alive[q] ? 'active' : ''} ${state.alive[q] ? '' : 'out'}">
         ${dotHTML(q, state.alive[q])}
         <span class="name">${esc(E.nm(state, q))}${seatLabel(q)}${state.teams ? `<small class="team">eq. ${E.TEAM_OF[q] + 1}</small>` : ''}</span>
@@ -1069,7 +1092,7 @@ const Engine = (() => {
 
   const canAct = q => mySeats().includes(q) && !(mode === 'guest' && net.hostLost);
   function resultText() {
-    if (!state.teams) return state.winner !== null ? `Ganó ${E.nm(state, state.winner)}` : 'Fin de la partida';
+    if (!state.teams) return state.winner !== null ? `Ganó ${E.nm(state, state.winner)}` : 'Empate';
     if (state.winTeam === null || state.winTeam === undefined) return 'Empate';
     const qs = [0, 1, 2, 3].filter(q => E.TEAM_OF[q] === state.winTeam);
     return `Ganó el equipo ${E.nm(state, qs[0])} y ${E.nm(state, qs[1])}`;
@@ -1087,8 +1110,8 @@ const Engine = (() => {
         : row('Puesto', q => place[q] ? place[q] + '°' : '—')) +
       row('Capturas', q => `${st[q].caps} <small>(${st[q].capValue})</small>`) +
       row('Piezas perdidas', q => `${st[q].lost} <small>(${st[q].lostValue})</small>`) +
-      row('Jaques dados', q => st[q].checksGiven) +
-      row('Jaques recibidos', q => st[q].checksRecv) +
+      row('Ataques al rey', q => st[q].checksGiven) +
+      row('Rey atacado', q => st[q].checksRecv) +
       row('Coronaciones', q => st[q].promos) +
       row('Jugadas', q => st[q].moves) +
       row(state.teams ? 'Final' : 'Eliminación', q => state.out[q] ? esc(state.out[q]) : '—') +

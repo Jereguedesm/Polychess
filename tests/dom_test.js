@@ -59,19 +59,20 @@ ok(ang() === 90 && !d.getElementById('btnRotate').classList.contains('on'), 'al 
 click(d.getElementById('btnViewL')); ok(ang() === 0, 'girar 90° a la izquierda');
 click(d.getElementById('btnView180')); ok(ang() === 180, 'media vuelta');
 click(d.getElementById('btnViewR')); ok(ang() === 270, 'girar 90° a la derecha');
-// Fin de partida con estadísticas: Blanco y Azul vivos, Blanco da mate con la torre
+// Fin de partida con estadísticas: Blanco y Azul vivos, Blanco captura el rey azul con la torre
 const E = w.eval('Engine');
 let g = E.newGame(['Blanco', 'Azul', 'Negro', 'Rojo']);
 g.board = g.board.map(() => null);
 const put = (r, c, p, t) => { g.board[E.id(r, c)] = { p, t, m: true }; };
-put(13, 7, 0, 'K'); put(3, 0, 1, 'K'); put(5, 1, 0, 'Q'); put(9, 2, 0, 'R'); put(0, 7, 2, 'K'); put(7, 13, 3, 'K');
+put(13, 7, 0, 'K'); put(3, 0, 1, 'K'); put(3, 5, 0, 'R'); put(0, 7, 2, 'K'); put(7, 13, 3, 'K');
 g.alive = [true, true, false, false]; g.elimOrder = [3, 2]; g.out = [null, null, 'jaque mate', 'ahogado']; g.turn = 0;
 w.localStorage.setItem('polychess_v2', JSON.stringify({ state: g, history: [], rotate: false }));
 click(d.getElementById('btnMenu')); click(d.getElementById('btnContinue'));
-click(sq(9, 2)); click(sq(3, 2));
+ok(sq(3, 0).classList.contains('check') && d.getElementById('players').textContent.includes('Rey atacado'), 'aviso de rey atacado');
+click(sq(3, 5)); click(sq(3, 0));
 ok(!d.getElementById('winOverlay').classList.contains('hidden') && d.getElementById('winText').textContent === 'Ganó Blanco', 'ventana de fin de partida');
 const tbl = d.getElementById('statsTable').textContent;
-ok(tbl.includes('Puesto') && tbl.includes('1°') && tbl.includes('2°') && tbl.includes('4°') && tbl.includes('Jaques dados'), 'tabla de estadísticas con puestos');
+ok(tbl.includes('Puesto') && tbl.includes('1°') && tbl.includes('2°') && tbl.includes('4°') && tbl.includes('Ataques al rey'), 'tabla de estadísticas con puestos');
 click(d.getElementById('btnAgain'));
 // Modo 2 contra 2 (local)
 click(d.getElementById('btnWinMenu'));
@@ -87,15 +88,14 @@ ok(sq(13, 4).classList.contains('sel'), 'se juega normalmente en 2 contra 2');
 let tg = E.newGame(['Blanco', 'Azul', 'Negro', 'Rojo'], { variant: 'teams', teamRule: 'refuerzo' });
 tg.board = tg.board.map(() => null);
 const tput = (r, c, p, t) => { tg.board[E.id(r, c)] = { p, t, m: true }; };
-tput(0, 3, 2, 'K'); tput(1, 3, 2, 'P'); tput(1, 4, 2, 'P'); tput(5, 9, 0, 'R'); tput(13, 7, 0, 'K');
+tput(0, 3, 2, 'K'); tput(0, 9, 0, 'R'); tput(13, 7, 0, 'K');
 tput(7, 0, 1, 'K'); tput(9, 1, 1, 'P'); tput(7, 13, 3, 'K'); tput(5, 12, 3, 'P'); tg.turn = 0;
 w.localStorage.setItem('polychess_v2', JSON.stringify({ state: tg, history: [], rotate: false }));
 click(d.getElementById('btnMenu')); click(d.getElementById('btnContinue'));
-click(sq(5, 9)); click(sq(0, 9));  // mate a Negro
-click(sq(9, 1)); click(sq(9, 2));  // juega Azul; al llegar a Negro, pierde el duelo
+click(sq(0, 9)); click(sq(0, 3));  // Blanco captura el rey negro
 ok(d.getElementById('turnWho').textContent.includes('Azul coloca la dama de refuerzo') && d.querySelectorAll('#board .sq.move').length === 7, 'Azul coloca la dama: se marcan las casillas libres de su primera fila');
 click(sq(4, 0));
-ok(sq(4, 0).querySelector('.pc') && d.getElementById('turnWho').textContent.includes('Rojo'), 'dama colocada y sigue Rojo');
+ok(sq(4, 0).querySelector('.pc') && d.getElementById('turnWho').textContent.includes('Azul'), 'dama colocada y sigue Azul');
 ok(d.getElementById('players').textContent.includes('ganó su duelo') && d.getElementById('players').textContent.includes('perdió el duelo'), 'panel muestra resultado de duelos');
 const lines = d.querySelectorAll('.pl');
 ok(lines.length === 4, '4 jugadores en el panel');

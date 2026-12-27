@@ -78,31 +78,35 @@ ok(!find(s, 13, 7, 13, 5) && !!find(s, 13, 7, 13, 9), 'en jaque no enroca si la 
 s.board[E.id(6,5)] = null; put(s, 6, 8, 3, 'R');
 ok(!find(s, 13, 7, 13, 9), 'en jaque no enroca si pasa por casilla atacada');
 
-// 6. No se puede dejar el rey en jaque ante cualquier rival
+// 6. Sin restricción de jaque: una torre clavada se mueve igual
 s = empty(); s.turn = 0;
 put(s, 13, 7, 0, 'K'); put(s, 12, 7, 0, 'R'); put(s, 5, 7, 2, 'Q');
 put(s, 7, 0, 1, 'K'); put(s, 0, 4, 2, 'K'); put(s, 3, 13, 3, 'K');
-ok(E.legalMoves(s, 12, 7).every(m => m.tc === 7), 'torre clavada solo se mueve en la columna');
+ok(E.legalMoves(s, 12, 7).some(m => m.tc !== 7), 'sin restricción de jaque: la torre clavada puede salir de la columna');
+s = play(s, 12, 7, 12, 4); // deja el rey expuesto
+ok(E.inCheck(s, 0), 'el rey blanco queda atacado (se marca como aviso)');
 
-// 7. Jaque mate elimina; piezas grises capturables y sin ataque
+// 7. Rey capturado elimina; piezas grises capturables y sin ataque
 s = empty(); s.turn = 3;
 put(s, 13, 3, 0, 'K'); put(s, 12, 3, 0, 'P'); put(s, 12, 4, 0, 'P');
-put(s, 8, 9, 3, 'R'); put(s, 3, 13, 3, 'K'); put(s, 7, 0, 1, 'K'); put(s, 0, 7, 2, 'K');
-s = play(s, 8, 9, 13, 9);
-ok(!s.alive[0] && s.out[0] === 'jaque mate', 'Blanco eliminado por jaque mate al llegarle el turno');
-ok(s.turn === 1, 'el turno pasa a Azul');
+put(s, 13, 9, 3, 'R'); put(s, 3, 13, 3, 'K'); put(s, 7, 0, 1, 'K'); put(s, 0, 7, 2, 'K');
+s = play(s, 13, 9, 13, 3); // Rojo captura el rey blanco
+ok(!s.alive[0] && s.out[0] === 'rey capturado', 'capturar el rey elimina a Blanco');
+ok(s.turn === 1, 'el turno pasa a Azul (se saltea a Blanco)');
 ok(E.legalMoves(s, 12, 3).length === 0, 'piezas grises inmóviles');
 ok(!E.isAttacked(s.board, s.alive, 11, 4, 1), 'piezas grises no atacan');
 put(s, 10, 2, 1, 'B');
 m = find(s, 10, 2, 12, 4);
 ok(m && m.cap, 'pieza gris capturable');
 
-// 8. Ahogado elimina
-s = empty(); s.turn = 3;
-put(s, 13, 3, 0, 'K'); put(s, 8, 4, 3, 'Q'); put(s, 3, 13, 3, 'K');
-put(s, 7, 0, 1, 'K'); put(s, 0, 7, 2, 'K');
-s = play(s, 8, 4, 11, 4);
-ok(!s.alive[0] && s.out[0] === 'ahogado', 'Blanco eliminado por ahogado');
+// 8. Sin jugadas posibles: se pasa el turno (2 contra 2: los peones del compañero bloquean y no se capturan)
+s = E.newGame(null, { variant: 'teams', teamRule: 'refuerzo' }); s.board = s.board.map(() => null); s.turn = 3;
+put(s, 13, 3, 0, 'K'); put(s, 12, 3, 0, 'P'); put(s, 12, 4, 0, 'P'); put(s, 13, 4, 0, 'P');
+put(s, 11, 3, 1, 'P'); put(s, 11, 4, 1, 'P'); put(s, 11, 5, 1, 'P');
+put(s, 7, 0, 1, 'K'); put(s, 0, 7, 2, 'K'); put(s, 3, 13, 3, 'K'); put(s, 8, 12, 3, 'P');
+ok(E.allLegal(s, 0).length === 0, 'Blanco no tiene ninguna jugada');
+s = play(s, 8, 12, 8, 11);
+ok(s.turn === 1 && s.alive[0] && s.log.some(l => l.includes('Blanco no tiene jugadas y pasa')), 'Blanco pasa el turno y sigue en juego');
 
 // 9. Coronación en la primera fila del ejército de enfrente
 s = empty(); s.turn = 0;
@@ -132,9 +136,9 @@ ok(s.turn === 3, 'se saltea a Negro y juega Rojo');
 
 // 11. Gana el último en pie
 s = empty(); s.turn = 0; s.alive = [true, true, false, false];
-put(s, 13, 7, 0, 'K'); put(s, 3, 0, 1, 'K'); put(s, 5, 1, 0, 'Q'); put(s, 9, 2, 0, 'R');
-s = play(s, 9, 2, 3, 2); // torre a (3,2): con la dama en (5,1) cubre (3,1),(4,0),(4,1); mate
-ok(!s.alive[1] && s.winner === 0, 'mate al último rival: gana Blanco');
+put(s, 13, 7, 0, 'K'); put(s, 3, 0, 1, 'K'); put(s, 3, 5, 0, 'R');
+s = play(s, 3, 5, 3, 0); // captura el rey azul
+ok(!s.alive[1] && s.winner === 0 && E.isOver(s), 'captura el rey del último rival: gana Blanco');
 
 // 11b. Estadísticas
 s = E.newGame();
@@ -147,10 +151,9 @@ s = play(s, 5, 5, 2, 5); // torre captura dama roja y da jaque al rey negro
 ok(s.stats[0].caps === 1 && s.stats[0].capValue === 9 && s.stats[3].lost === 1 && s.stats[3].lostValue === 9, 'capturas y valor material');
 ok(s.stats[0].checksGiven === 1 && s.stats[2].checksRecv === 1, 'jaques dados y recibidos');
 s = empty(); s.turn = 3;
-put(s, 13, 3, 0, 'K'); put(s, 12, 3, 0, 'P'); put(s, 12, 4, 0, 'P');
-put(s, 8, 9, 3, 'R'); put(s, 3, 13, 3, 'K'); put(s, 7, 0, 1, 'K'); put(s, 0, 7, 2, 'K');
-s = play(s, 8, 9, 13, 9);
-ok(s.elimOrder[0] === 0 && E.standings(s)[0] === 4, 'orden de eliminación y puesto');
+put(s, 13, 3, 0, 'K'); put(s, 13, 9, 3, 'R'); put(s, 3, 13, 3, 'K'); put(s, 7, 0, 1, 'K'); put(s, 0, 7, 2, 'K');
+s = play(s, 13, 9, 13, 3);
+ok(s.elimOrder[0] === 0 && E.standings(s)[0] === 4 && s.stats[3].kingsTaken === 1, 'orden de eliminación, puesto y reyes capturados');
 
 // 13. Modo 2 contra 2
 const teamGame = rule => { const g = E.newGame(null, { variant: 'teams', teamRule: rule }); g.board = g.board.map(() => null); return g; };
@@ -166,54 +169,39 @@ ok(!E.inCheck(s, 0), 'la torre del compañero no da jaque');
 s.board[E.id(8, 7)] = { p: 3, t: 'R', m: true };
 ok(E.inCheck(s, 0), 'el rival indirecto sí da jaque');
 
-// Refuerzo: Negro (arriba) recibe mate de Blanco; salen Negro y Blanco; Azul recibe dama y la coloca
+// Refuerzo: Blanco captura el rey negro; salen Negro y Blanco; Azul recibe dama y la coloca
 s = teamGame('refuerzo'); s.turn = 0;
-put(s, 0, 3, 2, 'K'); put(s, 1, 3, 2, 'P'); put(s, 1, 4, 2, 'P');
-put(s, 5, 9, 0, 'R'); put(s, 13, 7, 0, 'K');
+put(s, 0, 3, 2, 'K'); put(s, 0, 9, 0, 'R'); put(s, 13, 7, 0, 'K');
 put(s, 7, 0, 1, 'K'); put(s, 9, 1, 1, 'P'); put(s, 7, 13, 3, 'K'); put(s, 5, 12, 3, 'P');
-s = play(s, 5, 9, 0, 9); // torre blanca a la fila 0: mate al rey negro en (0,3)
-// después de Blanco juega Azul, luego Negro: Negro no tiene jugadas -> pierde su duelo al llegarle el turno
-ok(s.turn === 1, 'tras Blanco juega Azul');
-s = play(s, 9, 1, 9, 2);
-ok(s.duels[0].result === 0 && !s.alive[0] && !s.alive[2], 'Negro pierde el duelo: salen Blanco y Negro');
+s = play(s, 0, 9, 0, 3);
+ok(s.duels[0].result === 0 && s.duels[0].how === 'rey capturado' && !s.alive[0] && !s.alive[2], 'Negro pierde el rey y el duelo: salen Blanco y Negro');
 ok(s.board.every(x => !x || (x.p !== 0 && x.p !== 2)), 'las piezas de ese duelo desaparecen');
 ok(s.awaitQueen === 1 && E.queenSquares(s, 1).length === 7, 'Azul debe colocar la dama de refuerzo en su primera fila');
 const s2 = E.placeQueen(s, 4, 0);
 ok(s2 && s2.board[E.id(4, 0)].t === 'Q' && s2.board[E.id(4, 0)].p === 1 && s2.awaitQueen === null, 'dama de refuerzo colocada');
 ok(E.placeQueen(s, 7, 0) === null && E.placeQueen(s, 4, 1) === null, 'no se puede colocar en casilla ocupada o fuera de la primera fila');
-ok(s2.turn === 3, 'después juega Rojo');
-// Azul da mate a Rojo: gana el equipo de Blanco y Azul
+ok(s2.turn === 1, 'después juega Azul');
+// Azul captura el rey rojo: gana el equipo de Blanco y Azul
 s = teamGame('refuerzo'); s.duels[0].result = 0; s.alive = [false, true, false, true]; s.turn = 1;
-put(s, 7, 0, 1, 'K'); put(s, 7, 13, 3, 'K'); put(s, 6, 12, 3, 'P'); put(s, 7, 12, 3, 'P'); put(s, 8, 12, 3, 'P');
-put(s, 3, 5, 1, 'R'); put(s, 10, 11, 1, 'B');
-s = play(s, 3, 5, 3, 13);
+put(s, 7, 0, 1, 'K'); put(s, 7, 13, 3, 'K'); put(s, 7, 5, 1, 'R');
+s = play(s, 7, 5, 7, 13);
 ok(s.over && s.winTeam === 0 && s.duels[1].result === 1, 'segundo duelo ganado: gana el equipo');
 // Un duelo empatado y el otro ganado: gana el equipo que ganó
 s = teamGame('refuerzo'); s.duels[0].result = 'draw'; s.alive = [false, true, false, true]; s.turn = 1;
-put(s, 7, 0, 1, 'K'); put(s, 7, 13, 3, 'K'); put(s, 6, 12, 3, 'P'); put(s, 7, 12, 3, 'P'); put(s, 8, 12, 3, 'P');
-put(s, 3, 5, 1, 'R'); put(s, 10, 11, 1, 'B');
-s = play(s, 3, 5, 3, 13);
+put(s, 7, 0, 1, 'K'); put(s, 7, 13, 3, 'K'); put(s, 7, 5, 1, 'R');
+s = play(s, 7, 5, 7, 13);
 ok(s.over && s.winTeam === 0, 'empate en un duelo y victoria en el otro: gana ese equipo');
-// Empate 1 a 1: Rojo da mate a Azul
+// Empate 1 a 1: Rojo captura el rey azul
 s = teamGame('refuerzo'); s.duels[0].result = 0; s.alive = [false, true, false, true]; s.turn = 3;
-put(s, 7, 13, 3, 'K'); put(s, 7, 0, 1, 'K'); put(s, 6, 1, 1, 'P'); put(s, 7, 1, 1, 'P'); put(s, 8, 1, 1, 'P');
-put(s, 3, 8, 3, 'R'); put(s, 10, 2, 3, 'B');
-s = play(s, 3, 8, 3, 0);
+put(s, 7, 13, 3, 'K'); put(s, 7, 0, 1, 'K'); put(s, 7, 8, 3, 'R');
+s = play(s, 7, 8, 7, 0);
 ok(s.over && s.winTeam === null && s.duels[1].result === 3, 'un duelo cada uno: empate');
 
-// Bughouse: el primer mate termina la partida
+// Bughouse: la primera captura de rey termina la partida
 s = teamGame('bughouse'); s.turn = 0;
-put(s, 0, 3, 2, 'K'); put(s, 1, 3, 2, 'P'); put(s, 1, 4, 2, 'P');
-put(s, 5, 9, 0, 'R'); put(s, 13, 7, 0, 'K'); put(s, 7, 0, 1, 'K'); put(s, 9, 1, 1, 'P'); put(s, 7, 13, 3, 'K'); put(s, 5, 12, 3, 'P');
-s = play(s, 5, 9, 0, 9); s = play(s, 9, 1, 9, 2);
-ok(s.over && s.winTeam === 0 && E.isOver(s), 'bughouse: el primer mate gana para el equipo');
-
-// Ahogo: empate del duelo, sin dama
-s = teamGame('refuerzo'); s.turn = 0;
-put(s, 0, 3, 2, 'K'); put(s, 1, 8, 0, 'Q'); put(s, 5, 4, 0, 'R'); put(s, 13, 7, 0, 'K'); put(s, 7, 0, 1, 'K'); put(s, 9, 1, 1, 'P'); put(s, 7, 13, 3, 'K'); put(s, 5, 12, 3, 'P');
-s = play(s, 1, 8, 1, 6); // dama a (1,6) y torre en la columna 4: rey negro en (0,3) sin jugadas y sin jaque
-s = play(s, 9, 1, 9, 2);
-ok(s.duels[0].result === 'draw' && s.awaitQueen === null && !s.alive[0] && !s.alive[2], 'ahogo: empate del duelo sin dama de refuerzo');
+put(s, 0, 3, 2, 'K'); put(s, 0, 9, 0, 'R'); put(s, 13, 7, 0, 'K'); put(s, 7, 0, 1, 'K'); put(s, 7, 13, 3, 'K');
+s = play(s, 0, 9, 0, 3);
+ok(s.over && s.winTeam === 0 && E.isOver(s), 'bughouse: la primera captura de rey gana para el equipo');
 
 // Partidas al azar en modo equipos
 for (const rule of ['refuerzo', 'bughouse']) {
@@ -246,15 +234,10 @@ for (let g = 0; g < 30; g++) {
     const ms = E.allLegal(s, s.turn);
     if (!ms.length) throw new Error('jugador activo sin jugadas');
     const caps = ms.filter(x => x.cap);
-    const mv = (caps.length && rnd() < .6) ? caps[Math.floor(rnd() * caps.length)] : ms[Math.floor(rnd() * ms.length)];
-    const before = s.turn;
+    const kc = caps.filter(x => s.board[E.id(x.tr, x.tc)] && s.board[E.id(x.tr, x.tc)].t === 'K');
+    const mv = kc.length ? kc[0] : (caps.length && rnd() < .6) ? caps[Math.floor(rnd() * caps.length)] : ms[Math.floor(rnd() * ms.length)];
     s = E.applyMove(s, mv, 'Q');
     plies++;
-    // el que acaba de mover nunca queda con su rey atacado
-    if (s.alive[before] && E.inCheck(s, before) && s.turn !== before) {
-      // puede ocurrir solo si otro jugador fue eliminado y cambió el conjunto de atacantes: no debería
-      throw new Error('rey propio en jaque tras mover');
-    }
     for (let q = 0; q < 4; q++) if (s.alive[q] && !E.kingPos(s.board, q)) throw new Error('vivo sin rey');
   }
   games++; if (s.winner !== null) ends++;

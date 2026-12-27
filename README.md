@@ -31,24 +31,25 @@ La conexión es directa entre navegadores (WebRTC) con la librería [PeerJS](htt
 ## Tipos de partida
 
 - **Todos contra todos:** cada uno juega solo; gana el último rey en pie.
-- **2 contra 2:** abajo e izquierda contra arriba y derecha (con los colores por defecto, Blanco y Azul contra Negro y Rojo). Cada uno tiene a su rival enfrente y a su compañero al costado, así que hay dos duelos cruzados. No se captura al compañero; al rival del otro duelo se lo puede capturar, dar jaque y bloquear. Quien recibe mate pierde su duelo. Dos variantes, a elección de quien crea la partida o la sala:
+- **2 contra 2:** abajo e izquierda contra arriba y derecha (con los colores por defecto, Blanco y Azul contra Negro y Rojo). Cada uno tiene a su rival enfrente y a su compañero al costado, así que hay dos duelos cruzados. No se captura al compañero; al rival del otro duelo se lo puede capturar, dar jaque y bloquear. Quien pierde el rey pierde su duelo. Dos variantes, a elección de quien crea la partida o la sala:
   - **Refuerzo:** al terminar un duelo salen sus dos ejércitos y el compañero del ganador recibe una dama, que coloca en una casilla libre de su primera fila. El otro duelo sigue uno contra uno.
-  - **Bughouse:** el primer mate gana la partida para el equipo.
-  - En las dos, un ahogado empata el duelo: salen los dos ejércitos y no hay refuerzo. Gana el equipo que gane más duelos (un duelo ganado y otro empatado es victoria); dos empates o un duelo para cada uno es empate.
+  - **Bughouse:** la primera captura de un rey gana la partida para el equipo.
+  - Gana el equipo que gane más duelos; un duelo para cada uno es empate.
 
 ## Reglas del modo de 4
 
 - Abajo contra arriba e izquierda contra derecha: dos partidas superpuestas y perpendiculares, con damas enfrentadas a damas y reyes a reyes. Colores por defecto: Blanco (abajo), Azul (izquierda), Negro (arriba) y Rojo (derecha); se pueden cambiar en el menú.
 - Las piezas mueven como en el ajedrez de siempre y pueden capturar cualquier pieza rival.
 - Turnos en sentido horario: abajo, izquierda, arriba, derecha.
-- No se puede dejar el propio rey atacado por ningún rival.
-- Enroque como en el ajedrez normal, pero se permite estando en jaque, siempre que el rey no pase por una casilla atacada ni termine en una.
+- No hay restricción de jaque: se puede dejar el propio rey atacado y se pierde cuando un rival lo captura. Un rey atacado se marca en rojo como aviso.
+- Si alguien no tiene ninguna jugada posible, pasa el turno.
+- Enroque como en el ajedrez normal: el rey puede salir de una casilla atacada, pero no pasar por una ni terminar en una.
 - Captura al paso: tras un avance doble, cualquier rival puede tomar ese peón al paso hasta que su dueño vuelva a mover.
 - El peón corona al llegar a la primera fila del ejército de enfrente.
-- Un jugador sin jugadas legales al llegarle el turno queda eliminado (jaque mate o ahogado). Si le capturan el rey, también. Sus piezas quedan grises, inmóviles y capturables.
+- Cuando a un jugador le capturan el rey, queda eliminado. Sus piezas quedan grises, inmóviles y capturables.
 - Gana el último rey en pie.
 
-Las reglas configurables están al principio del bloque `Engine` en `index.html` (`PROMO_PROGRESS`, `EP_WINDOW`, `CASTLE_IN_CHECK`).
+Las reglas configurables están al principio del bloque `Engine` en `index.html` (`PROMO_PROGRESS`, `EP_WINDOW`, `CASTLE_IN_CHECK`, `KING_CAPTURE`).
 
 ## Versiones
 
@@ -62,6 +63,7 @@ Las reglas configurables están al principio del bloque `Engine` en `index.html`
 - v3.2: estilo de piezas por jugador (clásico, contorno, fichas, letras), a elegir en el menú o en la sala en línea.
 - v3.3: chat en línea en la sala y en la partida (Enter manda al general; el chat de equipo queda preparado para el modo 2 contra 2).
 - v4: modo 2 contra 2 (Refuerzo o Bughouse), local y en línea, con chat de equipo y resultado de cada duelo en las estadísticas.
+- v5: sin restricción de jaque; se gana capturando el rey y quien no puede mover pasa el turno.
 
 ## Pruebas
 
