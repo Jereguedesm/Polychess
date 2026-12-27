@@ -116,6 +116,15 @@
     text-shadow:none;box-shadow:0 0 0 2px rgba(0,0,0,.6),inset 0 -2px 0 rgba(0,0,0,.25);line-height:1}
   .pc.tok.fichas{font-size:calc(var(--cell)*.56)}
   .pc.tok.letras{font-size:calc(var(--cell)*.46);font-weight:800;font-family:system-ui,Arial,sans-serif}
+  .variant{margin-bottom:18px}
+  .vopts{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  .vopt{background:var(--panel);border:2px solid transparent;border-radius:12px;padding:10px 12px;text-align:left;color:var(--text);cursor:pointer}
+  .vopt.selected{border-color:var(--accent)}
+  .vopt b{display:block;font-size:15px}
+  .vopt span{display:block;font-size:12px;color:var(--muted);margin-top:3px;line-height:1.35}
+  .vnote{font-size:12px;color:var(--muted);margin:8px 2px;line-height:1.4}
+  .lobbyvariant{background:var(--panel);border-radius:12px;padding:10px 12px;margin-top:12px;font-size:13px;line-height:1.4;color:#cfd5df}
+  .pl small.team{color:var(--muted);margin-left:4px}
   .stylerow{display:flex;align-items:center;gap:10px;padding:5px 0}
   .stylerow .pos{width:78px;font-size:14px;color:var(--muted)}
   .stylerow .prev{width:34px;height:34px;display:flex;align-items:center;justify-content:center;--cell:34px;
@@ -204,6 +213,9 @@
       </button>
     </div>
 
+    <div class="section-title">Tipo de partida</div>
+    <div class="variant" id="variantMenu"></div>
+
     <div class="section-title">Colores</div>
     <div class="colors" id="colorRows"></div>
 
@@ -242,6 +254,8 @@
     <div class="sub">Cuatro jugadores, cada uno desde su teléfono o PC.</div>
     <div class="section-title">Tu nombre</div>
     <input class="field" id="nameInput" maxlength="20" placeholder="Jugador" autocomplete="off">
+    <div class="section-title" style="margin-top:16px">Tipo de partida (lo elige quien crea la sala)</div>
+    <div class="variant" id="variantOnline"></div>
     <button class="btn primary" id="btnCreate">Crear sala</button>
     <div class="or">o unite a una sala</div>
     <input class="field code" id="codeInput" maxlength="8" placeholder="CÓDIGO" autocomplete="off" autocapitalize="characters">
@@ -258,6 +272,7 @@
     <div class="bigcode" id="lobbyCode"></div>
     <div class="linkline" id="lobbyLink"></div>
     <button class="btn secondary" id="btnCopy">Compartir link</button>
+    <div class="lobbyvariant" id="lobbyVariant"></div>
     <div class="section-title" style="margin-top:18px">Lugares</div>
     <div id="seats"></div>
     <div class="status" id="lobbyStatus"></div>
@@ -286,7 +301,7 @@
           <input class="field chatinput" id="chatInput" maxlength="200" placeholder="Escribí un mensaje" autocomplete="off" enterkeyhint="send">
           <button class="btn secondary chatsend" id="chatSend">Enviar</button>
         </div>
-        <div class="chathint" id="chatHint">Enter: chat general · Ctrl+Enter: chat de equipo (cuando haya equipos)</div>
+        <div class="chathint" id="chatHint">Enter: chat general · Ctrl+Enter: chat de equipo (en 2 contra 2)</div>
       </div>
     </div>
     <div class="actions view">
@@ -334,6 +349,11 @@ const Engine = (() => {
   // Enroque estando en jaque: true = permitido, siempre que el rey no pase por una casilla atacada
   // ni llegue a una atacada (regla de Polychess). false = como en el ajedrez de dos.
   const CASTLE_IN_CHECK = true;
+  // Modo 2 contra 2: equipo de cada posición (abajo e izquierda contra arriba y derecha) y los dos duelos.
+  const TEAM_OF = [0, 0, 1, 1];
+  const DUELS = [[0, 2], [1, 3]];
+  // Si con la regla de refuerzo cada equipo gana un duelo: 'draw' = empate (decisión abierta).
+  const SPLIT_RESULT = 'draw';
 
   const PLAYERS = [
     { name: 'Blanco',   fwd: [-1, 0] },  // abajo, avanza hacia arriba
@@ -374,7 +394,9 @@ const Engine = (() => {
     return -1;
   }
 
-  function newGame(names) {
+  // opts: { variant: 'ffa' | 'teams', teamRule: 'refuerzo' | 'bughouse' }
+  function newGame(names, opts) {
+    opts = opts || {};
     const board = new Array(N * N).fill(null);
     for (let p = 0; p < 4; p++) {
       for (let i = 0; i < 8; i++) {
@@ -386,7 +408,12 @@ const Engine = (() => {
     }
     return { board, turn: 0, alive: [true, true, true, true], out: [null, null, null, null],
              ep: [null, null, null, null], last: null, winner: null, log: [], moveNo: 0,
-             names: (names || PLAYERS.map(x => x.name)).slice(), stats: blankStats(), elimOrder: [] };
+             names: (names || PLAYERS.map(x => x.name)).slice(), stats: blankStats(), elimOrder: [],
+             variant: opts.variant === 'teams' ? 'teams' : 'ffa',
+             teams: opts.variant === 'teams' ? TEAM_OF.slice() : null,
+             teamRule: opts.variant === 'teams' ? (opts.teamRule === 'bughouse' ? 'bughouse' : 'refuerzo') : null,
+             duels: opts.variant === 'teams' ? DUELS.map(([a, b]) => ({ a, b, result: null })) : null,
+             awaitQueen: null, over: false, winTeam: null };
   }
 
   const KN = [[1,2],[2,1],[-1,2],[-2,1],[1,-2],[2,-1],[-1,-2],[-2,-1]];
@@ -422,8 +449,12 @@ const Engine = (() => {
     return false;
   }
   // ¿Algún rival vivo de "defender" ataca (r,c)? Las piezas grises (eliminadas) no atacan.
-  function isAttacked(board, alive, r, c, defender) {
-    for (let q = 0; q < 4; q++) if (q !== defender && alive[q] && attackedBy(board, r, c, q)) return true;
+  // teams (opcional): en el modo 2 contra 2, el compañero no ataca.
+  function isAttacked(board, alive, r, c, defender, teams) {
+    for (let q = 0; q < 4; q++) {
+      if (q === defender || !alive[q] || (teams && teams[q] === teams[defender])) continue;
+      if (attackedBy(board, r, c, q)) return true;
+    }
     return false;
   }
   function kingPos(board, p) {
@@ -432,7 +463,7 @@ const Engine = (() => {
   }
   function inCheck(state, p) {
     const k = kingPos(state.board, p);
-    return !!k && isAttacked(state.board, state.alive, k[0], k[1], p);
+    return !!k && isAttacked(state.board, state.alive, k[0], k[1], p, state.teams);
   }
 
   // Jugadas sin verificar el jaque propio.
@@ -440,7 +471,8 @@ const Engine = (() => {
     const board = state.board, pc = board[id(r, c)];
     if (!pc) return [];
     const p = pc.p, out = [];
-    const canLand = (rr, cc) => valid(rr, cc) && (!board[id(rr, cc)] || board[id(rr, cc)].p !== p);
+    const foe = x => x.p !== p && !(state.teams && state.teams[x.p] === state.teams[p]); // al compañero no se lo captura
+    const canLand = (rr, cc) => valid(rr, cc) && (!board[id(rr, cc)] || foe(board[id(rr, cc)]));
     const add = (rr, cc, extra) => out.push(Object.assign({ fr: r, fc: c, tr: rr, tc: cc, cap: !!board[id(rr, cc)] }, extra || {}));
 
     if (pc.t === 'N' || pc.t === 'K') {
@@ -453,7 +485,7 @@ const Engine = (() => {
         while (valid(rr, cc)) {
           const x = board[id(rr, cc)];
           if (!x) add(rr, cc);
-          else { if (x.p !== p) add(rr, cc); break; }
+          else { if (foe(x)) add(rr, cc); break; }
           rr += dr; cc += dc;
         }
       }
@@ -471,11 +503,11 @@ const Engine = (() => {
         const rr = r1 + s * pp[0], cc = c1 + s * pp[1];
         if (!valid(rr, cc)) continue;
         const x = board[id(rr, cc)];
-        if (x && x.p !== p) add(rr, cc, { promo: promo(rr, cc) });
+        if (x && foe(x)) add(rr, cc, { promo: promo(rr, cc) });
         else if (!x) {
           for (let q = 0; q < 4; q++) {
             const e = state.ep[q];
-            if (q === p || !e || e.r !== rr || e.c !== cc) continue;
+            if (q === p || !e || e.r !== rr || e.c !== cc || (state.teams && state.teams[q] === state.teams[p])) continue;
             const victim = board[id(e.pr, e.pc)];
             if (victim && victim.p === q && victim.t === 'P') {
               add(rr, cc, { ep: { r: e.pr, c: e.pc }, cap: true, promo: promo(rr, cc) });
@@ -508,7 +540,7 @@ const Engine = (() => {
 
     // Enroque: rey y torre sin mover, casillas intermedias vacías y el rey sin pasar por casillas
     // atacadas. Con CASTLE_IN_CHECK se puede enrocar estando en jaque. El rey se desplaza dos casillas hacia la torre.
-    if (pc.t === 'K' && !pc.m && (CASTLE_IN_CHECK || !isAttacked(state.board, state.alive, r, c, p))) {
+    if (pc.t === 'K' && !pc.m && (CASTLE_IN_CHECK || !isAttacked(state.board, state.alive, r, c, p, state.teams))) {
       const a = perp(p);
       for (const d of [1, -1]) {
         let k = 1, rr = r + a[0] * d, cc = c + a[1] * d;
@@ -517,8 +549,8 @@ const Engine = (() => {
           if (x) {
             if (x.p === p && x.t === 'R' && !x.m && k >= 3) {
               const s1 = [r + a[0] * d, c + a[1] * d], s2 = [r + 2 * a[0] * d, c + 2 * a[1] * d];
-              if (!isAttacked(state.board, state.alive, s1[0], s1[1], p) &&
-                  !isAttacked(state.board, state.alive, s2[0], s2[1], p)) {
+              if (!isAttacked(state.board, state.alive, s1[0], s1[1], p, state.teams) &&
+                  !isAttacked(state.board, state.alive, s2[0], s2[1], p, state.teams)) {
                 moves.push({ fr: r, fc: c, tr: s2[0], tc: s2[1], cap: false,
                              castle: { fr: rr, fc: cc, tr: s1[0], tc: s1[1] } });
               }
@@ -532,7 +564,7 @@ const Engine = (() => {
     return moves.filter(mv => {
       const b = simulate(state.board, mv);
       const k = kingPos(b, p);
-      return k && !isAttacked(b, state.alive, k[0], k[1], p);
+      return k && !isAttacked(b, state.alive, k[0], k[1], p, state.teams);
     });
   }
 
@@ -561,16 +593,79 @@ const Engine = (() => {
     state.log.push(`${nm(state, q)} queda eliminado (${reason}).`);
   }
 
+  // ----- Modo 2 contra 2 -----
+  const partner = q => [0, 1, 2, 3].find(x => x !== q && TEAM_OF[x] === TEAM_OF[q]);
+  const isOver = state => state.winner !== null || !!state.over;
+  function removeArmy(state, q) {
+    for (let i = 0; i < N * N; i++) if (state.board[i] && state.board[i].p === q) state.board[i] = null;
+    state.alive[q] = false; state.ep[q] = null;
+  }
+  // Termina el duelo de "loser". how: 'jaque mate' | 'rey capturado' | 'ahogado'.
+  function resolveDuel(state, loser, how) {
+    const duel = state.duels.find(d => d.a === loser || d.b === loser);
+    if (!duel || duel.result !== null) return;
+    const w = duel.a === loser ? duel.b : duel.a;
+    const draw = how === 'ahogado';
+    duel.result = draw ? 'draw' : w;
+    duel.how = how;
+    state.log.push(draw ? `Duelo ${nm(state, duel.a)}–${nm(state, duel.b)}: empate por ahogado.`
+                        : `${nm(state, w)} gana su duelo contra ${nm(state, loser)} (${how}).`);
+    state.out[loser] = draw ? 'duelo empatado (ahogado)' : `perdió el duelo (${how})`;
+    state.out[w] = draw ? 'duelo empatado (ahogado)' : 'ganó su duelo';
+    (state.elimOrder = state.elimOrder || []).push(loser, w);
+    if (state.teamRule === 'bughouse' && !draw) {
+      state.over = true; state.winTeam = TEAM_OF[w];
+      state.log.push(`Gana el equipo de ${nm(state, w)} y ${nm(state, partner(w))}.`);
+      return;
+    }
+    removeArmy(state, loser); removeArmy(state, w);
+    const m = partner(w);
+    if (!draw && state.teamRule === 'refuerzo' && state.alive[m] && queenSquares(state, m).length) {
+      state.awaitQueen = m;
+      state.log.push(`${nm(state, m)} recibe una dama de refuerzo.`);
+    }
+    if (state.duels.every(d => d.result !== null)) finishTeams(state);
+  }
+  function finishTeams(state) {
+    const wins = [0, 0];
+    state.duels.forEach(d => { if (d.result !== 'draw' && d.result !== null) wins[TEAM_OF[d.result]]++; });
+    state.over = true;
+    if (wins[0] !== wins[1]) state.winTeam = wins[0] > wins[1] ? 0 : 1;
+    else state.winTeam = null; // SPLIT_RESULT === 'draw'
+    state.log.push(state.winTeam === null ? 'Empate.' : `Gana el equipo ${state.winTeam === 0 ? `${nm(state, 0)} y ${nm(state, 1)}` : `${nm(state, 2)} y ${nm(state, 3)}`}.`);
+  }
+  // Casillas libres de la primera fila donde se puede poner la dama de refuerzo.
+  function queenSquares(state, q) {
+    const out = [];
+    for (let i = 0; i < 8; i++) { const [r, c] = home(q, i, 0); if (!state.board[id(r, c)]) out.push([r, c]); }
+    return out;
+  }
+  function placeQueen(prev, r, c) {
+    if (prev.awaitQueen === null || prev.awaitQueen === undefined) return null;
+    const q = prev.awaitQueen;
+    if (!queenSquares(prev, q).some(([rr, cc]) => rr === r && cc === c)) return null;
+    const state = JSON.parse(JSON.stringify(prev));
+    state.board[id(r, c)] = { p: q, t: 'Q', m: true };
+    state.awaitQueen = null;
+    state.log.push(`${nm(state, q)} coloca la dama de refuerzo.`);
+    state.last = { fr: r, fc: c, tr: r, tc: c };
+    advanceTurn(state);
+    return state;
+  }
+
   function advanceTurn(state) {
-    for (let guard = 0; guard < 8; guard++) {
+    for (let guard = 0; guard < 12; guard++) {
+      if (isOver(state) || (state.awaitQueen !== null && state.awaitQueen !== undefined)) return;
       const aliveList = [0, 1, 2, 3].filter(q => state.alive[q]);
-      if (aliveList.length <= 1) { state.winner = aliveList.length ? aliveList[0] : null; return; }
+      if (!state.teams && aliveList.length <= 1) { state.winner = aliveList.length ? aliveList[0] : null; return; }
+      if (state.teams && !aliveList.length) { finishTeams(state); return; }
       let n = state.turn;
       do { n = (n + 1) % 4; } while (!state.alive[n]);
       state.turn = n;
       if (EP_WINDOW === 'round') state.ep[n] = null; // vuelve a mover: su peón ya no se puede tomar al paso
       if (hasLegal(state, n)) return;
-      eliminate(state, n, inCheck(state, n) ? 'jaque mate' : 'ahogado');
+      if (state.teams) resolveDuel(state, n, inCheck(state, n) ? 'jaque mate' : 'ahogado');
+      else eliminate(state, n, inCheck(state, n) ? 'jaque mate' : 'ahogado');
     }
   }
 
@@ -611,11 +706,14 @@ const Engine = (() => {
       if (captured.t === 'K') st[p].kingsTaken++;
     }
 
-    if (captured && captured.t === 'K' && state.alive[captured.p]) eliminate(state, captured.p, 'rey capturado');
+    if (captured && captured.t === 'K' && state.alive[captured.p]) {
+      if (state.teams) resolveDuel(state, captured.p, 'rey capturado');
+      else eliminate(state, captured.p, 'rey capturado');
+    }
 
     // Jaques que da quien movió (directos o descubiertos por su propia jugada)
     for (let q = 0; q < 4; q++) {
-      if (q === p || !state.alive[q]) continue;
+      if (q === p || !state.alive[q] || (state.teams && state.teams[q] === state.teams[p])) continue;
       const k = kingPos(b, q);
       if (k && attackedBy(b, k[0], k[1], p)) { st[p].checksGiven++; st[q].checksRecv++; }
     }
@@ -635,7 +733,7 @@ const Engine = (() => {
     return place;
   }
 
-  return { N, PLAYERS, NAMES, PROMO_PROGRESS, nm, VALUE, standings, valid, id, homeZone, newGame, legalMoves, allLegal,
+  return { N, PLAYERS, NAMES, PROMO_PROGRESS, nm, VALUE, standings, isOver, placeQueen, queenSquares, partner, TEAM_OF, valid, id, homeZone, newGame, legalMoves, allLegal,
            applyMove, inCheck, kingPos, isAttacked, advanceTurn };
 })();
 // ===================== ENGINE END =====================
@@ -739,10 +837,44 @@ const Engine = (() => {
       savePrefs();
       drawColorRows();
       drawStyleRows();
+      drawVariant();
     });
   }
   const styleSelectHTML = (q, cur, cls) => `<select class="pick ${cls}" data-q="${q}" aria-label="Estilo de piezas de ${POS[q].toLowerCase()}">` +
     Object.keys(STYLES).map(k => `<option value="${k}" ${k === cur ? 'selected' : ''}>${STYLES[k]}</option>`).join('') + `</select>`;
+  // ----- Tipo de partida -----
+  const variantOpts = () => ({ variant: prefs.variant === 'teams' ? 'teams' : 'ffa', teamRule: prefs.teamRule === 'bughouse' ? 'bughouse' : 'refuerzo' });
+  const RULE_TEXT = {
+    refuerzo: 'Cuando termina un duelo, salen sus dos ejércitos y el compañero del ganador recibe una dama para su primera fila.',
+    bughouse: 'El primer jaque mate gana la partida para el equipo.',
+  };
+  function teamsText(colors) {
+    const n = q => PALETTE[colors[q]].name;
+    return `${n(0)} y ${n(1)} contra ${n(2)} y ${n(3)}. Cada uno tiene a su rival enfrente y a su compañero al costado. No se captura al compañero; al rival del otro duelo sí.`;
+  }
+  function variantSummary(v, rule, colors) {
+    if (v !== 'teams') return '<b>Todos contra todos.</b> Gana el último rey en pie.';
+    return `<b>2 contra 2, ${rule === 'bughouse' ? 'Bughouse' : 'Refuerzo'}.</b> ${teamsText(colors)} ${RULE_TEXT[rule]} Si un duelo termina en ahogado, salen los dos ejércitos sin refuerzo. Gana el equipo que gane más duelos; si quedan iguales, es empate.`;
+  }
+  function drawVariant() {
+    const v = variantOpts();
+    const html =
+      `<div class="vopts">
+        <button class="vopt ${v.variant === 'ffa' ? 'selected' : ''}" data-v="ffa"><b>Todos contra todos</b><span>Cada uno juega solo. Gana el último rey en pie.</span></button>
+        <button class="vopt ${v.variant === 'teams' ? 'selected' : ''}" data-v="teams"><b>2 contra 2</b><span>Dos duelos cruzados, por equipos.</span></button>
+      </div>` +
+      (v.variant === 'teams' ? `<div class="vnote">${teamsText(colorSel)}</div>
+      <div class="vopts">
+        <button class="vopt ${v.teamRule === 'refuerzo' ? 'selected' : ''}" data-r="refuerzo"><b>Refuerzo</b><span>${RULE_TEXT.refuerzo}</span></button>
+        <button class="vopt ${v.teamRule === 'bughouse' ? 'selected' : ''}" data-r="bughouse"><b>Bughouse</b><span>${RULE_TEXT.bughouse}</span></button>
+      </div>` : '');
+    ['variantMenu', 'variantOnline'].forEach(idc => {
+      const el = $(idc); el.innerHTML = html;
+      el.querySelectorAll('[data-v]').forEach(b => b.onclick = () => { prefs.variant = b.dataset.v; savePrefs(); drawVariant(); });
+      el.querySelectorAll('[data-r]').forEach(b => b.onclick = () => { prefs.teamRule = b.dataset.r; savePrefs(); drawVariant(); });
+    });
+  }
+
   function drawStyleRows() {
     $('styleRows').innerHTML = POS.map((pos, q) =>
       `<div class="stylerow"><span class="pos">${pos}</span>` +
@@ -787,10 +919,11 @@ const Engine = (() => {
     show('menu');
     let saved = null;
     try { saved = JSON.parse(localStorage.getItem(SAVE_KEY)); } catch (e) {}
-    $('btnContinue').classList.toggle('hidden', !(saved && saved.state && saved.state.winner === null));
+    $('btnContinue').classList.toggle('hidden', !(saved && saved.state && !E.isOver(saved.state)));
     if (typeof prefs.rotate === 'boolean') $('optRotate').checked = prefs.rotate;
     drawColorRows();
     drawStyleRows();
+    drawVariant();
   }
 
   // ----- Partida local -----
@@ -801,7 +934,7 @@ const Engine = (() => {
       state = saved.state; history = saved.history || [];
       if (typeof saved.rotate === 'boolean') rotateOpt = saved.rotate;
     } else {
-      state = E.newGame(colorSel.map(k => PALETTE[k].name));
+      state = E.newGame(colorSel.map(k => PALETTE[k].name), variantOpts());
       state.colors = colorSel.slice();
       state.styles = styleSel.slice();
       history = [];
@@ -880,7 +1013,12 @@ const Engine = (() => {
     const kings = [0, 1, 2, 3].map(q => E.kingPos(state.board, q));
     const targets = new Map(moves.map(m => [E.id(m.tr, m.tc), m]));
     boardEl.style.transform = `rotate(${angle}deg)`;
-    const t0 = state.winner === null ? state.turn : -1; // franja del color de quien juega, en su borde
+    const awaiting = state.awaitQueen !== null && state.awaitQueen !== undefined;
+    const act = awaiting ? state.awaitQueen : state.turn;
+    const t0 = !E.isOver(state) ? act : -1; // franja del color de quien juega, en su borde
+    if (awaiting && canAct(act) && !moves.length) {
+      E.queenSquares(state, act).forEach(([r, c]) => targets.set(E.id(r, c), { tr: r, tc: c, cap: false, queen: true }));
+    }
     for (let r = 0; r < N; r++) for (let c = 0; c < N; c++) {
       if (!E.valid(r, c)) continue;
       const i = E.id(r, c), d = cells[i], x = state.board[i];
@@ -895,18 +1033,21 @@ const Engine = (() => {
         ? `<i class="edge e${t0}" style="background:${colOf(t0).fill}"></i>` : '';
       d.innerHTML = edge + (x ? pieceHTML(x.p, x.t, state.alive[x.p], -angle) : '');
     }
-    const t = state.turn;
+    const t = act;
     const mine = online() && mySeats().includes(t);
-    $('turnWho').innerHTML = state.winner !== null
-      ? `${dotHTML(state.winner, true)}Ganó ${esc(E.nm(state, state.winner))}`
-      : `${dotHTML(t, true)}${esc(E.nm(state, t))}${mine ? ' · te toca' : ''}${checked[t] ? ' · jaque' : ''}`;
+    $('turnWho').innerHTML = E.isOver(state)
+      ? (state.winner !== null ? dotHTML(state.winner, true) : '') + esc(resultText())
+      : awaiting
+        ? `${dotHTML(t, true)}${esc(E.nm(state, t))} coloca la dama de refuerzo${canAct(t) ? ': tocá una casilla libre de tu primera fila' : ''}`
+        : `${dotHTML(t, true)}${esc(E.nm(state, t))}${mine ? ' · te toca' : ''}${checked[t] ? ' · jaque' : ''}`;
     $('players').innerHTML = [0, 1, 2, 3].map(q => {
       const seat = net.seats[q];
       const off = online() && seat && !seat.connected;
-      const st = !state.alive[q] ? `Eliminado (${state.out[q]})` : off ? 'Desconectado' : checked[q] ? 'En jaque' : (q === t ? 'Juega' : '');
+      const outText = state.teams ? (state.out[q] || 'Fuera') : `Eliminado (${state.out[q]})`;
+      const st = !state.alive[q] ? outText : off ? 'Desconectado' : checked[q] ? 'En jaque' : (q === t ? 'Juega' : '');
       return `<div class="pl ${q === t && state.alive[q] ? 'active' : ''} ${state.alive[q] ? '' : 'out'}">
         ${dotHTML(q, state.alive[q])}
-        <span class="name">${esc(E.nm(state, q))}${seatLabel(q)}</span>
+        <span class="name">${esc(E.nm(state, q))}${seatLabel(q)}${state.teams ? `<small class="team">eq. ${E.TEAM_OF[q] + 1}</small>` : ''}</span>
         <span class="st ${checked[q] || off ? 'chk' : ''}">${st}</span></div>`;
     }).join('');
     $('log').innerHTML = state.log.slice(-30).reverse().map(s => `<div>${esc(s)}</div>`).join('');
@@ -915,8 +1056,8 @@ const Engine = (() => {
     $('btnUndo').disabled = history.length === 0;
     $('btnUndo').style.opacity = history.length ? 1 : .5;
     renderBanner();
-    if (state.winner !== null) {
-      $('winText').textContent = `Ganó ${E.nm(state, state.winner)}`;
+    if (E.isOver(state)) {
+      $('winText').textContent = resultText();
       renderStats();
       $('btnAgain').classList.toggle('hidden', mode === 'guest');
       $('winWait').classList.toggle('hidden', mode !== 'guest');
@@ -926,20 +1067,31 @@ const Engine = (() => {
     }
   }
 
+  const canAct = q => mySeats().includes(q) && !(mode === 'guest' && net.hostLost);
+  function resultText() {
+    if (!state.teams) return state.winner !== null ? `Ganó ${E.nm(state, state.winner)}` : 'Fin de la partida';
+    if (state.winTeam === null || state.winTeam === undefined) return 'Empate';
+    const qs = [0, 1, 2, 3].filter(q => E.TEAM_OF[q] === state.winTeam);
+    return `Ganó el equipo ${E.nm(state, qs[0])} y ${E.nm(state, qs[1])}`;
+  }
+
   function renderStats() {
     const st = state.stats, place = E.standings(state), Q = [0, 1, 2, 3];
     if (!st) { $('statsTable').innerHTML = ''; return; }
     const row = (label, f) => `<tr><td>${label}</td>${Q.map(q => `<td>${f(q)}</td>`).join('')}</tr>`;
     $('statsTable').innerHTML =
       `<tr><th></th>${Q.map(q => `<th>${dotHTML(q, true)}${esc(E.nm(state, q))}</th>`).join('')}</tr>` +
-      row('Puesto', q => place[q] ? place[q] + '°' : '—') +
+      (state.teams
+        ? row('Duelo', q => { const d = state.duels.find(x => x.a === q || x.b === q);
+            return !d || d.result === null ? 'Sin terminar' : d.result === 'draw' ? 'Empate' : d.result === q ? 'Ganó' : 'Perdió'; })
+        : row('Puesto', q => place[q] ? place[q] + '°' : '—')) +
       row('Capturas', q => `${st[q].caps} <small>(${st[q].capValue})</small>`) +
       row('Piezas perdidas', q => `${st[q].lost} <small>(${st[q].lostValue})</small>`) +
       row('Jaques dados', q => st[q].checksGiven) +
       row('Jaques recibidos', q => st[q].checksRecv) +
       row('Coronaciones', q => st[q].promos) +
       row('Jugadas', q => st[q].moves) +
-      row('Eliminación', q => state.out[q] ? esc(state.out[q]) : '—') +
+      row(state.teams ? 'Final' : 'Eliminación', q => state.out[q] ? esc(state.out[q]) : '—') +
       `<tr><td colspan="5" style="font-size:11px">Entre paréntesis, el valor material: peón 1, caballo y alfil 3, torre 5, dama 9.</td></tr>`;
   }
 
@@ -956,8 +1108,12 @@ const Engine = (() => {
   }
 
   function onSquare(r, c) {
-    if (!state || state.winner !== null || pendingPromo) return;
-    const canPlay = mySeats().includes(state.turn) && !(mode === 'guest' && net.hostLost);
+    if (!state || E.isOver(state) || pendingPromo) return;
+    if (state.awaitQueen !== null && state.awaitQueen !== undefined) {
+      if (canAct(state.awaitQueen) && E.queenSquares(state, state.awaitQueen).some(([rr, cc]) => rr === r && cc === c)) doQueen(r, c);
+      return;
+    }
+    const canPlay = canAct(state.turn);
     const x = state.board[E.id(r, c)];
     const mv = moves.find(m => m.tr === r && m.tc === c);
     if (mv && canPlay) {
@@ -1003,6 +1159,16 @@ const Engine = (() => {
     }
     if (mode === 'local') history.push(state);
     setState(E.applyMove(state, mv, promoType));
+    if (mode === 'host') hostBroadcast();
+    save();
+  }
+
+  function doQueen(r, c) {
+    if (mode === 'guest') { sendTo(net.hostConn, { type: 'queen', r, c }); return; }
+    const next = E.placeQueen(state, r, c);
+    if (!next) return;
+    if (mode === 'local') history.push(state);
+    setState(next);
     if (mode === 'host') hostBroadcast();
     save();
   }
@@ -1085,6 +1251,7 @@ const Engine = (() => {
       peer.on('open', () => {
         mode = 'host'; net.code = code; net.started = false;
         net.colors = colorSel.slice();
+        Object.assign(net, variantOpts());
         net.seats = [null, null, null, null];
         rotateOpt = $('optRotate').checked;
         showLobby();
@@ -1137,7 +1304,11 @@ const Engine = (() => {
     } else if (msg.type === 'release' && !net.started && seat >= 0 && net.seats[seat] && net.seats[seat].token === conn.token) {
       net.seats[seat] = null;
       hostBroadcast();
-    } else if (msg.type === 'move' && net.started && state && state.winner === null) {
+    } else if (msg.type === 'queen' && net.started && state && !E.isOver(state) && state.awaitQueen !== null && state.awaitQueen !== undefined) {
+      const s = net.seats[state.awaitQueen];
+      if (!s || s.token !== conn.token) return;
+      doQueen(+msg.r, +msg.c);
+    } else if (msg.type === 'move' && net.started && state && !E.isOver(state) && (state.awaitQueen === null || state.awaitQueen === undefined)) {
       const s = net.seats[state.turn];
       if (!s || s.token !== conn.token || !msg.mv) { sendTo(conn, { type: 'error', msg: 'No es tu turno.' }); return; }
       const { fr, fc, tr, tc } = msg.mv;
@@ -1160,10 +1331,10 @@ const Engine = (() => {
   }
 
   function hostSnapshot(token) {
-    const chat = visibleChat(token);
+    const chat = visibleChat(token), v = { variant: net.variant, teamRule: net.teamRule };
     return net.started
-      ? { type: 'state', code: net.code, seats: net.seats, colors: net.colors, state, chat }
-      : { type: 'lobby', code: net.code, seats: net.seats, colors: net.colors, chat };
+      ? { type: 'state', code: net.code, seats: net.seats, colors: net.colors, state, chat, ...v }
+      : { type: 'lobby', code: net.code, seats: net.seats, colors: net.colors, chat, ...v };
   }
   function hostBroadcast() {
     net.conns.forEach(c => sendTo(c, hostSnapshot(c.token)));
@@ -1173,14 +1344,15 @@ const Engine = (() => {
   }
 
   // ----- Chat -----
-  // Equipos: todavía no hay (todos contra todos). Cuando exista el modo 2 contra 2, TEAMS dirá el equipo de cada lugar
+  // Equipos: solo en el modo 2 contra 2 (E.TEAM_OF dice el equipo de cada lugar)
   // y el chat de equipo llegará solo a quienes ocupen lugares del mismo equipo.
-  const TEAMS = null; // ej.: [0, 1, 0, 1]
+  const teamsNow = () => (state && state.teams) || (net.variant === 'teams' ? E.TEAM_OF : null);
   const seatsOf = token => [0, 1, 2, 3].filter(q => net.seats[q] && net.seats[q].token === token);
   function teamOf(token) {
-    if (!TEAMS) return null;
+    const T = teamsNow();
+    if (!T) return null;
     const s = seatsOf(token);
-    return s.length ? TEAMS[s[0]] : null;
+    return s.length ? T[s[0]] : null;
   }
   function visibleChat(token) {
     return (net.chat || []).filter(m => m.scope === 'all' || (m.scope === 'team' && teamOf(token) !== null && teamOf(token) === m.team));
@@ -1200,12 +1372,12 @@ const Engine = (() => {
   function sendChat(scope) {
     const input = $('chatInput'), text = input.value.trim();
     if (!text) return;
-    if (scope === 'team' && !TEAMS) { // sin equipos no se manda nada, para que un mensaje privado no salga a todos
+    if (scope === 'team' && !teamsNow()) { // sin equipos no se manda nada, para que un mensaje privado no salga a todos
       $('chatHint').textContent = 'El chat de equipo llega con el modo 2 contra 2. El mensaje no se envió.';
       $('chatHint').style.display = 'block';
       return;
     }
-    $('chatHint').textContent = 'Enter: chat general · Ctrl+Enter: chat de equipo (cuando haya equipos)';
+    $('chatHint').textContent = 'Enter: chat general · Ctrl+Enter: chat de equipo (en 2 contra 2)';
     $('chatHint').style.display = '';
     if (mode === 'host') hostAddChat(myToken, prefs.name || 'Jugador', text, scope);
     else if (mode === 'guest') sendTo(net.hostConn, { type: 'chat', text, scope });
@@ -1224,6 +1396,10 @@ const Engine = (() => {
     el.classList.toggle('hidden', !online());
     if (!online()) return;
     const msgs = net.chatView || [];
+    const teamOpt = $('chatScope').querySelector('option[value="team"]');
+    teamOpt.disabled = !teamsNow();
+    teamOpt.textContent = teamsNow() ? 'Equipo' : 'Equipo (con el modo 2 contra 2)';
+    if (!teamsNow()) $('chatScope').value = 'all';
     if (chatOpen) chatSeen = msgs.length;
     $('chatBody').classList.toggle('hidden', !chatOpen);
     $('chatHead').setAttribute('aria-expanded', chatOpen ? 'true' : 'false');
@@ -1242,14 +1418,14 @@ const Engine = (() => {
   function hostStart() {
     if (net.seats.some(s => !s)) return;
     net.started = true;
-    state = E.newGame(net.colors.map(k => PALETTE[k].name));
+    state = E.newGame(net.colors.map(k => PALETTE[k].name), { variant: net.variant, teamRule: net.teamRule });
     state.colors = net.colors.slice();
     state.styles = net.seats.map(s => (s && STYLES[s.style]) ? s.style : 'clasico');
     enterGame();
     hostBroadcast();
   }
   function hostNewGame() {
-    state = E.newGame(net.colors.map(k => PALETTE[k].name));
+    state = E.newGame(net.colors.map(k => PALETTE[k].name), { variant: net.variant, teamRule: net.teamRule });
     state.colors = net.colors.slice();
     state.styles = net.seats.map(s => (s && STYLES[s.style]) ? s.style : 'clasico');
     angle = rotateOpt ? nearest(0) : angle;
@@ -1297,6 +1473,8 @@ const Engine = (() => {
       net.code = msg.code || net.code;
       net.hostLost = false;
       if (Array.isArray(msg.chat)) net.chatView = msg.chat.slice(-150);
+      net.variant = msg.variant === 'teams' ? 'teams' : 'ffa';
+      net.teamRule = msg.teamRule === 'bughouse' ? 'bughouse' : 'refuerzo';
       renderChat();
     }
     if (msg.type === 'lobby') {
@@ -1334,6 +1512,7 @@ const Engine = (() => {
   function renderLobby() {
     if ($('lobby').classList.contains('hidden')) return;
     $('lobbyCode').textContent = net.code || '';
+    $('lobbyVariant').innerHTML = variantSummary(net.variant, net.teamRule, net.colors || DEFAULT_COLORS);
     $('lobbyLink').textContent = shareLink();
     const colors = net.colors || DEFAULT_COLORS;
     $('seats').innerHTML = [0, 1, 2, 3].map(q => {
@@ -1386,7 +1565,8 @@ const Engine = (() => {
   if (salaParam) openOnline(cleanCode(salaParam));
 
   // Para las pruebas automáticas.
-  window.__polychess = { get state() { return state; }, get mode() { return mode; }, get net() { return net; } };
+  window.__polychess = { get state() { return state; }, get mode() { return mode; }, get net() { return net; },
+    load(st) { state = st; if (mode === 'host') hostBroadcast(); else render(); } };
 })();
 </script>
 </body>

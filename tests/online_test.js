@@ -180,7 +180,44 @@ function openWindow(name, url = 'http://localhost/') {
   A.pc().net.peer.destroy(); await tick(40);
   ok(B.$('banner').textContent.includes('Se cortó la conexión con quien creó la sala'), 'si se cae el anfitrión, los demás lo ven');
 
-  const errs = [A, B, C, D, Z, L, X].flatMap(P => P.errors);
+  // ---------- Sala 2 contra 2 ----------
+  const [A2, B2, C2, D2] = ['A2', 'B2', 'C2', 'D2'].map(n => openWindow(n));
+  A2.click(A2.$('btnOnline'));
+  A2.click(A2.d.querySelector('#variantOnline [data-v="teams"]'));
+  A2.click(A2.d.querySelector('#variantOnline [data-r="bughouse"]'));
+  A2.$('nameInput').value = 'Ana'; A2.click(A2.$('btnCreate')); await tick(60);
+  const code2 = A2.$('lobbyCode').textContent;
+  ok(A2.$('lobbyVariant').textContent.includes('2 contra 2, Bughouse'), 'la sala muestra el tipo de partida elegido');
+  for (const [P, n] of [[B2, 'Beto'], [C2, 'Caro'], [D2, 'Dani']]) {
+    P.click(P.$('btnOnline')); P.$('nameInput').value = n; P.$('codeInput').value = code2; P.click(P.$('btnJoin'));
+  }
+  await tick(100);
+  ok(D2.$('lobbyVariant').textContent.includes('Bughouse'), 'los invitados ven el tipo de partida');
+  claim(A2, 0); await tick(30); claim(B2, 1); await tick(30); claim(C2, 2); await tick(30); claim(D2, 3); await tick(50);
+  A2.click(A2.$('btnLobbyStart')); await tick(60);
+  ok(B2.pc().state.teams && B2.pc().state.teamRule === 'bughouse', 'la partida arranca en 2 contra 2 para todos');
+  // chat de equipo: Blanco (A2) y Azul (B2) son equipo
+  say(A2, 'vamos por Rojo', true); await tick(40);
+  ok(B2.$('chatLog').textContent.includes('vamos por Rojo') && !C2.$('chatLog').textContent.includes('vamos por Rojo') && !D2.$('chatLog').textContent.includes('vamos por Rojo'), 'chat de equipo: solo lo ve el compañero');
+  ok(!B2.$('chatScope').querySelector('option[value="team"]').disabled, 'opción Equipo habilitada');
+  say(C2, 'hola a todos'); await tick(40);
+  ok(A2.$('chatLog').textContent.includes('hola a todos') && D2.$('chatLog').textContent.includes('hola a todos'), 'chat general en 2 contra 2');
+  // una jugada normal en 2 contra 2
+  A2.move(12, 7, 10, 7); await tick(40);
+  // dama de refuerzo en línea: escena armada en el anfitrión, la coloca Azul desde su dispositivo
+  const E2 = A2.w.eval('Engine');
+  const tg2 = E2.newGame(['Blanco', 'Azul', 'Negro', 'Rojo'], { variant: 'teams', teamRule: 'refuerzo' });
+  tg2.board = tg2.board.map(() => null);
+  [[7, 0, 1, 'K'], [7, 13, 3, 'K'], [5, 12, 3, 'P']].forEach(([r, c, p, t]) => { tg2.board[E2.id(r, c)] = { p, t, m: true }; });
+  tg2.alive = [false, true, false, true]; tg2.duels[0].result = 0; tg2.awaitQueen = 1; tg2.turn = 2; tg2.colors = ['blanco', 'azul', 'negro', 'rojo'];
+  A2.pc().load(tg2); await tick(40);
+  ok(B2.$('turnWho').textContent.includes('tocá una casilla') && !C2.$('turnWho').textContent.includes('tocá'), 'solo Azul puede colocar su dama');
+  C2.pc().net.hostConn.send({ type: 'queen', r: 5, c: 0 }); await tick(30);
+  ok(A2.pc().state.awaitQueen === 1, 'el anfitrión rechaza que otro coloque la dama');
+  B2.click(B2.sq(5, 0)); await tick(40);
+  ok([A2, C2, D2].every(P => P.sq(5, 0).querySelector('.pc')) && D2.pc().state.turn === 3, 'Azul coloca la dama y todos la ven; juega Rojo');
+
+  const errs = [A, B, C, D, Z, L, X, A2, B2, C2, D2].flatMap(P => P.errors);
   ok(errs.length === 0, 'sin errores de JavaScript ' + JSON.stringify(errs));
   console.log(fails ? fails + ' FALLAS' : 'Todo OK');
   process.exit(fails ? 1 : 0);

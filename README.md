@@ -28,6 +28,14 @@ La conexión es directa entre navegadores (WebRTC) con la librería [PeerJS](htt
 - **4 jugadores** (disponible): tablero en cruz de 14×14 sin las esquinas de 3×3.
 - **3 jugadores** (próximamente): tablero hexagonal.
 
+## Tipos de partida
+
+- **Todos contra todos:** cada uno juega solo; gana el último rey en pie.
+- **2 contra 2:** abajo e izquierda contra arriba y derecha (con los colores por defecto, Blanco y Azul contra Negro y Rojo). Cada uno tiene a su rival enfrente y a su compañero al costado, así que hay dos duelos cruzados. No se captura al compañero; al rival del otro duelo se lo puede capturar, dar jaque y bloquear. Quien recibe mate pierde su duelo. Dos variantes, a elección de quien crea la partida o la sala:
+  - **Refuerzo:** al terminar un duelo salen sus dos ejércitos y el compañero del ganador recibe una dama, que coloca en una casilla libre de su primera fila. El otro duelo sigue uno contra uno.
+  - **Bughouse:** el primer mate gana la partida para el equipo.
+  - En las dos, un ahogado empata el duelo: salen los dos ejércitos y no hay refuerzo. Gana el equipo que gane más duelos (un duelo ganado y otro empatado es victoria); dos empates o un duelo para cada uno es empate.
+
 ## Reglas del modo de 4
 
 - Abajo contra arriba e izquierda contra derecha: dos partidas superpuestas y perpendiculares, con damas enfrentadas a damas y reyes a reyes. Colores por defecto: Blanco (abajo), Azul (izquierda), Negro (arriba) y Rojo (derecha); se pueden cambiar en el menú.
@@ -53,6 +61,7 @@ Las reglas configurables están al principio del bloque `Engine` en `index.html`
 - v3.1: estadísticas por jugador al final de la partida (puesto, capturas y valor material, piezas perdidas, jaques dados y recibidos, coronaciones, jugadas).
 - v3.2: estilo de piezas por jugador (clásico, contorno, fichas, letras), a elegir en el menú o en la sala en línea.
 - v3.3: chat en línea en la sala y en la partida (Enter manda al general; el chat de equipo queda preparado para el modo 2 contra 2).
+- v4: modo 2 contra 2 (Refuerzo o Bughouse), local y en línea, con chat de equipo y resultado de cada duelo en las estadísticas.
 
 ## Pruebas
 

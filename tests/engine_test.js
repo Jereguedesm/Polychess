@@ -6,6 +6,7 @@ const src = html.split('// ===================== ENGINE START ==================
 const Engine = new Function(src + '; return Engine;')();
 const E = Engine;
 let fails = 0;
+let seed0 = 11; const rnd0 = () => (seed0 = (seed0 * 16807) % 2147483647) / 2147483647;
 const ok = (cond, msg) => { if (!cond) { fails++; console.log('FAIL:', msg); } else console.log('ok  :', msg); };
 const at = (s, r, c) => s.board[E.id(r, c)];
 const find = (s, fr, fc, tr, tc) => E.legalMoves(s, fr, fc).find(m => m.tr === tr && m.tc === tc);
@@ -150,6 +151,85 @@ put(s, 13, 3, 0, 'K'); put(s, 12, 3, 0, 'P'); put(s, 12, 4, 0, 'P');
 put(s, 8, 9, 3, 'R'); put(s, 3, 13, 3, 'K'); put(s, 7, 0, 1, 'K'); put(s, 0, 7, 2, 'K');
 s = play(s, 8, 9, 13, 9);
 ok(s.elimOrder[0] === 0 && E.standings(s)[0] === 4, 'orden de eliminación y puesto');
+
+// 13. Modo 2 contra 2
+const teamGame = rule => { const g = E.newGame(null, { variant: 'teams', teamRule: rule }); g.board = g.board.map(() => null); return g; };
+s = teamGame('refuerzo'); s.turn = 0;
+put(s, 13, 7, 0, 'K'); put(s, 7, 0, 1, 'K'); put(s, 0, 7, 2, 'K'); put(s, 7, 13, 3, 'K');
+put(s, 10, 5, 0, 'R'); put(s, 10, 9, 1, 'N'); put(s, 5, 5, 3, 'B');
+ok(!find(s, 10, 5, 10, 9), 'no se captura al compañero');
+ok(E.legalMoves(s, 10, 5).some(m => m.tr === 5 && m.tc === 5 && m.cap), 'sí se captura al rival indirecto');
+// el compañero no da jaque: torre azul en la columna del rey blanco
+s = teamGame('refuerzo'); s.turn = 0;
+put(s, 13, 7, 0, 'K'); put(s, 7, 0, 1, 'K'); put(s, 0, 4, 2, 'K'); put(s, 7, 13, 3, 'K'); put(s, 8, 7, 1, 'R');
+ok(!E.inCheck(s, 0), 'la torre del compañero no da jaque');
+s.board[E.id(8, 7)] = { p: 3, t: 'R', m: true };
+ok(E.inCheck(s, 0), 'el rival indirecto sí da jaque');
+
+// Refuerzo: Negro (arriba) recibe mate de Blanco; salen Negro y Blanco; Azul recibe dama y la coloca
+s = teamGame('refuerzo'); s.turn = 0;
+put(s, 0, 3, 2, 'K'); put(s, 1, 3, 2, 'P'); put(s, 1, 4, 2, 'P');
+put(s, 5, 9, 0, 'R'); put(s, 13, 7, 0, 'K');
+put(s, 7, 0, 1, 'K'); put(s, 9, 1, 1, 'P'); put(s, 7, 13, 3, 'K'); put(s, 5, 12, 3, 'P');
+s = play(s, 5, 9, 0, 9); // torre blanca a la fila 0: mate al rey negro en (0,3)
+// después de Blanco juega Azul, luego Negro: Negro no tiene jugadas -> pierde su duelo al llegarle el turno
+ok(s.turn === 1, 'tras Blanco juega Azul');
+s = play(s, 9, 1, 9, 2);
+ok(s.duels[0].result === 0 && !s.alive[0] && !s.alive[2], 'Negro pierde el duelo: salen Blanco y Negro');
+ok(s.board.every(x => !x || (x.p !== 0 && x.p !== 2)), 'las piezas de ese duelo desaparecen');
+ok(s.awaitQueen === 1 && E.queenSquares(s, 1).length === 7, 'Azul debe colocar la dama de refuerzo en su primera fila');
+const s2 = E.placeQueen(s, 4, 0);
+ok(s2 && s2.board[E.id(4, 0)].t === 'Q' && s2.board[E.id(4, 0)].p === 1 && s2.awaitQueen === null, 'dama de refuerzo colocada');
+ok(E.placeQueen(s, 7, 0) === null && E.placeQueen(s, 4, 1) === null, 'no se puede colocar en casilla ocupada o fuera de la primera fila');
+ok(s2.turn === 3, 'después juega Rojo');
+// Azul da mate a Rojo: gana el equipo de Blanco y Azul
+s = teamGame('refuerzo'); s.duels[0].result = 0; s.alive = [false, true, false, true]; s.turn = 1;
+put(s, 7, 0, 1, 'K'); put(s, 7, 13, 3, 'K'); put(s, 6, 12, 3, 'P'); put(s, 7, 12, 3, 'P'); put(s, 8, 12, 3, 'P');
+put(s, 3, 5, 1, 'R'); put(s, 10, 11, 1, 'B');
+s = play(s, 3, 5, 3, 13);
+ok(s.over && s.winTeam === 0 && s.duels[1].result === 1, 'segundo duelo ganado: gana el equipo');
+// Empate 1 a 1: Rojo da mate a Azul
+s = teamGame('refuerzo'); s.duels[0].result = 0; s.alive = [false, true, false, true]; s.turn = 3;
+put(s, 7, 13, 3, 'K'); put(s, 7, 0, 1, 'K'); put(s, 6, 1, 1, 'P'); put(s, 7, 1, 1, 'P'); put(s, 8, 1, 1, 'P');
+put(s, 3, 8, 3, 'R'); put(s, 10, 2, 3, 'B');
+s = play(s, 3, 8, 3, 0);
+ok(s.over && s.winTeam === null && s.duels[1].result === 3, 'un duelo cada uno: empate');
+
+// Bughouse: el primer mate termina la partida
+s = teamGame('bughouse'); s.turn = 0;
+put(s, 0, 3, 2, 'K'); put(s, 1, 3, 2, 'P'); put(s, 1, 4, 2, 'P');
+put(s, 5, 9, 0, 'R'); put(s, 13, 7, 0, 'K'); put(s, 7, 0, 1, 'K'); put(s, 9, 1, 1, 'P'); put(s, 7, 13, 3, 'K'); put(s, 5, 12, 3, 'P');
+s = play(s, 5, 9, 0, 9); s = play(s, 9, 1, 9, 2);
+ok(s.over && s.winTeam === 0 && E.isOver(s), 'bughouse: el primer mate gana para el equipo');
+
+// Ahogo: empate del duelo, sin dama
+s = teamGame('refuerzo'); s.turn = 0;
+put(s, 0, 3, 2, 'K'); put(s, 1, 8, 0, 'Q'); put(s, 5, 4, 0, 'R'); put(s, 13, 7, 0, 'K'); put(s, 7, 0, 1, 'K'); put(s, 9, 1, 1, 'P'); put(s, 7, 13, 3, 'K'); put(s, 5, 12, 3, 'P');
+s = play(s, 1, 8, 1, 6); // dama a (1,6) y torre en la columna 4: rey negro en (0,3) sin jugadas y sin jaque
+s = play(s, 9, 1, 9, 2);
+ok(s.duels[0].result === 'draw' && s.awaitQueen === null && !s.alive[0] && !s.alive[2], 'ahogo: empate del duelo sin dama de refuerzo');
+
+// Partidas al azar en modo equipos
+for (const rule of ['refuerzo', 'bughouse']) {
+  let ends = 0, queens = 0;
+  for (let g = 0; g < 15; g++) {
+    s = E.newGame(null, { variant: 'teams', teamRule: rule });
+    for (let k = 0; k < 1500 && !E.isOver(s); k++) {
+      if (s.awaitQueen !== null) { const sqs = E.queenSquares(s, s.awaitQueen); s = E.placeQueen(s, sqs[0][0], sqs[0][1]); continue; }
+      const ms = E.allLegal(s, s.turn);
+      if (!ms.length) throw new Error('equipo: jugador activo sin jugadas');
+      const caps = ms.filter(x => x.cap);
+      const kc = caps.filter(x => s.board[E.id(x.tr, x.tc)] && s.board[E.id(x.tr, x.tc)].t === 'K');
+      const mv = kc.length ? kc[0] : (caps.length && rnd0() < .9) ? caps[Math.floor(rnd0() * caps.length)] : ms[Math.floor(rnd0() * ms.length)];
+      const t = s.board[E.id(mv.tr, mv.tc)];
+      if (t && E.TEAM_OF[t.p] === E.TEAM_OF[s.turn]) throw new Error('captura de compañero');
+      s = E.applyMove(s, mv, 'Q');
+    }
+    if (E.isOver(s)) ends++;
+    if (s.duels.some(d => d.result !== null)) queens += s.log.some(l => l.includes('dama de refuerzo')) ? 1 : 0;
+  }
+  ok(true, `15 partidas al azar en modo ${rule} sin errores (${ends} terminadas, ${queens} con dama de refuerzo)`);
+}
 
 // 12. Partida aleatoria larga sin errores ni estados imposibles
 let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
