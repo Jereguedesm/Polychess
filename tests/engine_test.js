@@ -188,6 +188,12 @@ put(s, 7, 0, 1, 'K'); put(s, 7, 13, 3, 'K'); put(s, 6, 12, 3, 'P'); put(s, 7, 12
 put(s, 3, 5, 1, 'R'); put(s, 10, 11, 1, 'B');
 s = play(s, 3, 5, 3, 13);
 ok(s.over && s.winTeam === 0 && s.duels[1].result === 1, 'segundo duelo ganado: gana el equipo');
+// Un duelo empatado y el otro ganado: gana el equipo que ganó
+s = teamGame('refuerzo'); s.duels[0].result = 'draw'; s.alive = [false, true, false, true]; s.turn = 1;
+put(s, 7, 0, 1, 'K'); put(s, 7, 13, 3, 'K'); put(s, 6, 12, 3, 'P'); put(s, 7, 12, 3, 'P'); put(s, 8, 12, 3, 'P');
+put(s, 3, 5, 1, 'R'); put(s, 10, 11, 1, 'B');
+s = play(s, 3, 5, 3, 13);
+ok(s.over && s.winTeam === 0, 'empate en un duelo y victoria en el otro: gana ese equipo');
 // Empate 1 a 1: Rojo da mate a Azul
 s = teamGame('refuerzo'); s.duels[0].result = 0; s.alive = [false, true, false, true]; s.turn = 3;
 put(s, 7, 13, 3, 'K'); put(s, 7, 0, 1, 'K'); put(s, 6, 1, 1, 'P'); put(s, 7, 1, 1, 'P'); put(s, 8, 1, 1, 'P');
