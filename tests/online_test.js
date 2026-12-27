@@ -194,7 +194,7 @@ function openWindow(name, url = 'http://localhost/') {
   }
   await tick(100);
   ok(D2.$('lobbyVariant').textContent.includes('Bughouse'), 'los invitados ven el tipo de partida');
-  ok(D2.$('lobbyVariant').textContent.includes('Pasar el turno: sí, hasta 3 veces por jugador y nunca dos seguidas'), 'la sala muestra las opciones elegidas');
+  ok(D2.$('lobbyVariant').textContent.includes('Pasar el turno: sí, 3 pases por jugador'), 'la sala muestra las opciones elegidas');
   say(A2, 'secreto en la sala', true); await tick(40);
   ok(!B2.$('chatLog').textContent.includes('secreto en la sala') && A2.$('chatScope').querySelector('option[value="team"]').disabled, 'en la sala de espera solo hay chat general');
   A2.$('chatInput').value = '';
@@ -213,7 +213,9 @@ function openWindow(name, url = 'http://localhost/') {
   A2.click(A2.$('btnPass')); await tick(40);
   ok(B2.pc().state.turn === 1 && B2.$('players').textContent.includes('pases: 2'), 'el anfitrión pasa y todos lo ven');
   B2.click(B2.$('btnPass')); await tick(40);
-  ok(C2.pc().state.turn === 2 && A2.pc().state.passesUsed[1] === 1, 'un invitado pasa el turno');
+  ok(A2.pc().state.passesUsed[1] === 1 && A2.pc().state.over && B2.visible('winOverlay') && B2.$('winText').textContent === 'Empate', 'un invitado pasa; dos pases seguidos terminan en empate para todos');
+  A2.click(A2.$('btnAgain')); await tick(50);
+  ok(!B2.pc().state.over && B2.pc().state.turn === 0, 'el anfitrión empieza otra partida');
   // una jugada normal en 2 contra 2
   A2.move(12, 7, 10, 7); await tick(40);
   // dama de refuerzo en línea: escena armada en el anfitrión, la coloca Azul desde su dispositivo

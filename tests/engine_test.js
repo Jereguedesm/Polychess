@@ -238,23 +238,21 @@ s = play(s, 5, 1, 5, 2); s = play(s, 1, 5, 2, 5); s = play(s, 5, 12, 5, 11);
 s = play(s, 12, 6, 11, 6); s = play(s, 4, 1, 4, 2); s = play(s, 1, 4, 2, 4); s = play(s, 4, 12, 4, 11);
 ok(!E.canPass(s, 0) && E.passTurn(s) === null, 'sin pases restantes no puede pasar');
 ok(!E.canPass(E.newGame(), 0), 'sin la opción no se puede pasar');
-// Todos pasan en una ronda: empate
-s = E.newGame(null, { allowPass: true, passLimit: 0 });
-s = E.passTurn(s); s = E.passTurn(s); s = E.passTurn(s);
-ok(!E.isOver(s), 'tres pases seguidos: sigue');
-s = E.passTurn(s);
-ok(E.isOver(s) && s.winner === null, 'los cuatro pasan en una ronda: empate');
+// Dos pases seguidos: empate
 s = E.newGame(null, { allowPass: true, passLimit: 3 });
-s = E.passTurn(s); s = play(s, 7, 1, 7, 3); s = E.passTurn(s); s = E.passTurn(s);
-ok(s.turn === 0 && !E.canPass(s, 0) && E.passTurn(s) === null, 'nunca dos pases seguidos del mismo jugador');
-s = play(s, 12, 7, 10, 7);
-ok(!E.isOver(s) && E.canPass(s, 1), 'una jugada en medio corta la racha de pases');
+s = E.passTurn(s);
+ok(!E.isOver(s), 'un pase: sigue');
+s = E.passTurn(s);
+ok(E.isOver(s) && s.winner === null, 'dos pases seguidos de dos jugadores: empate');
+s = E.newGame(null, { allowPass: true, passLimit: 3 });
+s = E.passTurn(s); s = play(s, 7, 1, 7, 3); s = E.passTurn(s); s = play(s, 7, 12, 7, 10);
+ok(!E.isOver(s) && s.turn === 0 && !E.canPass(s, 0) && E.passTurn(s) === null, 'una jugada en medio corta la racha; nunca dos pases seguidos del mismo jugador');
 // 2 contra 2: con un duelo ganado, si la otra ronda queda trabada gana ese equipo (duelo restante empatado)
 s = E.newGame(null, { variant: 'teams', allowPass: true, passLimit: 0 }); s.board = s.board.map(() => null);
 s.duels[0].result = 0; s.alive = [false, true, false, true]; s.turn = 1;
 put(s, 7, 0, 1, 'K'); put(s, 7, 13, 3, 'K');
 s = E.passTurn(s); s = E.passTurn(s);
-ok(E.isOver(s) && s.duels[1].result === 'draw' && s.winTeam === 0, '2 contra 2 trabado: duelo restante empatado, gana el equipo con un duelo');
+ok(E.isOver(s) && s.duels[1].result === 'draw' && s.winTeam === 0, '2 contra 2: dos pases seguidos empatan el duelo restante, gana el equipo con un duelo');
 // Aviso de rey atacado guardado como opción
 ok(E.newGame(null, { showCheck: false }).opts.showCheck === false && E.newGame().opts.showCheck === true, 'opción de aviso de rey atacado');
 

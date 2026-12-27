@@ -55,7 +55,7 @@ La conexión es directa entre navegadores (WebRTC) con la librería [PeerJS](htt
 Las elige quien configura la partida local o quien crea la sala:
 
 - **Aviso de rey atacado:** marca en rojo un rey atacado (no bloquea jugadas).
-- **Pasar el turno:** cada jugador puede pasar hasta 3 veces por partida y nunca dos veces seguidas. Si en una ronda completa nadie mueve, la partida termina en empate (en 2 contra 2, el duelo que seguía queda empatado).
+- **Pasar el turno:** cantidad de pases por jugador en toda la partida (3 por defecto). Nadie puede pasar dos veces seguidas, y dos pases seguidos (de dos jugadores consecutivos) terminan la partida en empate; en 2 contra 2, los duelos que seguían quedan empatados.
 
 Las reglas configurables están al principio del bloque `Engine` en `index.html` (`PROMO_PROGRESS`, `EP_WINDOW`, `CASTLE_IN_CHECK`, `KING_CAPTURE`).
 
@@ -75,6 +75,7 @@ Las reglas configurables están al principio del bloque `Engine` en `index.html`
 - v5.1: opciones de sala para el aviso de rey atacado y para pasar el turno; chat de equipo solo una vez empezada la partida.
 - v5.2: niebla de guerra opcional en 2 contra 2 en línea.
 - v5.3: pasar el turno fijo en 3 veces por jugador, nunca dos seguidas.
+- v5.4: dos pases seguidos terminan en empate; cantidad de pases por jugador editable (3 por defecto).
 
 ## Pruebas
 
