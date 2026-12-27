@@ -17,6 +17,8 @@ Cuatro jugadores, cada uno desde su dispositivo, con el mismo link:
 2. Los demás entran con **Unirme** (o abriendo el link) y cada uno toca **Tomar** en un lugar. Un mismo dispositivo puede tomar más de un lugar.
 3. Quien creó la sala toca **Empezar partida**. Esa persona valida las jugadas y reparte el estado, así que tiene que dejar la pestaña abierta.
 
+Hay un chat en la sala y durante la partida: Enter manda al chat general. Ctrl+Enter (o el selector junto a la caja) queda reservado para el chat de equipo, que llega con el modo 2 contra 2.
+
 Si alguien se desconecta, todos ven el aviso y puede volver a entrar con el mismo código desde el mismo dispositivo.
 
 La conexión es directa entre navegadores (WebRTC) con la librería [PeerJS](https://peerjs.com/), que se descarga solo al entrar al modo en línea. Para que los navegadores se encuentren se usa el servidor público gratuito de PeerJS; las jugadas viajan directo entre los dispositivos. En algunas redes muy cerradas la conexión directa puede fallar.
@@ -50,6 +52,7 @@ Las reglas configurables están al principio del bloque `Engine` en `index.html`
 - v3: juego en línea para 4, controles de vista (girar 90° a cada lado y media vuelta), giro automático como ícono y franja de turno en el tablero.
 - v3.1: estadísticas por jugador al final de la partida (puesto, capturas y valor material, piezas perdidas, jaques dados y recibidos, coronaciones, jugadas).
 - v3.2: estilo de piezas por jugador (clásico, contorno, fichas, letras), a elegir en el menú o en la sala en línea.
+- v3.3: chat en línea en la sala y en la partida (Enter manda al general; el chat de equipo queda preparado para el modo 2 contra 2).
 
 ## Pruebas
 

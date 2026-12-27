@@ -34,6 +34,21 @@
   .seatname{font-weight:700}
   .seatwho{font-size:13px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   .seat .btn{width:auto;margin:0;padding:8px 14px;font-size:14px}
+  .chat{background:var(--panel);border-radius:12px;padding:8px 10px}
+  .chathead{background:none;border:0;color:var(--text);font-weight:700;padding:2px 0;cursor:pointer;display:flex;align-items:center;gap:8px}
+  .badge2{background:var(--accent);color:#1d1f24;border-radius:999px;font-size:11px;padding:1px 7px}
+  .chatlog{max-height:140px;min-height:40px;overflow:auto;font-size:13px;line-height:1.4;margin:6px 0}
+  .chatlog .m{padding:2px 0;word-wrap:break-word}
+  .chatlog .m b{margin-right:4px}
+  .chatlog .m.team b::after{content:" (equipo)";font-weight:400;color:var(--muted)}
+  .chatlog .empty{color:var(--muted)}
+  .chatbar{display:flex;gap:6px}
+  .chatbar .pick{flex:0 0 auto;max-width:96px}
+  .chatinput{font-size:14px;padding:7px 9px;min-width:0;flex:1 1 auto}
+  .chatbar .chatsend{width:auto;margin:0;padding:7px 10px;font-size:14px}
+  .chathint{font-size:11px;color:var(--muted);margin-top:4px}
+  #lobby .chat{margin-top:14px}
+  @media (max-aspect-ratio: 1/1){ .chatlog{max-height:72px} .chathint{display:none} }
   .banner{background:#4a2b2b;color:#ffd9d2;border-radius:12px;padding:10px 12px;font-size:13px;line-height:1.4}
   .banner .btn{display:inline-block;width:auto;margin:6px 0 0;padding:6px 12px;font-size:13px}
   .menu-box{width:100%;max-width:460px}
@@ -259,6 +274,21 @@
     <div class="banner hidden" id="banner"></div>
     <div class="players" id="players"></div>
     <div class="log" id="log"></div>
+    <div class="chat hidden" id="chat">
+      <button class="chathead" id="chatHead" aria-expanded="true">Chat <span class="badge2 hidden" id="chatUnread"></span></button>
+      <div id="chatBody">
+        <div class="chatlog" id="chatLog" aria-live="polite"></div>
+        <div class="chatbar">
+          <select class="pick" id="chatScope" aria-label="A quién va el mensaje">
+            <option value="all">General</option>
+            <option value="team" disabled>Equipo (con el modo 2 contra 2)</option>
+          </select>
+          <input class="field chatinput" id="chatInput" maxlength="200" placeholder="Escribí un mensaje" autocomplete="off" enterkeyhint="send">
+          <button class="btn secondary chatsend" id="chatSend">Enviar</button>
+        </div>
+        <div class="chathint" id="chatHint">Enter: chat general · Ctrl+Enter: chat de equipo (cuando haya equipos)</div>
+      </div>
+    </div>
     <div class="actions view">
       <button class="btn secondary iconbtn" id="btnViewL" title="Girar la vista 90° a la izquierda" aria-label="Girar la vista 90° a la izquierda"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M5 12a7 7 0 1 0 2.05-4.95" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/><path d="M5 3v4.5h4.5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/><text x="12" y="15.5" font-size="8" text-anchor="middle" fill="currentColor" font-family="sans-serif" font-weight="700">90</text></svg></button>
       <button class="btn secondary iconbtn" id="btnView180" title="Girar la vista media vuelta" aria-label="Girar la vista media vuelta"><span style="font-weight:800;font-size:14px">180°</span></button>
@@ -688,6 +718,10 @@ const Engine = (() => {
 
   function show(id) {
     ['menu', 'online', 'lobby', 'game'].forEach(x => $(x).classList.toggle('hidden', x !== id));
+    // El chat se muestra en la sala de espera y durante la partida en línea.
+    if (id === 'lobby') $('seats').after($('chat'));
+    if (id === 'game') $('log').after($('chat'));
+    if (typeof renderChat === 'function') renderChat();
   }
 
   // ----- Menú -----
@@ -1024,6 +1058,7 @@ const Engine = (() => {
   function leaveOnline() {
     clearTimeout(net.joinTimer);
     try { if (net.peer) net.peer.destroy(); } catch (e) {}
+    chatSeen = 0;
     net = { peer: null, conns: new Map(), hostConn: null, code: null, seats: [null, null, null, null],
             colors: null, started: false, hostLost: false, joinTimer: null };
     if (mode !== 'local') { mode = 'local'; state = null; }
@@ -1094,6 +1129,8 @@ const Engine = (() => {
     if (msg.type === 'claim' && !net.started && seat >= 0 && !net.seats[seat]) {
       net.seats[seat] = { token: conn.token, name: conn.pname, connected: true };
       hostBroadcast();
+    } else if (msg.type === 'chat') {
+      if (!hostAddChat(conn.token, conn.pname, msg.text, msg.scope)) sendTo(conn, { type: 'error', msg: 'El chat de equipo llega con el modo 2 contra 2.' });
     } else if (msg.type === 'style' && !net.started && seat >= 0 && net.seats[seat] && net.seats[seat].token === conn.token && STYLES[msg.style]) {
       net.seats[seat].style = msg.style;
       hostBroadcast();
@@ -1122,15 +1159,84 @@ const Engine = (() => {
     hostBroadcast();
   }
 
-  function hostSnapshot() {
+  function hostSnapshot(token) {
+    const chat = visibleChat(token);
     return net.started
-      ? { type: 'state', code: net.code, seats: net.seats, colors: net.colors, state }
-      : { type: 'lobby', code: net.code, seats: net.seats, colors: net.colors };
+      ? { type: 'state', code: net.code, seats: net.seats, colors: net.colors, state, chat }
+      : { type: 'lobby', code: net.code, seats: net.seats, colors: net.colors, chat };
   }
   function hostBroadcast() {
-    const snap = hostSnapshot();
-    net.conns.forEach(c => sendTo(c, snap));
+    net.conns.forEach(c => sendTo(c, hostSnapshot(c.token)));
+    net.chatView = visibleChat(myToken);
     if (net.started) render(); else renderLobby();
+    renderChat();
+  }
+
+  // ----- Chat -----
+  // Equipos: todavía no hay (todos contra todos). Cuando exista el modo 2 contra 2, TEAMS dirá el equipo de cada lugar
+  // y el chat de equipo llegará solo a quienes ocupen lugares del mismo equipo.
+  const TEAMS = null; // ej.: [0, 1, 0, 1]
+  const seatsOf = token => [0, 1, 2, 3].filter(q => net.seats[q] && net.seats[q].token === token);
+  function teamOf(token) {
+    if (!TEAMS) return null;
+    const s = seatsOf(token);
+    return s.length ? TEAMS[s[0]] : null;
+  }
+  function visibleChat(token) {
+    return (net.chat || []).filter(m => m.scope === 'all' || (m.scope === 'team' && teamOf(token) !== null && teamOf(token) === m.team));
+  }
+  function hostAddChat(token, name, text, scope) {
+    text = String(text || '').replace(/\s+/g, ' ').trim().slice(0, 200);
+    if (!text) return false;
+    if (scope === 'team' && teamOf(token) === null) return false;
+    const s = seatsOf(token);
+    net.chat = net.chat || [];
+    net.chat.push({ name: String(name).slice(0, 20), q: s.length ? s[0] : -1, text, scope: scope === 'team' ? 'team' : 'all',
+                    team: scope === 'team' ? teamOf(token) : null });
+    if (net.chat.length > 150) net.chat.splice(0, net.chat.length - 150);
+    hostBroadcast();
+    return true;
+  }
+  function sendChat(scope) {
+    const input = $('chatInput'), text = input.value.trim();
+    if (!text) return;
+    if (scope === 'team' && !TEAMS) { // sin equipos no se manda nada, para que un mensaje privado no salga a todos
+      $('chatHint').textContent = 'El chat de equipo llega con el modo 2 contra 2. El mensaje no se envió.';
+      $('chatHint').style.display = 'block';
+      return;
+    }
+    $('chatHint').textContent = 'Enter: chat general · Ctrl+Enter: chat de equipo (cuando haya equipos)';
+    $('chatHint').style.display = '';
+    if (mode === 'host') hostAddChat(myToken, prefs.name || 'Jugador', text, scope);
+    else if (mode === 'guest') sendTo(net.hostConn, { type: 'chat', text, scope });
+    input.value = '';
+  }
+  $('chatInput').addEventListener('keydown', e => {
+    if (e.key !== 'Enter') return;
+    e.preventDefault();
+    sendChat((e.ctrlKey || e.metaKey) ? 'team' : 'all');
+  });
+  $('chatSend').onclick = () => sendChat($('chatScope').value);
+  let chatOpen = !(window.innerWidth <= window.innerHeight), chatSeen = 0;
+  $('chatHead').onclick = () => { chatOpen = !chatOpen; renderChat(); if (state) layout(); };
+  function renderChat() {
+    const el = $('chat');
+    el.classList.toggle('hidden', !online());
+    if (!online()) return;
+    const msgs = net.chatView || [];
+    if (chatOpen) chatSeen = msgs.length;
+    $('chatBody').classList.toggle('hidden', !chatOpen);
+    $('chatHead').setAttribute('aria-expanded', chatOpen ? 'true' : 'false');
+    const unread = msgs.length - chatSeen;
+    $('chatUnread').textContent = unread;
+    $('chatUnread').classList.toggle('hidden', unread <= 0);
+    const log = $('chatLog');
+    const atBottom = log.scrollHeight - log.scrollTop - log.clientHeight < 30;
+    log.innerHTML = msgs.length ? msgs.map(m => {
+      const col = m.q >= 0 ? PALETTE[(net.colors || DEFAULT_COLORS)[m.q]].fill : '#aaa';
+      return `<div class="m ${m.scope === 'team' ? 'team' : ''}"><b style="color:${col}">${esc(m.name)}:</b>${esc(m.text)}</div>`;
+    }).join('') : '<div class="empty">Todavía no hay mensajes.</div>';
+    if (atBottom || chatOpen) log.scrollTop = log.scrollHeight;
   }
 
   function hostStart() {
@@ -1190,6 +1296,8 @@ const Engine = (() => {
       net.colors = Array.isArray(msg.colors) && msg.colors.every(k => PALETTE[k]) ? msg.colors : DEFAULT_COLORS;
       net.code = msg.code || net.code;
       net.hostLost = false;
+      if (Array.isArray(msg.chat)) net.chatView = msg.chat.slice(-150);
+      renderChat();
     }
     if (msg.type === 'lobby') {
       net.started = false;

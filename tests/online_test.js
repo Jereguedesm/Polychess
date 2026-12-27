@@ -111,6 +111,16 @@ function openWindow(name, url = 'http://localhost/') {
   ok(B.$('btnLobbyStart').classList.contains('hidden'), 'solo el anfitrión ve Empezar');
   ok(D.$('seats').textContent.includes('Dani (vos)') && D.$('seats').textContent.includes('Ana'), 'nombres en la sala');
 
+  // Chat en la sala
+  const say = (P, text, ctrl) => { P.$('chatInput').value = text; P.$('chatInput').dispatchEvent(new P.w.KeyboardEvent('keydown', { key: 'Enter', ctrlKey: !!ctrl, bubbles: true })); };
+  ok(B.visible('chat') && B.$('chat').parentElement.id !== 'panel', 'chat visible en la sala');
+  say(B, 'hola <b>todos</b>'); await tick(40);
+  ok([A, C, D].every(P => P.$('chatLog').textContent.includes('Beto:hola <b>todos</b>')), 'mensaje general llega a todos, sin HTML inyectado');
+  say(C, 'secreto', true); await tick(40);
+  ok(!A.$('chatLog').textContent.includes('secreto') && C.$('chatHint').textContent.includes('no se envió') && C.$('chatInput').value === 'secreto', 'Ctrl+Enter sin equipos no manda nada y avisa');
+  C.pc().net.hostConn.send({ type: 'chat', text: 'colado', scope: 'team' }); await tick(40);
+  ok(!A.$('chatLog').textContent.includes('colado'), 'el anfitrión rechaza chat de equipo sin equipos');
+  C.$('chatInput').value = '';
   A.click(A.$('btnLobbyStart'));
   await tick(60);
   ok([A, B, C, D].every(P => P.visible('game') && P.d.querySelectorAll('#board .sq .pc').length === 64), 'la partida arranca en las cuatro ventanas');
@@ -120,6 +130,9 @@ function openWindow(name, url = 'http://localhost/') {
   const rot = P => P.$('board').style.transform;
   ok(rot(A) === 'rotate(0deg)' && rot(B) === 'rotate(-90deg)' && rot(C) === 'rotate(-180deg)' && rot(D) === 'rotate(-270deg)', 'cada uno ve su ejército abajo');
 
+  ok(A.$('chat').parentElement.id === 'panel' && A.$('chatLog').textContent.includes('hola'), 'el chat sigue en la partida con el historial');
+  say(A, 'suerte'); await tick(40);
+  ok(D.$('chatLog').textContent.includes('Ana:suerte'), 'el anfitrión también chatea');
   // Fuera de turno: B no puede seleccionar
   B.click(B.sq(7, 1));
   ok(!B.sq(7, 1).classList.contains('sel'), 'fuera de turno no se puede mover');
