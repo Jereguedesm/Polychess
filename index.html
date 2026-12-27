@@ -1,0 +1,659 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>Polychess</title>
+<style>
+  :root{
+    --bg:#1d1f24; --panel:#272a31; --panel2:#30343c; --text:#eceff4; --muted:#9aa3b2;
+    --light:#efe3c8; --dark:#b98a5e; --accent:#e0b25a; --cell:40px;
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;height:100%;background:var(--bg);color:var(--text);
+    font-family:system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif}
+  button{font:inherit}
+  .hidden{display:none!important}
+
+  /* ---------- Menú ---------- */
+  #menu{min-height:100%;display:flex;align-items:center;justify-content:center;padding:24px 16px}
+  .menu-box{width:100%;max-width:460px}
+  .menu-box h1{margin:0;font-size:38px;letter-spacing:.5px}
+  .menu-box .sub{color:var(--muted);margin:6px 0 26px}
+  .section-title{font-size:13px;text-transform:uppercase;letter-spacing:1px;color:var(--muted);margin:0 0 10px}
+  .modes{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:22px}
+  .mode{background:var(--panel);border:2px solid transparent;border-radius:14px;padding:16px 14px;
+    text-align:left;color:var(--text);cursor:pointer;position:relative}
+  .mode .big{font-size:22px;font-weight:700}
+  .mode .desc{font-size:13px;color:var(--muted);margin-top:4px;line-height:1.35}
+  .mode.selected{border-color:var(--accent)}
+  .mode[disabled]{opacity:.5;cursor:not-allowed}
+  .badge{position:absolute;top:10px;right:10px;font-size:11px;background:var(--panel2);
+    color:var(--muted);padding:2px 8px;border-radius:999px}
+  .opt{display:flex;align-items:center;gap:10px;background:var(--panel);border-radius:12px;
+    padding:12px 14px;margin-bottom:10px;cursor:pointer;font-size:15px}
+  .opt input{width:20px;height:20px;accent-color:var(--accent)}
+  .btn{display:block;width:100%;border:0;border-radius:12px;padding:14px;font-size:17px;font-weight:700;
+    cursor:pointer;margin-top:12px}
+  .btn.primary{background:var(--accent);color:#1d1f24}
+  .btn.secondary{background:var(--panel2);color:var(--text)}
+  details{background:var(--panel);border-radius:12px;padding:12px 14px;margin-top:16px;font-size:14px;line-height:1.45}
+  details summary{cursor:pointer;font-weight:600}
+  details ul{margin:10px 0 0;padding-left:18px;color:#cfd5df}
+  details li{margin-bottom:6px}
+
+  /* ---------- Juego ---------- */
+  #game{height:100%;display:flex;gap:16px;align-items:center;justify-content:center;padding:8px}
+  #boardWrap{flex:0 0 auto;display:flex;align-items:center;justify-content:center}
+  #board{display:grid;grid-template-columns:repeat(14,var(--cell));grid-template-rows:repeat(14,var(--cell));
+    transition:transform .6s ease}
+  .sq{width:var(--cell);height:var(--cell);position:relative;display:flex;align-items:center;justify-content:center;
+    user-select:none}
+  .sq.void{background:transparent}
+  .sq.light{background:var(--light)}
+  .sq.dark{background:var(--dark)}
+  .sq.home0{box-shadow:inset 0 0 0 100px rgba(255,255,255,.14)}
+  .sq.home1{box-shadow:inset 0 0 0 100px rgba(47,111,214,.10)}
+  .sq.home2{box-shadow:inset 0 0 0 100px rgba(0,0,0,.10)}
+  .sq.home3{box-shadow:inset 0 0 0 100px rgba(214,59,59,.10)}
+  .sq.last::before{content:"";position:absolute;inset:0;background:rgba(255,230,90,.38)}
+  .sq.sel::before{content:"";position:absolute;inset:0;background:rgba(90,170,255,.45)}
+  .sq.check::before{content:"";position:absolute;inset:0;
+    background:radial-gradient(circle,rgba(255,40,40,.85) 0%,rgba(255,40,40,.35) 55%,transparent 75%)}
+  .sq.move::after{content:"";position:absolute;width:30%;height:30%;border-radius:50%;background:rgba(20,20,20,.35);z-index:3}
+  .sq.cap::after{content:"";position:absolute;inset:6%;border-radius:50%;border:calc(var(--cell)*.09) solid rgba(20,20,20,.38);z-index:3}
+  .pc{position:relative;z-index:2;font-size:calc(var(--cell)*.82);line-height:1;transition:transform .6s ease;
+    font-family:"Segoe UI Symbol","Noto Sans Symbols2","DejaVu Sans","Apple Symbols",sans-serif;
+    text-shadow:0 0 1px #000,0 0 1px #000,0 0 2px #000,1px 1px 0 #000,-1px -1px 0 #000,1px -1px 0 #000,-1px 1px 0 #000}
+  .pc.p0{color:#fbfbf7} .pc.p1{color:#3d7be6} .pc.p2{color:#1b1b1b;text-shadow:0 0 1px #fff,0 0 2px #fff,1px 1px 0 #ddd,-1px -1px 0 #ddd,1px -1px 0 #ddd,-1px 1px 0 #ddd} .pc.p3{color:#e2403f}
+  .pc.dead{color:#8d8d8d;opacity:.85}
+
+  #panel{flex:0 0 280px;max-width:280px;display:flex;flex-direction:column;gap:10px;max-height:100%;overflow:auto}
+  .turn{background:var(--panel);border-radius:12px;padding:12px 14px}
+  .turn .lbl{font-size:12px;color:var(--muted);text-transform:uppercase;letter-spacing:1px}
+  .turn .who{font-size:24px;font-weight:800;margin-top:2px;display:flex;align-items:center;gap:10px}
+  .dot{width:16px;height:16px;border-radius:50%;display:inline-block;flex:0 0 auto;border:2px solid #777}
+  .players{background:var(--panel);border-radius:12px;padding:6px}
+  .pl{display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:9px;font-size:15px}
+  .pl.active{background:var(--panel2)}
+  .pl .st{margin-left:auto;font-size:13px;color:var(--muted)}
+  .pl .st.chk{color:#ff6b6b;font-weight:700}
+  .pl.out{opacity:.5}
+  .pl.out .name{text-decoration:line-through}
+  .log{background:var(--panel);border-radius:12px;padding:10px 14px;font-size:13px;color:#cfd5df;
+    max-height:150px;overflow:auto;line-height:1.45}
+  .log div{border-bottom:1px solid rgba(255,255,255,.05);padding:2px 0}
+  .actions{display:flex;gap:8px}
+  .actions .btn{margin-top:0;font-size:15px;padding:11px}
+
+  /* Celular: panel arriba, tablero abajo */
+  @media (max-aspect-ratio: 1/1){
+    #game{flex-direction:column;justify-content:flex-start;gap:8px;padding:6px}
+    #panel{flex:0 0 auto;max-width:none;width:100%;order:-1}
+    .players{display:flex;flex-wrap:wrap;padding:4px}
+    .pl{flex:1 1 45%;padding:6px 8px;font-size:14px}
+    .turn{padding:8px 12px;display:flex;align-items:center;justify-content:space-between}
+    .turn .who{font-size:20px;margin-top:0}
+    .log{display:none}
+    .actions .btn{padding:9px;font-size:14px}
+  }
+
+  /* Celular acostado o pantallas bajas: panel compacto al costado */
+  @media (min-aspect-ratio: 1/1) and (max-height: 560px){
+    #game{gap:10px;padding:6px}
+    #panel{flex:0 0 220px;max-width:220px;gap:6px}
+    .turn{padding:8px 10px}
+    .turn .who{font-size:18px}
+    .pl{padding:5px 8px;font-size:14px}
+    .log{display:none}
+    .actions .btn{padding:8px;font-size:14px}
+  }
+
+  /* Ventanas sobre el tablero */
+  .overlay{position:fixed;inset:0;background:rgba(0,0,0,.55);display:flex;align-items:center;justify-content:center;z-index:50;padding:16px}
+  .dialog{background:var(--panel);border-radius:16px;padding:20px;max-width:360px;width:100%;text-align:center}
+  .dialog h2{margin:0 0 6px}
+  .dialog p{color:var(--muted);margin:0 0 10px}
+  .promo{display:flex;justify-content:center;gap:10px;margin-top:10px}
+  .promo button{background:var(--light);border:0;border-radius:12px;width:64px;height:64px;cursor:pointer;
+    display:flex;align-items:center;justify-content:center}
+  .promo .pc{font-size:48px}
+</style>
+</head>
+<body>
+
+<!-- ================= MENÚ ================= -->
+<div id="menu">
+  <div class="menu-box">
+    <h1>Polychess</h1>
+    <div class="sub">Ajedrez de varios jugadores, todos contra todos.</div>
+
+    <div class="section-title">Modo de juego</div>
+    <div class="modes">
+      <button class="mode" id="mode3" disabled>
+        <span class="badge">Próximamente</span>
+        <div class="big">3 jugadores</div>
+        <div class="desc">Tablero hexagonal, tres ejércitos.</div>
+      </button>
+      <button class="mode selected" id="mode4">
+        <div class="big">4 jugadores</div>
+        <div class="desc">Tablero en cruz, cuatro ejércitos enfrentados de a pares.</div>
+      </button>
+    </div>
+
+    <div class="section-title">Opciones</div>
+    <label class="opt"><input type="checkbox" id="optRotate"> Girar el tablero hacia quien juega</label>
+
+    <button class="btn secondary hidden" id="btnContinue">Continuar la partida guardada</button>
+    <button class="btn primary" id="btnStart">Empezar partida nueva</button>
+
+    <details>
+      <summary>Reglas de esta versión</summary>
+      <ul>
+        <li>Tablero de 14×14 sin las esquinas de 3×3. Cuatro ejércitos completos: Blanco (abajo), Azul (izquierda), Negro (arriba) y Rojo (derecha).</li>
+        <li>Blanco contra Negro y Azul contra Rojo son dos partidas superpuestas y perpendiculares: las damas quedan enfrentadas con las damas y los reyes con los reyes.</li>
+        <li>Las piezas mueven como en el ajedrez de siempre. Se puede capturar cualquier pieza rival.</li>
+        <li>Turnos en sentido horario: Blanco, Azul, Negro, Rojo.</li>
+        <li>No se puede dejar el propio rey atacado por ningún rival. Enroque como en el ajedrez normal.</li>
+        <li>Captura al paso: después de un avance doble, cualquier rival puede capturar ese peón al paso hasta que su dueño vuelva a mover.</li>
+        <li>El peón corona al llegar a la primera fila del ejército de enfrente.</li>
+        <li>Si al llegarle el turno un jugador no tiene jugadas legales, queda eliminado (jaque mate o ahogado). Si un rival le captura el rey, también queda eliminado. Sus piezas quedan en gris, inmóviles y capturables.</li>
+        <li>Gana el último rey en pie.</li>
+      </ul>
+    </details>
+  </div>
+</div>
+
+<!-- ================= JUEGO ================= -->
+<div id="game" class="hidden">
+  <div id="boardWrap"><div id="board"></div></div>
+  <div id="panel">
+    <div class="turn"><div class="lbl">Turno</div><div class="who" id="turnWho"></div></div>
+    <div class="players" id="players"></div>
+    <div class="log" id="log"></div>
+    <div class="actions">
+      <button class="btn secondary" id="btnUndo">Deshacer</button>
+      <button class="btn secondary" id="btnMenu">Menú</button>
+    </div>
+  </div>
+</div>
+
+<div class="overlay hidden" id="promoOverlay">
+  <div class="dialog"><h2>Coronación</h2><p>Elegí la pieza nueva.</p><div class="promo" id="promoChoices"></div></div>
+</div>
+<div class="overlay hidden" id="winOverlay">
+  <div class="dialog">
+    <h2 id="winText"></h2>
+    <p>Fin de la partida.</p>
+    <button class="btn primary" id="btnAgain">Jugar de nuevo</button>
+    <button class="btn secondary" id="btnWinMenu">Volver al menú</button>
+  </div>
+</div>
+
+<script>
+// ===================== ENGINE START =====================
+// Lógica del juego, sin interfaz. Coordenadas: fila r (0 = arriba) y columna c (0 = izquierda).
+const Engine = (() => {
+  const N = 14;
+
+  // --- Decisiones de diseño abiertas (fáciles de cambiar) ---
+  // Coronación: cantidad de casillas que el peón tiene que avanzar desde su fila de fondo.
+  // 13 = primera fila del ejército de enfrente. 7 = línea central (variante de las versiones online de 4 jugadores).
+  const PROMO_PROGRESS = 13;
+  // Captura al paso: 'round' = vale hasta que el dueño del peón vuelva a mover;
+  // 'next' = solo para el jugador que mueve inmediatamente después (como en el ajedrez de dos).
+  const EP_WINDOW = 'round';
+  // Orden del fondo, de izquierda a derecha desde el punto de vista de Blanco (índice 3 = dama, 4 = rey).
+  const ORDER = ['R','N','B','Q','K','B','N','R'];
+
+  const PLAYERS = [
+    { name: 'Blanco',   fwd: [-1, 0] },  // abajo, avanza hacia arriba
+    { name: 'Azul',     fwd: [ 0, 1] },  // izquierda, avanza hacia la derecha
+    { name: 'Negro',    fwd: [ 1, 0] },  // arriba, avanza hacia abajo
+    { name: 'Rojo',     fwd: [ 0,-1] },  // derecha, avanza hacia la izquierda
+  ];
+  const NAMES = { K:'Rey', Q:'Dama', R:'Torre', B:'Alfil', N:'Caballo', P:'Peón' };
+
+  const valid = (r, c) => r >= 0 && r < N && c >= 0 && c < N && !((r < 3 || r > 10) && (c < 3 || c > 10));
+  const id = (r, c) => r * N + c;
+  const perp = p => { const f = PLAYERS[p].fwd; return [Math.abs(f[1]), Math.abs(f[0])]; };
+
+  // Casilla de origen: i = 0..7 a lo largo del fondo, depth = 0 (fondo) o 1 (peones).
+  function home(p, i, depth) {
+    switch (p) {
+      case 0: return [13 - depth, 3 + i];
+      case 1: return [3 + i, depth];
+      case 2: return [depth, 3 + i];
+      case 3: return [3 + i, 13 - depth];
+    }
+  }
+  // Cuánto avanzó una casilla respecto del fondo propio.
+  function progress(p, r, c) {
+    switch (p) { case 0: return 13 - r; case 1: return c; case 2: return r; case 3: return 13 - c; }
+  }
+  // Zona de origen (para colorear el tablero).
+  function homeZone(r, c) {
+    if (r >= 12 && c >= 3 && c <= 10) return 0;
+    if (c <= 1 && r >= 3 && r <= 10) return 1;
+    if (r <= 1 && c >= 3 && c <= 10) return 2;
+    if (c >= 12 && r >= 3 && r <= 10) return 3;
+    return -1;
+  }
+
+  function newGame() {
+    const board = new Array(N * N).fill(null);
+    for (let p = 0; p < 4; p++) {
+      for (let i = 0; i < 8; i++) {
+        const [r, c] = home(p, i, 0);
+        board[id(r, c)] = { p, t: ORDER[i], m: false };
+        const [pr, pc] = home(p, i, 1);
+        board[id(pr, pc)] = { p, t: 'P', m: false };
+      }
+    }
+    return { board, turn: 0, alive: [true, true, true, true], out: [null, null, null, null],
+             ep: [null, null, null, null], last: null, winner: null, log: [], moveNo: 0 };
+  }
+
+  const KN = [[1,2],[2,1],[-1,2],[-2,1],[1,-2],[2,-1],[-1,-2],[-2,-1]];
+  const KG = [[1,0],[-1,0],[0,1],[0,-1],[1,1],[1,-1],[-1,1],[-1,-1]];
+  const ORTH = [[1,0],[-1,0],[0,1],[0,-1]];
+  const DIAG = [[1,1],[1,-1],[-1,1],[-1,-1]];
+
+  // ¿El jugador q ataca la casilla (r,c) en este tablero?
+  function attackedBy(board, r, c, q) {
+    for (const [dr, dc] of KN) {
+      const rr = r + dr, cc = c + dc;
+      if (valid(rr, cc)) { const x = board[id(rr, cc)]; if (x && x.p === q && x.t === 'N') return true; }
+    }
+    for (const [dr, dc] of KG) {
+      const rr = r + dr, cc = c + dc;
+      if (valid(rr, cc)) { const x = board[id(rr, cc)]; if (x && x.p === q && x.t === 'K') return true; }
+    }
+    for (const [dirs, types] of [[ORTH, 'RQ'], [DIAG, 'BQ']]) {
+      for (const [dr, dc] of dirs) {
+        let rr = r + dr, cc = c + dc;
+        while (valid(rr, cc)) {
+          const x = board[id(rr, cc)];
+          if (x) { if (x.p === q && types.includes(x.t)) return true; break; }
+          rr += dr; cc += dc;
+        }
+      }
+    }
+    const f = PLAYERS[q].fwd, pp = perp(q);
+    for (const s of [1, -1]) {
+      const rr = r - f[0] - s * pp[0], cc = c - f[1] - s * pp[1];
+      if (valid(rr, cc)) { const x = board[id(rr, cc)]; if (x && x.p === q && x.t === 'P') return true; }
+    }
+    return false;
+  }
+  // ¿Algún rival vivo de "defender" ataca (r,c)? Las piezas grises (eliminadas) no atacan.
+  function isAttacked(board, alive, r, c, defender) {
+    for (let q = 0; q < 4; q++) if (q !== defender && alive[q] && attackedBy(board, r, c, q)) return true;
+    return false;
+  }
+  function kingPos(board, p) {
+    for (let i = 0; i < N * N; i++) { const x = board[i]; if (x && x.p === p && x.t === 'K') return [Math.floor(i / N), i % N]; }
+    return null;
+  }
+  function inCheck(state, p) {
+    const k = kingPos(state.board, p);
+    return !!k && isAttacked(state.board, state.alive, k[0], k[1], p);
+  }
+
+  // Jugadas sin verificar el jaque propio.
+  function pseudoMoves(state, r, c) {
+    const board = state.board, pc = board[id(r, c)];
+    if (!pc) return [];
+    const p = pc.p, out = [];
+    const canLand = (rr, cc) => valid(rr, cc) && (!board[id(rr, cc)] || board[id(rr, cc)].p !== p);
+    const add = (rr, cc, extra) => out.push(Object.assign({ fr: r, fc: c, tr: rr, tc: cc, cap: !!board[id(rr, cc)] }, extra || {}));
+
+    if (pc.t === 'N' || pc.t === 'K') {
+      for (const [dr, dc] of (pc.t === 'N' ? KN : KG)) if (canLand(r + dr, c + dc)) add(r + dr, c + dc);
+    }
+    if ('RBQ'.includes(pc.t)) {
+      const dirs = pc.t === 'R' ? ORTH : pc.t === 'B' ? DIAG : ORTH.concat(DIAG);
+      for (const [dr, dc] of dirs) {
+        let rr = r + dr, cc = c + dc;
+        while (valid(rr, cc)) {
+          const x = board[id(rr, cc)];
+          if (!x) add(rr, cc);
+          else { if (x.p !== p) add(rr, cc); break; }
+          rr += dr; cc += dc;
+        }
+      }
+    }
+    if (pc.t === 'P') {
+      const f = PLAYERS[p].fwd, pp = perp(p);
+      const promo = (rr, cc) => progress(p, rr, cc) >= PROMO_PROGRESS;
+      const r1 = r + f[0], c1 = c + f[1];
+      if (valid(r1, c1) && !board[id(r1, c1)]) {
+        add(r1, c1, { promo: promo(r1, c1) });
+        const r2 = r1 + f[0], c2 = c1 + f[1];
+        if (!pc.m && valid(r2, c2) && !board[id(r2, c2)]) add(r2, c2, { dbl: true, promo: promo(r2, c2) });
+      }
+      for (const s of [1, -1]) {
+        const rr = r1 + s * pp[0], cc = c1 + s * pp[1];
+        if (!valid(rr, cc)) continue;
+        const x = board[id(rr, cc)];
+        if (x && x.p !== p) add(rr, cc, { promo: promo(rr, cc) });
+        else if (!x) {
+          for (let q = 0; q < 4; q++) {
+            const e = state.ep[q];
+            if (q === p || !e || e.r !== rr || e.c !== cc) continue;
+            const victim = board[id(e.pr, e.pc)];
+            if (victim && victim.p === q && victim.t === 'P') {
+              add(rr, cc, { ep: { r: e.pr, c: e.pc }, cap: true, promo: promo(rr, cc) });
+            }
+          }
+        }
+      }
+    }
+    return out;
+  }
+
+  // Tablero resultante de una jugada (copia superficial; no modifica el original).
+  function simulate(board, mv) {
+    const b = board.slice();
+    b[id(mv.tr, mv.tc)] = b[id(mv.fr, mv.fc)];
+    b[id(mv.fr, mv.fc)] = null;
+    if (mv.ep) b[id(mv.ep.r, mv.ep.c)] = null;
+    if (mv.castle) {
+      b[id(mv.castle.tr, mv.castle.tc)] = b[id(mv.castle.fr, mv.castle.fc)];
+      b[id(mv.castle.fr, mv.castle.fc)] = null;
+    }
+    return b;
+  }
+
+  function legalMoves(state, r, c) {
+    const pc = state.board[id(r, c)];
+    if (!pc || !state.alive[pc.p]) return [];
+    const p = pc.p;
+    let moves = pseudoMoves(state, r, c);
+
+    // Enroque: rey y torre sin mover, casillas intermedias vacías, rey sin jaque
+    // y sin pasar por casillas atacadas. El rey se desplaza dos casillas hacia la torre.
+    if (pc.t === 'K' && !pc.m && !isAttacked(state.board, state.alive, r, c, p)) {
+      const a = perp(p);
+      for (const d of [1, -1]) {
+        let k = 1, rr = r + a[0] * d, cc = c + a[1] * d;
+        while (valid(rr, cc)) {
+          const x = state.board[id(rr, cc)];
+          if (x) {
+            if (x.p === p && x.t === 'R' && !x.m && k >= 3) {
+              const s1 = [r + a[0] * d, c + a[1] * d], s2 = [r + 2 * a[0] * d, c + 2 * a[1] * d];
+              if (!isAttacked(state.board, state.alive, s1[0], s1[1], p) &&
+                  !isAttacked(state.board, state.alive, s2[0], s2[1], p)) {
+                moves.push({ fr: r, fc: c, tr: s2[0], tc: s2[1], cap: false,
+                             castle: { fr: rr, fc: cc, tr: s1[0], tc: s1[1] } });
+              }
+            }
+            break;
+          }
+          k++; rr += a[0] * d; cc += a[1] * d;
+        }
+      }
+    }
+    return moves.filter(mv => {
+      const b = simulate(state.board, mv);
+      const k = kingPos(b, p);
+      return k && !isAttacked(b, state.alive, k[0], k[1], p);
+    });
+  }
+
+  function allLegal(state, p) {
+    const res = [];
+    for (let i = 0; i < N * N; i++) {
+      const x = state.board[i];
+      if (x && x.p === p) res.push(...legalMoves(state, Math.floor(i / N), i % N));
+    }
+    return res;
+  }
+  const hasLegal = (state, p) => {
+    for (let i = 0; i < N * N; i++) {
+      const x = state.board[i];
+      if (x && x.p === p && legalMoves(state, Math.floor(i / N), i % N).length) return true;
+    }
+    return false;
+  };
+
+  function eliminate(state, q, reason) {
+    if (!state.alive[q]) return;
+    state.alive[q] = false;
+    state.out[q] = reason;
+    state.ep[q] = null;
+    state.log.push(`${PLAYERS[q].name} queda eliminado (${reason}).`);
+  }
+
+  function advanceTurn(state) {
+    for (let guard = 0; guard < 8; guard++) {
+      const aliveList = [0, 1, 2, 3].filter(q => state.alive[q]);
+      if (aliveList.length <= 1) { state.winner = aliveList.length ? aliveList[0] : null; return; }
+      let n = state.turn;
+      do { n = (n + 1) % 4; } while (!state.alive[n]);
+      state.turn = n;
+      if (EP_WINDOW === 'round') state.ep[n] = null; // vuelve a mover: su peón ya no se puede tomar al paso
+      if (hasLegal(state, n)) return;
+      eliminate(state, n, inCheck(state, n) ? 'jaque mate' : 'ahogado');
+    }
+  }
+
+  // Aplica una jugada legal y devuelve el estado nuevo (no modifica el anterior).
+  function applyMove(prev, mv, promoType) {
+    const state = JSON.parse(JSON.stringify(prev));
+    const b = state.board, pc = b[id(mv.fr, mv.fc)], p = pc.p;
+    let captured = b[id(mv.tr, mv.tc)];
+    if (mv.ep) { captured = b[id(mv.ep.r, mv.ep.c)]; b[id(mv.ep.r, mv.ep.c)] = null; }
+    b[id(mv.tr, mv.tc)] = pc;
+    b[id(mv.fr, mv.fc)] = null;
+    pc.m = true;
+    if (mv.castle) {
+      const rook = b[id(mv.castle.fr, mv.castle.fc)];
+      b[id(mv.castle.tr, mv.castle.tc)] = rook; b[id(mv.castle.fr, mv.castle.fc)] = null; rook.m = true;
+    }
+    if (mv.promo) b[id(mv.tr, mv.tc)] = { p, t: promoType || 'Q', m: true };
+
+    if (EP_WINDOW === 'next') state.ep = [null, null, null, null];
+    state.ep[p] = null;
+    if (mv.dbl) state.ep[p] = { r: (mv.fr + mv.tr) / 2, c: (mv.fc + mv.tc) / 2, pr: mv.tr, pc: mv.tc };
+
+    let txt = `${PLAYERS[p].name}: ${NAMES[pc.t]}`;
+    if (mv.castle) txt = `${PLAYERS[p].name}: enroque`;
+    if (captured) txt += ` captura ${NAMES[captured.t]} ${state.alive[captured.p] ? 'de ' + PLAYERS[captured.p].name : 'gris'}`;
+    if (mv.ep) txt += ' al paso';
+    if (mv.promo) txt += `, corona ${NAMES[promoType || 'Q']}`;
+    state.log.push(txt + '.');
+
+    if (captured && captured.t === 'K' && state.alive[captured.p]) eliminate(state, captured.p, 'rey capturado');
+
+    state.last = { fr: mv.fr, fc: mv.fc, tr: mv.tr, tc: mv.tc };
+    state.moveNo++;
+    advanceTurn(state);
+    return state;
+  }
+
+  return { N, PLAYERS, NAMES, PROMO_PROGRESS, valid, id, homeZone, newGame, legalMoves, allLegal,
+           applyMove, inCheck, kingPos, isAttacked, advanceTurn };
+})();
+// ===================== ENGINE END =====================
+
+// ===================== INTERFAZ =====================
+(() => {
+  if (typeof document === 'undefined') return;
+  const E = Engine, N = E.N;
+  const GLYPH = { K:'\u265A', Q:'\u265B', R:'\u265C', B:'\u265D', N:'\u265E', P:'\u265F' };
+  const VS = '\uFE0E'; // fuerza el símbolo de texto, no el emoji
+  const COLORS = ['#fbfbf7', '#3d7be6', '#1b1b1b', '#e2403f'];
+  const SAVE_KEY = 'polychess_v1';
+
+  const $ = s => document.getElementById(s);
+  const boardEl = $('board');
+  let state = null, history = [], selected = null, moves = [], rotateOpt = false, angle = 0, pendingPromo = null;
+
+  // ----- Menú -----
+  $('mode4').onclick = () => {};
+  $('btnStart').onclick = () => startGame(null);
+  $('btnContinue').onclick = () => {
+    try { const s = JSON.parse(localStorage.getItem(SAVE_KEY)); startGame(s); } catch (e) { startGame(null); }
+  };
+  $('btnMenu').onclick = showMenu;
+  $('btnWinMenu').onclick = () => { $('winOverlay').classList.add('hidden'); showMenu(); };
+  $('btnAgain').onclick = () => { $('winOverlay').classList.add('hidden'); startGame(null); };
+  $('btnUndo').onclick = undo;
+
+  function showMenu() {
+    $('game').classList.add('hidden');
+    $('menu').classList.remove('hidden');
+    let saved = null;
+    try { saved = JSON.parse(localStorage.getItem(SAVE_KEY)); } catch (e) {}
+    $('btnContinue').classList.toggle('hidden', !(saved && saved.state && saved.state.winner === null));
+    if (saved && typeof saved.rotate === 'boolean') $('optRotate').checked = saved.rotate;
+  }
+
+  function startGame(saved) {
+    rotateOpt = $('optRotate').checked;
+    if (saved && saved.state) { state = saved.state; history = saved.history || []; }
+    else { state = E.newGame(); history = []; }
+    selected = null; moves = [];
+    angle = rotateOpt ? -90 * state.turn : 0;
+    $('menu').classList.add('hidden');
+    $('game').classList.remove('hidden');
+    buildBoard();
+    render();
+    layout();
+    save();
+  }
+
+  function save() {
+    try { localStorage.setItem(SAVE_KEY, JSON.stringify({ state, history: history.slice(-200), rotate: rotateOpt })); } catch (e) {}
+  }
+
+  // ----- Tablero -----
+  const cells = [];
+  function buildBoard() {
+    boardEl.innerHTML = '';
+    cells.length = 0;
+    for (let r = 0; r < N; r++) for (let c = 0; c < N; c++) {
+      const d = document.createElement('div');
+      d.className = 'sq';
+      if (!E.valid(r, c)) d.classList.add('void');
+      else {
+        d.classList.add((r + c) % 2 === 1 ? 'light' : 'dark');
+        const z = E.homeZone(r, c);
+        if (z >= 0) d.classList.add('home' + z);
+        d.addEventListener('click', () => onSquare(r, c));
+      }
+      boardEl.appendChild(d);
+      cells.push(d);
+    }
+  }
+
+  function layout() {
+    const narrow = window.innerWidth <= window.innerHeight;
+    let size;
+    if (narrow) {
+      const panelH = $('panel').getBoundingClientRect().height || 150;
+      size = Math.min((window.innerWidth - 12) / N, (window.innerHeight - panelH - 24) / N);
+    } else {
+      const panelW = ($('panel').getBoundingClientRect().width || 280) + 40;
+      size = Math.min((window.innerWidth - panelW) / N, (window.innerHeight - 16) / N);
+    }
+    size = Math.max(18, Math.floor(size));
+    document.documentElement.style.setProperty('--cell', size + 'px');
+  }
+  window.addEventListener('resize', () => { if (state) layout(); });
+  window.addEventListener('orientationchange', () => setTimeout(() => { if (state) layout(); }, 200));
+
+  function render() {
+    const checked = [0, 1, 2, 3].map(q => state.alive[q] && E.inCheck(state, q));
+    const kings = [0, 1, 2, 3].map(q => E.kingPos(state.board, q));
+    const targets = new Map(moves.map(m => [E.id(m.tr, m.tc), m]));
+    boardEl.style.transform = `rotate(${angle}deg)`;
+    for (let r = 0; r < N; r++) for (let c = 0; c < N; c++) {
+      if (!E.valid(r, c)) continue;
+      const i = E.id(r, c), d = cells[i], x = state.board[i];
+      d.classList.remove('last', 'sel', 'check', 'move', 'cap');
+      const L = state.last;
+      if (L && ((L.fr === r && L.fc === c) || (L.tr === r && L.tc === c))) d.classList.add('last');
+      if (selected && selected[0] === r && selected[1] === c) d.classList.add('sel');
+      for (let q = 0; q < 4; q++) if (checked[q] && kings[q] && kings[q][0] === r && kings[q][1] === c) d.classList.add('check');
+      const t = targets.get(i);
+      if (t) d.classList.add(t.cap ? 'cap' : 'move');
+      d.innerHTML = x ? `<span class="pc ${state.alive[x.p] ? 'p' + x.p : 'dead'}" style="transform:rotate(${-angle}deg)">${GLYPH[x.t] + VS}</span>` : '';
+    }
+    // Panel
+    const t = state.turn;
+    $('turnWho').innerHTML = state.winner !== null
+      ? `<span class="dot" style="background:${COLORS[state.winner]}"></span>Ganó ${E.PLAYERS[state.winner].name}`
+      : `<span class="dot" style="background:${COLORS[t]}"></span>${E.PLAYERS[t].name}${checked[t] ? ' · jaque' : ''}`;
+    $('players').innerHTML = [0, 1, 2, 3].map(q => {
+      const st = !state.alive[q] ? `Eliminado (${state.out[q]})` : checked[q] ? 'En jaque' : (q === t ? 'Juega' : '');
+      return `<div class="pl ${q === t && state.alive[q] ? 'active' : ''} ${state.alive[q] ? '' : 'out'}">
+        <span class="dot" style="background:${state.alive[q] ? COLORS[q] : '#8d8d8d'}"></span>
+        <span class="name">${E.PLAYERS[q].name}</span>
+        <span class="st ${checked[q] ? 'chk' : ''}">${st}</span></div>`;
+    }).join('');
+    $('log').innerHTML = state.log.slice(-30).reverse().map(s => `<div>${s}</div>`).join('');
+    $('btnUndo').disabled = history.length === 0;
+    $('btnUndo').style.opacity = history.length ? 1 : .5;
+    if (state.winner !== null) {
+      $('winText').textContent = `Ganó ${E.PLAYERS[state.winner].name}`;
+      $('winOverlay').classList.remove('hidden');
+    }
+  }
+
+  function onSquare(r, c) {
+    if (state.winner !== null || pendingPromo) return;
+    const x = state.board[E.id(r, c)];
+    const mv = moves.find(m => m.tr === r && m.tc === c);
+    if (mv) {
+      if (mv.promo) { askPromo(mv); return; }
+      doMove(mv, null);
+      return;
+    }
+    if (x && x.p === state.turn && state.alive[x.p]) {
+      if (selected && selected[0] === r && selected[1] === c) { selected = null; moves = []; }
+      else { selected = [r, c]; moves = E.legalMoves(state, r, c); }
+    } else { selected = null; moves = []; }
+    render();
+  }
+
+  function askPromo(mv) {
+    pendingPromo = mv;
+    const p = state.turn;
+    $('promoChoices').innerHTML = ['Q', 'R', 'B', 'N'].map(t =>
+      `<button data-t="${t}" title="${E.NAMES[t]}"><span class="pc p${p}">${GLYPH[t] + VS}</span></button>`).join('');
+    $('promoChoices').querySelectorAll('button').forEach(b => b.onclick = () => {
+      $('promoOverlay').classList.add('hidden');
+      const m = pendingPromo; pendingPromo = null;
+      doMove(m, b.dataset.t);
+    });
+    $('promoOverlay').classList.remove('hidden');
+  }
+
+  function doMove(mv, promoType) {
+    history.push(state);
+    const before = state.turn;
+    state = E.applyMove(state, mv, promoType);
+    selected = null; moves = [];
+    if (rotateOpt) angle -= 90 * (((state.turn - before) % 4 + 4) % 4 || 4);
+    render();
+    save();
+  }
+
+  function undo() {
+    if (!history.length || pendingPromo) return;
+    const before = state.turn;
+    state = history.pop();
+    $('winOverlay').classList.add('hidden');
+    selected = null; moves = [];
+    if (rotateOpt) angle += 90 * (((before - state.turn) % 4 + 4) % 4 || 4);
+    render();
+    save();
+  }
+
+  showMenu();
+})();
+</script>
+</body>
+</html>

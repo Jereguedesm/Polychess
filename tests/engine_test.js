@@ -1,0 +1,153 @@
+// Pruebas de la lógica. Uso: node engine_test.js <ruta al html>
+const fs = require('fs');
+const html = fs.readFileSync(process.argv[2], 'utf8');
+const src = html.split('// ===================== ENGINE START =====================')[1]
+                .split('// ===================== ENGINE END =====================')[0];
+const Engine = new Function(src + '; return Engine;')();
+const E = Engine;
+let fails = 0;
+const ok = (cond, msg) => { if (!cond) { fails++; console.log('FAIL:', msg); } else console.log('ok  :', msg); };
+const at = (s, r, c) => s.board[E.id(r, c)];
+const find = (s, fr, fc, tr, tc) => E.legalMoves(s, fr, fc).find(m => m.tr === tr && m.tc === tc);
+const play = (s, fr, fc, tr, tc, promo) => {
+  const m = find(s, fr, fc, tr, tc);
+  if (!m) throw new Error(`illegal ${fr},${fc}->${tr},${tc} for ${E.PLAYERS[s.turn].name}`);
+  return E.applyMove(s, m, promo);
+};
+const empty = () => { const s = E.newGame(); s.board = s.board.map(() => null); return s; };
+const put = (s, r, c, p, t, m = true) => { s.board[E.id(r, c)] = { p, t, m }; };
+
+// 1. Disposición inicial
+let s = E.newGame();
+ok(s.board.filter(Boolean).length === 64, '64 piezas');
+ok(at(s,13,6).t === 'Q' && at(s,13,7).t === 'K' && at(s,0,6).t === 'Q' && at(s,0,7).t === 'K', 'damas y reyes enfrentados en el eje vertical');
+ok(at(s,6,0).t === 'Q' && at(s,7,0).t === 'K' && at(s,6,13).t === 'Q' && at(s,7,13).t === 'K', 'damas y reyes enfrentados en el eje horizontal');
+ok(!E.valid(0,0) && !E.valid(2,2) && E.valid(3,3) && E.valid(0,3) && !E.valid(2,11), 'esquinas recortadas');
+// 20 jugadas iniciales por jugador (16 de peón + 4 de caballo)
+ok([0,1,2,3].every(p => E.allLegal(s, p).length === 20), '20 jugadas iniciales por jugador');
+
+// 2. Turnos horarios
+s = play(s, 12, 7, 10, 7);  ok(s.turn === 1, 'tras Blanco juega Azul');
+s = play(s, 7, 1, 7, 3);    ok(s.turn === 2, 'tras Azul juega Negro');
+s = play(s, 1, 7, 3, 7);    ok(s.turn === 3, 'tras Negro juega Rojo');
+s = play(s, 7, 12, 7, 10);  ok(s.turn === 0, 'tras Rojo vuelve Blanco');
+ok(!find(s, 12, 6, 13, 6), 'no se puede mover a casilla propia');
+
+// 3. Caballo no entra en la esquina recortada
+s = E.newGame();
+ok(E.legalMoves(s, 13, 4).every(m => E.valid(m.tr, m.tc)), 'caballo solo a casillas válidas');
+
+// 4. Captura al paso de un rival perpendicular dentro de la ronda
+s = empty(); s.turn = 0;
+[[13,7,0],[7,0,1],[0,7,2],[7,13,3]].forEach(([r,c,p]) => put(s,r,c,p,'K'));
+put(s, 12, 5, 0, 'P', false);      // peón blanco sin mover
+put(s, 10, 4, 1, 'P', true);       // peón azul que puede tomar en (11,5)? azul avanza +col: captura en (r±1, c+1)
+s = play(s, 12, 5, 10, 5);         // avance doble, salta (11,5)
+ok(s.ep[0] && s.ep[0].r === 11 && s.ep[0].c === 5, 'casilla al paso registrada');
+// azul en (10,4) captura diagonal a (11,5)
+let m = find(s, 10, 4, 11, 5);
+ok(m && m.ep, 'Azul puede capturar al paso');
+s = E.applyMove(s, m);
+ok(!at(s, 10, 5) && at(s, 11, 5).p === 1, 'el peón capturado al paso desaparece');
+
+// 5. Enroque corto y largo de Blanco y de Azul
+s = empty(); s.turn = 0;
+put(s, 13, 7, 0, 'K', false); put(s, 13, 10, 0, 'R', false); put(s, 13, 3, 0, 'R', false);
+put(s, 7, 0, 1, 'K', false); put(s, 10, 0, 1, 'R', false); put(s, 3, 0, 1, 'R', false);
+put(s, 0, 4, 2, 'K'); put(s, 3, 13, 3, 'K');
+ok(!!find(s, 13, 7, 13, 9) && !!find(s, 13, 7, 13, 5), 'Blanco tiene ambos enroques');
+s = play(s, 13, 7, 13, 9);
+ok(at(s, 13, 8).t === 'R' && at(s, 13, 9).t === 'K', 'enroque corto de Blanco');
+ok(!!find(s, 7, 0, 9, 0) && !!find(s, 7, 0, 5, 0), 'Azul tiene ambos enroques');
+s = play(s, 7, 0, 5, 0);
+ok(at(s, 6, 0).t === 'R' && at(s, 5, 0).t === 'K', 'enroque largo de Azul');
+// enroque bloqueado por casilla atacada
+s = empty(); s.turn = 0;
+put(s, 13, 7, 0, 'K', false); put(s, 13, 10, 0, 'R', false);
+put(s, 5, 8, 3, 'R'); put(s, 7, 0, 1, 'K'); put(s, 0, 4, 2, 'K'); put(s, 3, 13, 3, 'K');
+ok(!find(s, 13, 7, 13, 9), 'no enroca si pasa por casilla atacada por un rival');
+
+// 6. No se puede dejar el rey en jaque ante cualquier rival
+s = empty(); s.turn = 0;
+put(s, 13, 7, 0, 'K'); put(s, 12, 7, 0, 'R'); put(s, 5, 7, 2, 'Q');
+put(s, 7, 0, 1, 'K'); put(s, 0, 4, 2, 'K'); put(s, 3, 13, 3, 'K');
+ok(E.legalMoves(s, 12, 7).every(m => m.tc === 7), 'torre clavada solo se mueve en la columna');
+
+// 7. Jaque mate elimina; piezas grises capturables y sin ataque
+s = empty(); s.turn = 3;
+put(s, 13, 3, 0, 'K'); put(s, 12, 3, 0, 'P'); put(s, 12, 4, 0, 'P');
+put(s, 8, 9, 3, 'R'); put(s, 3, 13, 3, 'K'); put(s, 7, 0, 1, 'K'); put(s, 0, 7, 2, 'K');
+s = play(s, 8, 9, 13, 9);
+ok(!s.alive[0] && s.out[0] === 'jaque mate', 'Blanco eliminado por jaque mate al llegarle el turno');
+ok(s.turn === 1, 'el turno pasa a Azul');
+ok(E.legalMoves(s, 12, 3).length === 0, 'piezas grises inmóviles');
+ok(!E.isAttacked(s.board, s.alive, 11, 4, 1), 'piezas grises no atacan');
+put(s, 10, 2, 1, 'B');
+m = find(s, 10, 2, 12, 4);
+ok(m && m.cap, 'pieza gris capturable');
+
+// 8. Ahogado elimina
+s = empty(); s.turn = 3;
+put(s, 13, 3, 0, 'K'); put(s, 8, 4, 3, 'Q'); put(s, 3, 13, 3, 'K');
+put(s, 7, 0, 1, 'K'); put(s, 0, 7, 2, 'K');
+s = play(s, 8, 4, 11, 4);
+ok(!s.alive[0] && s.out[0] === 'ahogado', 'Blanco eliminado por ahogado');
+
+// 9. Coronación en la primera fila del ejército de enfrente
+s = empty(); s.turn = 0;
+put(s, 13, 7, 0, 'K'); put(s, 1, 5, 0, 'P'); put(s, 3, 3, 1, 'K'); put(s, 0, 9, 2, 'K'); put(s, 10, 13, 3, 'K');
+m = find(s, 1, 5, 0, 5);
+ok(m && m.promo, 'peón blanco corona en la fila 0');
+s = E.applyMove(s, m, 'N');
+ok(at(s, 0, 5).t === 'N' && at(s, 0, 5).p === 0, 'corona en la pieza elegida');
+s = empty(); s.turn = 0;
+put(s, 13, 7, 0, 'K'); put(s, 7, 5, 0, 'P'); put(s, 3, 3, 1, 'K'); put(s, 0, 9, 2, 'K'); put(s, 10, 13, 3, 'K');
+ok(!find(s, 7, 5, 6, 5).promo, 'no corona en el centro');
+s = empty(); s.turn = 1;
+put(s, 13, 7, 0, 'K'); put(s, 5, 12, 1, 'P'); put(s, 3, 3, 1, 'K'); put(s, 0, 9, 2, 'K'); put(s, 10, 11, 3, 'K');
+ok(find(s, 5, 12, 5, 13).promo, 'peón azul corona en la columna 13');
+
+// 10. Rey capturado elimina (rey en jaque que todavía no movió)
+s = empty(); s.turn = 0;
+put(s, 13, 7, 0, 'K'); put(s, 5, 5, 0, 'R'); put(s, 7, 0, 1, 'K'); put(s, 0, 5, 2, 'K'); put(s, 3, 13, 3, 'K');
+// Blanco da jaque a Negro; Azul, que juega antes que Negro, se lo come
+s = play(s, 5, 5, 4, 5);
+put(s, 2, 6, 1, 'N'); // caballo azul que llega a (0,5)
+m = find(s, 2, 6, 0, 5);
+ok(m && m.cap, 'Azul puede capturar el rey de Negro en jaque');
+s = E.applyMove(s, m);
+ok(!s.alive[2] && s.out[2] === 'rey capturado', 'Negro eliminado por rey capturado');
+ok(s.turn === 3, 'se saltea a Negro y juega Rojo');
+
+// 11. Gana el último en pie
+s = empty(); s.turn = 0; s.alive = [true, true, false, false];
+put(s, 13, 7, 0, 'K'); put(s, 3, 0, 1, 'K'); put(s, 5, 1, 0, 'Q'); put(s, 9, 2, 0, 'R');
+s = play(s, 9, 2, 3, 2); // torre a (3,2): con la dama en (5,1) cubre (3,1),(4,0),(4,1); mate
+ok(!s.alive[1] && s.winner === 0, 'mate al último rival: gana Blanco');
+
+// 12. Partida aleatoria larga sin errores ni estados imposibles
+let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+let games = 0, plies = 0, ends = 0;
+for (let g = 0; g < 30; g++) {
+  s = E.newGame();
+  for (let k = 0; k < 600 && s.winner === null; k++) {
+    const ms = E.allLegal(s, s.turn);
+    if (!ms.length) throw new Error('jugador activo sin jugadas');
+    const caps = ms.filter(x => x.cap);
+    const mv = (caps.length && rnd() < .6) ? caps[Math.floor(rnd() * caps.length)] : ms[Math.floor(rnd() * ms.length)];
+    const before = s.turn;
+    s = E.applyMove(s, mv, 'Q');
+    plies++;
+    // el que acaba de mover nunca queda con su rey atacado
+    if (s.alive[before] && E.inCheck(s, before) && s.turn !== before) {
+      // puede ocurrir solo si otro jugador fue eliminado y cambió el conjunto de atacantes: no debería
+      throw new Error('rey propio en jaque tras mover');
+    }
+    for (let q = 0; q < 4; q++) if (s.alive[q] && !E.kingPos(s.board, q)) throw new Error('vivo sin rey');
+  }
+  games++; if (s.winner !== null) ends++;
+}
+ok(true, `${games} partidas aleatorias, ${plies} jugadas, ${ends} terminadas con ganador`);
+
+console.log(fails ? `\n${fails} FALLAS` : '\nTodo OK');
+process.exit(fails ? 1 : 0);
