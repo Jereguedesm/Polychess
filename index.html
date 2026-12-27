@@ -92,6 +92,8 @@
   .log div{border-bottom:1px solid rgba(255,255,255,.05);padding:2px 0}
   .actions{display:flex;gap:8px}
   .actions .btn{margin-top:0;font-size:15px;padding:11px}
+  .actions .iconbtn{flex:0 0 auto;width:52px;display:flex;align-items:center;justify-content:center;color:#7d8490}
+  .actions .iconbtn.on{color:var(--accent);background:#3b3a33}
 
   /* Celular: panel arriba, tablero abajo */
   @media (max-aspect-ratio: 1/1){
@@ -184,7 +186,7 @@
     <div class="log" id="log"></div>
     <div class="actions">
       <button class="btn secondary" id="btnUndo">Deshacer</button>
-      <button class="btn secondary" id="btnRotate">Girar: no</button>
+      <button class="btn secondary iconbtn" id="btnRotate" title="Girar el tablero hacia quien juega" aria-label="Girar el tablero hacia quien juega" aria-pressed="false"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.34-5.66" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/><path d="M20 3v5h-5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
       <button class="btn secondary" id="btnMenu">Menú</button>
     </div>
   </div>
@@ -668,7 +670,8 @@ const Engine = (() => {
         <span class="st ${checked[q] ? 'chk' : ''}">${st}</span></div>`;
     }).join('');
     $('log').innerHTML = state.log.slice(-30).reverse().map(s => `<div>${s}</div>`).join('');
-    $('btnRotate').textContent = rotateOpt ? 'Girar: sí' : 'Girar: no';
+    $('btnRotate').classList.toggle('on', rotateOpt);
+    $('btnRotate').setAttribute('aria-pressed', rotateOpt ? 'true' : 'false');
     $('btnUndo').disabled = history.length === 0;
     $('btnUndo').style.opacity = history.length ? 1 : .5;
     if (state.winner !== null) {

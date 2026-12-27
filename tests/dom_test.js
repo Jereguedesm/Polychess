@@ -44,9 +44,9 @@ click(d.getElementById('btnContinue'));
 ok(d.getElementById('turnWho').textContent.includes('Rojo'), 'continuar retoma la partida');
 // coronación con ventana de elección: forzar un estado
 click(d.getElementById('btnRotate'));
-ok(d.getElementById('board').style.transform.includes('rotate(-270deg)') && d.getElementById('btnRotate').textContent.includes('sí'), 'girar durante la partida (turno de Rojo, a la derecha)');
+ok(d.getElementById('board').style.transform.includes('rotate(-270deg)') && d.getElementById('btnRotate').classList.contains('on') && d.getElementById('btnRotate').getAttribute('aria-pressed') === 'true', 'girar durante la partida (turno de Rojo, a la derecha)');
 click(d.getElementById('btnRotate'));
-ok(d.getElementById('board').style.transform.includes('rotate(0deg)'), 'desactivar el giro');
+ok(d.getElementById('board').style.transform.includes('rotate(0deg)') && !d.getElementById('btnRotate').classList.contains('on'), 'desactivar el giro: ícono en gris');
 const lines = d.querySelectorAll('.pl');
 ok(lines.length === 4, '4 jugadores en el panel');
 ok(errors.length === 0, 'sin errores de JavaScript ' + JSON.stringify(errors));
