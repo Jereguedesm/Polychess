@@ -22,8 +22,8 @@ ok(sw(0, 'azul').classList.contains('on') && sw(1, 'verde').classList.contains('
 click(sw(0, 'blanco')); click(sw(1, 'azul'));
 ok(sw(0, 'blanco').classList.contains('on') && sw(1, 'azul').classList.contains('on'), 'vuelve a Blanco y Azul');
 // estilos de piezas
-const ssel = q => d.querySelector(`#styleRows .stylepick[data-q="${q}"]`);
-ok(d.querySelectorAll('#styleRows .stylepick').length === 4, 'selector de estilo por jugador');
+const ssel = q => d.querySelector(`#colorRows .stylepick[data-q="${q}"]`);
+ok(d.querySelectorAll('#colorRows .stylepick').length === 4, 'selector de estilo por jugador');
 ssel(1).value = 'letras'; ssel(1).dispatchEvent(new w.Event('change'));
 ssel(2).value = 'fichas'; ssel(2).dispatchEvent(new w.Event('change'));
 ssel(3).value = 'contorno'; ssel(3).dispatchEvent(new w.Event('change'));
