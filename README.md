@@ -25,6 +25,8 @@ Si alguien se desconecta, todos ven el aviso y puede volver a entrar con el mism
 
 La conexión es directa entre navegadores (WebRTC) con la librería [PeerJS](https://peerjs.com/), que se descarga solo al entrar al modo en línea. Para que los navegadores se encuentren se usa el servidor público gratuito de PeerJS; las jugadas viajan directo entre los dispositivos. En algunas redes muy cerradas la conexión directa puede fallar.
 
+Si no conecta, la pantalla de juego en línea tiene un **Diagnóstico de conexión**: muestra si se llegó al servidor de salas, el estado de la conexión directa (ICE) y qué candidatos se obtuvieron (`host` = red local, `srflx` = dirección pública por STUN, `relay` = relevo TURN). El botón **Probar conexión** lo revisa sin otro jugador. Se usan varios STUN públicos y el TURN de prueba de Open Relay; también se puede cargar un servidor TURN propio. En Brave, si falla, conviene desactivar los escudos (Shields) para el sitio.
+
 ## Modos
 
 - **4 jugadores** (disponible): tablero en cruz de 14×14 sin las esquinas de 3×3.
@@ -80,6 +82,7 @@ Las reglas configurables están al principio del bloque `Engine` en `index.html`
 - v5.4: dos pases seguidos terminan en empate; cantidad de pases por jugador editable (3 por defecto).
 - v6: nueva pantalla de inicio (columnas en PC, compacta en celular) y logo propio, también como ícono de la pestaña.
 - v6.1: escudo heráldico como logo, pantalla de inicio más grande en PC y sin textos encimados.
+- v6.2: conexión en línea con más servidores STUN y relevo TURN, mensajes de error precisos, diagnóstico de conexión y aviso para Brave.
 
 ## Pruebas
 

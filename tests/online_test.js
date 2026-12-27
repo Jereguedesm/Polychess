@@ -104,6 +104,7 @@ function openWindow(name, url = 'http://localhost/') {
   ok(A.$('btnLobbyStart').disabled, 'no se puede empezar con lugares libres');
   claim(D, 3); await tick(60);
   ok(!A.$('btnLobbyStart').disabled, 'con los cuatro lugares se puede empezar');
+  ok(A.$('lobbyDiag').textContent.includes('jugador 1: conectada') && A.$('lobbyDiag').textContent.includes('jugador 3: conectada'), 'el anfitrión ve el estado de cada conexión entrante');
   const bs = B.d.querySelector('.seatstylepick[data-q="1"]');
   ok(bs && !B.d.querySelector('.seatstylepick[data-q="0"]'), 'cada uno elige estilo solo en sus lugares');
   bs.value = 'letras'; bs.dispatchEvent(new B.w.Event('change')); await tick(40);
@@ -175,6 +176,14 @@ function openWindow(name, url = 'http://localhost/') {
   const X = openWindow('X');
   X.click(X.$('btnOnline')); X.$('codeInput').value = 'ZZZZZ'; X.click(X.$('btnJoin')); await tick(60);
   ok(X.$('onlineStatus').textContent.includes('No hay una sala'), 'código inexistente: aviso claro');
+
+  // Diagnóstico de conexión
+  ok(X.$('diagText').textContent.includes('Servidor de salas (PeerJS): conectado') && X.$('diagText').textContent.includes('Motivo: No hay una sala'), 'el diagnóstico distingue servidor de salas conectado y sala inexistente');
+  ok(A.$('diagText').textContent.includes('conectado (sala creada)'), 'el diagnóstico del anfitrión muestra la sala creada');
+  X.click(X.$('btnDiagTest')); await tick(80);
+  ok(X.$('diagText').textContent.includes('Motivo:') && X.errors.length === 0, 'Probar conexión informa el resultado sin errores');
+  X.$('turnUrl').value = 'turn:ejemplo.org:3478'; X.$('turnUrl').dispatchEvent(new X.w.Event('change'));
+  ok(JSON.parse(X.w.localStorage.getItem('polychess_prefs')).turn.url === 'turn:ejemplo.org:3478', 'se puede cargar un servidor TURN propio');
 
   // Se cae el anfitrión
   A.pc().net.peer.destroy(); await tick(40);

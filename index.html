@@ -101,6 +101,14 @@
   .chathint{font-size:11px;color:var(--muted);margin-top:4px}
   #lobby .chat{margin-top:14px}
   @media (max-aspect-ratio: 1/1){ .chatlog{max-height:72px} .chathint{display:none} }
+  .diag{background:var(--panel);border-radius:12px;padding:10px 14px;margin-top:14px;font-size:13px}
+  .diag summary{cursor:pointer;font-weight:600}
+  .diagtext{font-family:ui-monospace,Consolas,monospace;font-size:12px;line-height:1.5;color:#cfd5df;margin:8px 0;white-space:pre-wrap}
+  #lobbyDiag:empty{display:none}
+  .diagnote{color:var(--muted);font-size:12px;margin:8px 0 4px;line-height:1.4}
+  #braveNote{color:#ffd28a}
+  .field.small{font-size:13px;padding:7px 9px;margin-top:4px}
+  .turnrow{display:flex;gap:6px}
   .banner{background:#4a2b2b;color:#ffd9d2;border-radius:12px;padding:10px 12px;font-size:13px;line-height:1.4}
   .banner .btn{display:inline-block;width:auto;margin:6px 0 0;padding:6px 12px;font-size:13px}
   .menu-box{width:100%;max-width:460px}
@@ -329,6 +337,16 @@
     <input class="field code" id="codeInput" maxlength="8" placeholder="CÓDIGO" autocomplete="off" autocapitalize="characters">
     <button class="btn secondary" id="btnJoin">Unirme</button>
     <div class="status" id="onlineStatus"></div>
+    <details class="diag" id="diagBox">
+      <summary>Diagnóstico de conexión</summary>
+      <div class="diagnote hidden" id="braveNote">Estás usando Brave. Si no conecta, tocá el león de la barra de direcciones y desactivá los escudos (Shields) para este sitio. Con la protección contra huellas digitales (fingerprinting) activada, Brave limita WebRTC y la conexión directa suele fallar.</div>
+      <div class="diagtext" id="diagText"></div>
+      <button class="btn secondary" id="btnDiagTest">Probar conexión</button>
+      <div class="diagnote">Servidor TURN propio (opcional, si tenés uno):</div>
+      <input class="field small" id="turnUrl" placeholder="turn:servidor:3478" autocomplete="off">
+      <div class="turnrow"><input class="field small" id="turnUser" placeholder="usuario" autocomplete="off"><input class="field small" id="turnPass" placeholder="clave" autocomplete="off"></div>
+    </details>
+
     <button class="btn secondary" id="btnOnlineBack">Volver</button>
   </div>
 </div>
@@ -344,6 +362,7 @@
     <div class="section-title" style="margin-top:18px">Lugares</div>
     <div id="seats"></div>
     <div class="status" id="lobbyStatus"></div>
+    <div class="diagtext" id="lobbyDiag"></div>
     <button class="btn primary" id="btnLobbyStart">Empezar partida</button>
     <button class="btn secondary" id="btnLobbyLeave">Salir de la sala</button>
   </div>
@@ -931,6 +950,97 @@ const Engine = (() => {
   // Usa el servidor público de PeerJS para que los navegadores se encuentren; las jugadas van directo entre ellos.
   const PEERJS_URL = 'https://cdn.jsdelivr.net/npm/peerjs@1.5.5/dist/peerjs.min.js';
   const PEER_PREFIX = 'polychess-sala-';
+  // Servidores para atravesar la red: STUN (descubren la dirección pública) y TURN (relevo cuando la conexión
+  // directa no es posible, por ejemplo detrás de CGNAT). Open Relay es un TURN público de prueba sin garantía.
+  const ICE_SERVERS = [
+    { urls: ['stun:stun.l.google.com:19302', 'stun:stun1.l.google.com:19302', 'stun:stun2.l.google.com:19302'] },
+    { urls: 'stun:stun.cloudflare.com:3478' },
+    { urls: 'stun:global.stun.twilio.com:3478' },
+    { urls: ['turn:openrelay.metered.ca:80', 'turn:openrelay.metered.ca:443', 'turn:openrelay.metered.ca:443?transport=tcp', 'turns:openrelay.metered.ca:443'],
+      username: 'openrelayproject', credential: 'openrelayproject' },
+  ];
+  function iceServers() {
+    const list = ICE_SERVERS.slice();
+    const t = prefs.turn;
+    if (t && /^turns?:/.test(t.url || '')) list.push({ urls: t.url, username: t.user || '', credential: t.pass || '' });
+    return list;
+  }
+  const peerOptions = () => ({ config: { iceServers: iceServers() }, debug: 1 });
+
+  // ----- Diagnóstico de conexión -----
+  const diag = { signaling: 'sin iniciar', ice: '—', cands: {}, error: '', conns: {} };
+  function diagReset() { diag.signaling = 'sin iniciar'; diag.ice = '—'; diag.cands = {}; diag.error = ''; diag.conns = {}; renderDiag(); }
+  function renderDiag() {
+    if (!$('diagText')) return;
+    const c = diag.cands, cand = ['host', 'srflx', 'relay'].map(k => `${k} ${c[k] || 0}`).join(' · ');
+    const lines = [
+      `WebRTC en el navegador: ${typeof RTCPeerConnection !== 'undefined' ? 'sí' : 'NO'}`,
+      `Servidor de salas (PeerJS): ${diag.signaling}`,
+      `Conexión directa (ICE): ${diag.ice}`,
+      `Candidatos propios: ${cand}`,
+    ];
+    if (diag.error) lines.push(`Motivo: ${diag.error}`);
+    $('diagText').textContent = lines.join('\n');
+    const cn = Object.entries(diag.conns);
+    $('lobbyDiag').textContent = mode === 'host' && cn.length
+      ? 'Conexiones entrantes:\n' + cn.map(([k, v]) => `· ${k}: ${v}`).join('\n') : '';
+    $('braveNote').classList.toggle('hidden', !navigator.brave);
+  }
+  const ICE_TEXT = { new: 'nueva', checking: 'probando rutas…', connected: 'conectada', completed: 'conectada',
+                     disconnected: 'interrumpida', failed: 'FALLÓ', closed: 'cerrada' };
+  // Observa la conexión WebRTC que arma PeerJS: candidatos y estado ICE.
+  function watchConn(conn, label, onFail, tries = 0) {
+    const pc = conn && conn.peerConnection;
+    if (!pc) { if (tries < 60) setTimeout(() => watchConn(conn, label, onFail, tries + 1), 100); return; }
+    if (typeof pc.addEventListener !== 'function') return;
+    pc.addEventListener('icecandidate', e => {
+      if (!e.candidate || !e.candidate.candidate) return;
+      const t = e.candidate.type || ((e.candidate.candidate.match(/ typ (\w+)/) || [])[1]);
+      if (t) diag.cands[t] = (diag.cands[t] || 0) + 1;
+      renderDiag();
+    });
+    pc.addEventListener('iceconnectionstatechange', () => {
+      const st = pc.iceConnectionState, txt = ICE_TEXT[st] || st;
+      if (label) diag.conns[label] = txt; else diag.ice = txt;
+      renderDiag();
+      if (st === 'failed' && onFail) onFail();
+    });
+  }
+  // Prueba sin otro jugador: ¿llega al servidor de salas y obtiene candidatos STUN/TURN?
+  async function diagTest() {
+    $('btnDiagTest').disabled = true;
+    diag.cands = {}; diag.error = ''; diag.signaling = 'probando…'; renderDiag();
+    try {
+      const r = await fetch('https://0.peerjs.com/peerjs/id?ts=' + Date.now(), { cache: 'no-store' });
+      diag.signaling = r.ok ? 'accesible' : `respondió con error ${r.status}`;
+    } catch (e) { diag.signaling = 'NO accesible (bloqueado por el navegador o la red)'; }
+    renderDiag();
+    try {
+      const pc = new RTCPeerConnection({ iceServers: iceServers() });
+      pc.createDataChannel('prueba');
+      pc.onicecandidate = e => {
+        if (!e.candidate || !e.candidate.candidate) return;
+        const t = e.candidate.type || ((e.candidate.candidate.match(/ typ (\w+)/) || [])[1]);
+        if (t) diag.cands[t] = (diag.cands[t] || 0) + 1;
+        renderDiag();
+      };
+      await pc.setLocalDescription(await pc.createOffer());
+      await new Promise(res => setTimeout(res, 6000));
+      pc.close();
+      const c = diag.cands;
+      diag.error = c.relay ? 'El relevo TURN responde: la conexión debería funcionar aunque haya CGNAT.'
+        : c.srflx ? 'Hay dirección pública (STUN) pero no relevo TURN: puede fallar si alguno está detrás de CGNAT o una red estricta.'
+        : c.host ? 'Solo hay direcciones locales: el navegador o la red bloquean STUN/TURN. Probá sin escudos o con otra red.'
+        : 'No se obtuvo ningún candidato: WebRTC parece bloqueado en este navegador.';
+    } catch (e) { diag.error = 'No se pudo probar WebRTC: ' + (e && e.message || e); }
+    renderDiag();
+    $('btnDiagTest').disabled = false;
+  }
+  $('btnDiagTest').onclick = diagTest;
+  ['turnUrl', 'turnUser', 'turnPass'].forEach(idc => $(idc).addEventListener('change', () => {
+    prefs.turn = { url: $('turnUrl').value.trim(), user: $('turnUser').value.trim(), pass: $('turnPass').value };
+    savePrefs();
+  }));
 
   let colorSel = DEFAULT_COLORS.slice();
   let styleSel = ['clasico', 'clasico', 'clasico', 'clasico'];
@@ -1432,6 +1542,8 @@ const Engine = (() => {
   function openOnline(code) {
     leaveOnline();
     show('online');
+    diagReset();
+    const t = prefs.turn || {}; $('turnUrl').value = t.url || ''; $('turnUser').value = t.user || ''; $('turnPass').value = t.pass || '';
     if (prefs.name) $('nameInput').value = prefs.name;
     $('codeInput').value = code || '';
     onlineStatus('');
@@ -1470,9 +1582,11 @@ const Engine = (() => {
     prefs.name = myName(); savePrefs();
     const attempt = n => {
       const code = randCode();
-      const peer = new Peer(PEER_PREFIX + code);
+      const peer = new Peer(PEER_PREFIX + code, peerOptions());
       net.peer = peer;
+      diag.signaling = 'conectando…'; renderDiag();
       peer.on('open', () => {
+        diag.signaling = 'conectado (sala creada)'; renderDiag();
         mode = 'host'; net.code = code; net.started = false; state = null;
         net.colors = colorSel.slice();
         Object.assign(net, variantOpts());
@@ -1485,13 +1599,19 @@ const Engine = (() => {
       peer.on('error', err => {
         if (err && err.type === 'unavailable-id' && n < 5) { try { peer.destroy(); } catch (e) {} attempt(n + 1); return; }
         if (err && err.type === 'peer-unavailable') return;
+        diag.error = netErrorText(err); if (mode !== 'host') diag.signaling = 'error (' + (err && err.type) + ')'; renderDiag();
         if (mode === 'host') { $('lobbyStatus').textContent = netErrorText(err); } else onlineStatus(netErrorText(err));
       });
     };
     attempt(0);
   }
 
+  let connCount = 0;
   function hostAccept(conn) {
+    const label = 'jugador ' + (++connCount);
+    diag.conns[label] = 'probando rutas…'; renderDiag();
+    watchConn(conn, label, null);
+    conn.on('open', () => { diag.conns[label] = 'conectada'; renderDiag(); });
     conn.on('data', msg => hostOnMsg(conn, msg));
     const gone = () => hostOnClose(conn);
     conn.on('close', gone);
@@ -1673,17 +1793,24 @@ const Engine = (() => {
     const name = prefs.name || 'Jugador';
     try { if (net.peer) net.peer.destroy(); } catch (e) {}
     clearTimeout(net.joinTimer);
-    const peer = new Peer();
+    const peer = new Peer(peerOptions());
     net.peer = peer; net.code = code; net.hostLost = false;
+    diag.signaling = 'conectando…'; diag.ice = '—'; diag.cands = {}; diag.error = ''; renderDiag();
+    let stage = 'signaling'; // signaling -> connecting -> open
     const fail = text => {
       clearTimeout(net.joinTimer);
+      diag.error = text; renderDiag();
       if (mode === 'guest') { net.hostLost = true; if (state) render(); else { $('lobbyStatus').textContent = text; } }
       else onlineStatus(text);
     };
     peer.on('open', () => {
+      stage = 'connecting';
+      diag.signaling = 'conectado'; diag.ice = 'buscando la sala…'; renderDiag();
       const conn = peer.connect(PEER_PREFIX + code, { reliable: true });
       net.hostConn = conn;
+      watchConn(conn, null, () => fail('Se encontró la sala, pero la conexión directa entre los dispositivos falló. Probá con "Probar conexión" abajo; si no hay relevo TURN, la red de alguno (CGNAT o datos móviles) no permite la conexión.'));
       conn.on('open', () => {
+        stage = 'open'; diag.ice = 'conectada'; renderDiag();
         clearTimeout(net.joinTimer);
         if (mode !== 'guest') state = null;
         mode = 'guest';
@@ -1693,8 +1820,10 @@ const Engine = (() => {
       conn.on('close', () => { if (net.hostConn === conn) fail('Se cortó la conexión con quien creó la sala.'); });
       conn.on('error', () => { if (net.hostConn === conn) fail('Se cortó la conexión con quien creó la sala.'); });
     });
-    peer.on('error', err => fail(netErrorText(err)));
-    net.joinTimer = setTimeout(() => fail('No se pudo conectar con la sala. Puede que la red no permita la conexión directa.'), 20000);
+    peer.on('error', err => { if (stage === 'signaling') diag.signaling = 'error (' + (err && err.type) + ')'; fail(netErrorText(err)); });
+    net.joinTimer = setTimeout(() => fail(stage === 'signaling'
+      ? 'No se pudo llegar al servidor de salas (PeerJS). Puede estar bloqueado por el navegador (en Brave, los escudos) o por la red.'
+      : 'Se encontró el servidor, pero no se pudo conectar con la sala a tiempo. Puede que la red no permita la conexión directa; mirá el diagnóstico abajo.'), 25000);
   }
 
   function guestOnMsg(msg) {
