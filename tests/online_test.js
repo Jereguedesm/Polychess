@@ -185,6 +185,7 @@ function openWindow(name, url = 'http://localhost/') {
   A2.click(A2.$('btnOnline'));
   A2.click(A2.d.querySelector('#variantOnline [data-v="teams"]'));
   A2.click(A2.d.querySelector('#variantOnline [data-r="bughouse"]'));
+  const p2 = A2.d.querySelector('#gameOptsOnline .o-pass'); p2.checked = true; p2.dispatchEvent(new A2.w.Event('change'));
   A2.$('nameInput').value = 'Ana'; A2.click(A2.$('btnCreate')); await tick(60);
   const code2 = A2.$('lobbyCode').textContent;
   ok(A2.$('lobbyVariant').textContent.includes('2 contra 2, Bughouse'), 'la sala muestra el tipo de partida elegido');
@@ -193,6 +194,10 @@ function openWindow(name, url = 'http://localhost/') {
   }
   await tick(100);
   ok(D2.$('lobbyVariant').textContent.includes('Bughouse'), 'los invitados ven el tipo de partida');
+  ok(D2.$('lobbyVariant').textContent.includes('Pasar el turno: hasta 3 veces'), 'la sala muestra las opciones elegidas');
+  say(A2, 'secreto en la sala', true); await tick(40);
+  ok(!B2.$('chatLog').textContent.includes('secreto en la sala') && A2.$('chatScope').querySelector('option[value="team"]').disabled, 'en la sala de espera solo hay chat general');
+  A2.$('chatInput').value = '';
   claim(A2, 0); await tick(30); claim(B2, 1); await tick(30); claim(C2, 2); await tick(30); claim(D2, 3); await tick(50);
   A2.click(A2.$('btnLobbyStart')); await tick(60);
   ok(B2.pc().state.teams && B2.pc().state.teamRule === 'bughouse', 'la partida arranca en 2 contra 2 para todos');
@@ -202,6 +207,13 @@ function openWindow(name, url = 'http://localhost/') {
   ok(!B2.$('chatScope').querySelector('option[value="team"]').disabled, 'opción Equipo habilitada');
   say(C2, 'hola a todos'); await tick(40);
   ok(A2.$('chatLog').textContent.includes('hola a todos') && D2.$('chatLog').textContent.includes('hola a todos'), 'chat general en 2 contra 2');
+  ok(!C2.$('btnPass').classList.contains('hidden') && C2.$('btnPass').disabled && !A2.$('btnPass').disabled, 'Pasar habilitado solo para quien tiene el turno');
+  C2.pc().net.hostConn.send({ type: 'pass' }); await tick(30);
+  ok(A2.pc().state.turn === 0, 'el anfitrión rechaza pases fuera de turno');
+  A2.click(A2.$('btnPass')); await tick(40);
+  ok(B2.pc().state.turn === 1 && B2.$('players').textContent.includes('pases: 2'), 'el anfitrión pasa y todos lo ven');
+  B2.click(B2.$('btnPass')); await tick(40);
+  ok(C2.pc().state.turn === 2 && A2.pc().state.passesUsed[1] === 1, 'un invitado pasa el turno');
   // una jugada normal en 2 contra 2
   A2.move(12, 7, 10, 7); await tick(40);
   // dama de refuerzo en línea: escena armada en el anfitrión, la coloca Azul desde su dispositivo

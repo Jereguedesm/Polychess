@@ -13,6 +13,7 @@ const click = el => el.dispatchEvent(new w.MouseEvent('click', { bubbles: true }
 ok(!d.getElementById('menu').classList.contains('hidden'), 'arranca en el menú');
 ok(d.getElementById('mode3').disabled && d.getElementById('mode3').textContent.includes('Próximamente'), '3 jugadores deshabilitado como Próximamente');
 ok(d.title === 'Polychess' && d.querySelector('h1').textContent === 'Polychess', 'título Polychess');
+ok(d.querySelector('#gameOptsMenu .o-check').checked && !d.querySelector('#gameOptsMenu .o-pass').checked, 'opciones por defecto: aviso sí, pasar no');
 // colores: elegir Verde para Abajo y luego Azul (que ya usa Izquierda) para Abajo: se intercambian
 const sw = (q, k) => d.querySelector(`#colorRows .sw[data-q="${q}"][data-k="${k}"]`);
 ok(d.querySelectorAll('#colorRows .sw').length === 32, 'selector de colores con 8 colores por posición');
@@ -74,6 +75,25 @@ ok(!d.getElementById('winOverlay').classList.contains('hidden') && d.getElementB
 const tbl = d.getElementById('statsTable').textContent;
 ok(tbl.includes('Puesto') && tbl.includes('1°') && tbl.includes('2°') && tbl.includes('4°') && tbl.includes('Ataques al rey'), 'tabla de estadísticas con puestos');
 click(d.getElementById('btnAgain'));
+// Pasar turno y aviso apagado (local)
+click(d.getElementById('btnWinMenu'));
+const oc = d.querySelector('#gameOptsMenu .o-check'); oc.checked = false; oc.dispatchEvent(new w.Event('change'));
+const op = d.querySelector('#gameOptsMenu .o-pass'); op.checked = true; op.dispatchEvent(new w.Event('change'));
+const ol = d.querySelector('#gameOptsMenu .o-limit'); ol.value = '2'; ol.dispatchEvent(new w.Event('change'));
+ok(d.querySelector('#gameOptsOnline .o-limit').value === '2', 'las opciones se reflejan también al crear sala');
+click(d.getElementById('btnStart'));
+ok(!d.getElementById('btnPass').classList.contains('hidden') && d.getElementById('btnPass').textContent === 'Pasar (2)', 'botón Pasar con pases restantes');
+click(d.getElementById('btnPass'));
+ok(d.getElementById('turnWho').textContent.includes('Azul') && d.getElementById('players').textContent.includes('pases: 1'), 'Blanco pasó; el panel muestra sus pases');
+// rey expuesto sin aviso
+const Ev = w.eval('Engine'); let gv = Ev.newGame(['Blanco', 'Azul', 'Negro', 'Rojo'], { showCheck: false });
+gv.board = gv.board.map(() => null);
+[[13, 7, 0, 'K'], [5, 7, 2, 'R'], [7, 0, 1, 'K'], [0, 4, 2, 'K'], [3, 13, 3, 'K']].forEach(([r, c, p, t]) => { gv.board[Ev.id(r, c)] = { p, t, m: true }; });
+w.localStorage.setItem('polychess_v2', JSON.stringify({ state: gv, history: [], rotate: false }));
+click(d.getElementById('btnMenu')); click(d.getElementById('btnContinue'));
+ok(!sq(13, 7).classList.contains('check') && !d.getElementById('players').textContent.includes('Rey atacado'), 'con el aviso apagado no se marca el rey atacado');
+op.checked = false; op.dispatchEvent(new w.Event('change')); oc.checked = true; oc.dispatchEvent(new w.Event('change'));
+click(d.getElementById('btnMenu'));
 // Modo 2 contra 2 (local)
 click(d.getElementById('btnWinMenu'));
 const vbtn = sel => d.querySelector('#variantMenu ' + sel);

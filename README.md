@@ -49,6 +49,13 @@ La conexión es directa entre navegadores (WebRTC) con la librería [PeerJS](htt
 - Cuando a un jugador le capturan el rey, queda eliminado. Sus piezas quedan grises, inmóviles y capturables.
 - Gana el último rey en pie.
 
+## Opciones de la partida
+
+Las elige quien configura la partida local o quien crea la sala:
+
+- **Aviso de rey atacado:** marca en rojo un rey atacado (no bloquea jugadas).
+- **Pasar el turno:** cada jugador puede pasar hasta 1, 2, 3, 5 o 10 veces por partida, o sin límite. Si en una ronda completa nadie mueve, la partida termina en empate (en 2 contra 2, el duelo que seguía queda empatado).
+
 Las reglas configurables están al principio del bloque `Engine` en `index.html` (`PROMO_PROGRESS`, `EP_WINDOW`, `CASTLE_IN_CHECK`, `KING_CAPTURE`).
 
 ## Versiones
@@ -64,6 +71,7 @@ Las reglas configurables están al principio del bloque `Engine` en `index.html`
 - v3.3: chat en línea en la sala y en la partida (Enter manda al general; el chat de equipo queda preparado para el modo 2 contra 2).
 - v4: modo 2 contra 2 (Refuerzo o Bughouse), local y en línea, con chat de equipo y resultado de cada duelo en las estadísticas.
 - v5: sin restricción de jaque; se gana capturando el rey y quien no puede mover pasa el turno.
+- v5.1: opciones de sala para el aviso de rey atacado y para pasar el turno; chat de equipo solo una vez empezada la partida.
 
 ## Pruebas
 

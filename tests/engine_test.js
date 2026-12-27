@@ -225,6 +225,33 @@ for (const rule of ['refuerzo', 'bughouse']) {
   ok(true, `15 partidas al azar en modo ${rule} sin errores (${ends} terminadas, ${queens} con dama de refuerzo)`);
 }
 
+// 14. Pasar el turno (opción)
+s = E.newGame(null, { allowPass: true, passLimit: 2 });
+ok(E.canPass(s, 0) && !E.canPass(s, 1), 'solo quien tiene el turno puede pasar');
+s = E.passTurn(s); ok(s.turn === 1 && s.passesUsed[0] === 1 && E.passLeft(s, 0) === 1, 'Blanco pasa: le queda 1 pase');
+s = play(s, 7, 1, 7, 3); s = play(s, 1, 7, 3, 7); s = play(s, 7, 12, 7, 10);
+s = E.passTurn(s); ok(E.passLeft(s, 0) === 0, 'Blanco usó sus 2 pases');
+s = play(s, 6, 1, 6, 2); s = play(s, 1, 6, 2, 6); s = play(s, 6, 12, 6, 11);
+ok(!E.canPass(s, 0) && E.passTurn(s) === null, 'sin pases restantes no puede pasar');
+ok(!E.canPass(E.newGame(), 0), 'sin la opción no se puede pasar');
+// Todos pasan en una ronda: empate
+s = E.newGame(null, { allowPass: true, passLimit: 0 });
+s = E.passTurn(s); s = E.passTurn(s); s = E.passTurn(s);
+ok(!E.isOver(s), 'tres pases seguidos: sigue');
+s = E.passTurn(s);
+ok(E.isOver(s) && s.winner === null, 'los cuatro pasan en una ronda: empate');
+s = E.newGame(null, { allowPass: true, passLimit: 0 });
+s = E.passTurn(s); s = play(s, 7, 1, 7, 3); s = E.passTurn(s); s = E.passTurn(s); s = E.passTurn(s);
+ok(!E.isOver(s), 'una jugada en medio corta la racha de pases');
+// 2 contra 2: con un duelo ganado, si la otra ronda queda trabada gana ese equipo (duelo restante empatado)
+s = E.newGame(null, { variant: 'teams', allowPass: true, passLimit: 0 }); s.board = s.board.map(() => null);
+s.duels[0].result = 0; s.alive = [false, true, false, true]; s.turn = 1;
+put(s, 7, 0, 1, 'K'); put(s, 7, 13, 3, 'K');
+s = E.passTurn(s); s = E.passTurn(s);
+ok(E.isOver(s) && s.duels[1].result === 'draw' && s.winTeam === 0, '2 contra 2 trabado: duelo restante empatado, gana el equipo con un duelo');
+// Aviso de rey atacado guardado como opción
+ok(E.newGame(null, { showCheck: false }).opts.showCheck === false && E.newGame().opts.showCheck === true, 'opción de aviso de rey atacado');
+
 // 12. Partida aleatoria larga sin errores ni estados imposibles
 let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
 let games = 0, plies = 0, ends = 0;
