@@ -1,4 +1,4 @@
-<img src="logo.svg" width="72" alt="Logo de Polychess">
+<img src="logo.svg" width="96" alt="Escudo de Polychess">
 
 # Polychess
 
@@ -79,6 +79,7 @@ Las reglas configurables están al principio del bloque `Engine` en `index.html`
 - v5.3: pasar el turno fijo en 3 veces por jugador, nunca dos seguidas.
 - v5.4: dos pases seguidos terminan en empate; cantidad de pases por jugador editable (3 por defecto).
 - v6: nueva pantalla de inicio (columnas en PC, compacta en celular) y logo propio, también como ícono de la pestaña.
+- v6.1: escudo heráldico como logo, pantalla de inicio más grande en PC y sin textos encimados.
 
 ## Pruebas
 
