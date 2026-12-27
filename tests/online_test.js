@@ -1,0 +1,169 @@
+// Prueba del modo en línea con cuatro ventanas simuladas y una red falsa en memoria que imita a PeerJS.
+// Uso: node online_test.js <html>   (necesita jsdom: npm install jsdom)
+const fs = require('fs');
+const { JSDOM } = require(process.env.JSDOM_PATH || 'jsdom');
+const html = fs.readFileSync(process.argv[2], 'utf8');
+let fails = 0;
+const ok = (c, m) => { console.log((c ? 'ok  : ' : 'FAIL: ') + m); if (!c) fails++; };
+const tick = (ms = 30) => new Promise(r => setTimeout(r, ms));
+
+// ---------- Red falsa ----------
+const bus = new Map();
+class Emitter {
+  constructor() { this.h = {}; }
+  on(e, f) { (this.h[e] = this.h[e] || []).push(f); return this; }
+  emit(e, ...a) { (this.h[e] || []).forEach(f => f(...a)); }
+}
+class FakeConn extends Emitter {
+  constructor(peerId) { super(); this.peer = peerId; this.open = false; this.other = null; }
+  send(msg) {
+    if (!this.open) return;
+    const o = this.other, data = JSON.parse(JSON.stringify(msg));
+    setTimeout(() => { if (o.open) o.emit('data', data); }, 2);
+  }
+  close() {
+    if (!this.open && !this.other.open) return;
+    this.open = false; this.other.open = false;
+    setTimeout(() => { this.emit('close'); this.other.emit('close'); }, 2);
+  }
+}
+let anon = 0;
+class FakePeer extends Emitter {
+  constructor(id) {
+    super();
+    this.id = id || 'anon-' + (++anon);
+    this.conns = [];
+    setTimeout(() => {
+      if (bus.has(this.id)) { this.emit('error', { type: 'unavailable-id' }); return; }
+      bus.set(this.id, this); this.emit('open', this.id);
+    }, 3);
+  }
+  connect(id) {
+    const a = new FakeConn(id), b = new FakeConn(this.id);
+    a.other = b; b.other = a;
+    this.conns.push(a);
+    setTimeout(() => {
+      const t = bus.get(id);
+      if (!t) { this.emit('error', { type: 'peer-unavailable' }); return; }
+      t.conns.push(b);
+      t.emit('connection', b);
+      a.open = b.open = true;
+      setTimeout(() => { b.emit('open'); a.emit('open'); }, 2);
+    }, 3);
+    return a;
+  }
+  reconnect() {}
+  destroy() { this.conns.forEach(c => c.close()); if (bus.get(this.id) === this) bus.delete(this.id); }
+}
+
+function openWindow(name, url = 'http://localhost/') {
+  const errors = [];
+  const dom = new JSDOM(html, { runScripts: 'dangerously', pretendToBeVisual: true, url,
+    beforeParse(w) { w.Peer = FakePeer; w.addEventListener('error', e => errors.push(e.message)); } });
+  const w = dom.window, d = w.document;
+  const click = el => el.dispatchEvent(new w.MouseEvent('click', { bubbles: true }));
+  return {
+    name, w, d, errors, click,
+    $: id => d.getElementById(id),
+    sq: (r, c) => d.querySelectorAll('#board .sq')[r * 14 + c],
+    visible: id => !d.getElementById(id).classList.contains('hidden'),
+    pc: () => w.__polychess,
+    move(fr, fc, tr, tc) { click(this.sq(fr, fc)); click(this.sq(tr, tc)); },
+  };
+}
+
+(async () => {
+  const A = openWindow('A'), B = openWindow('B'), C = openWindow('C'), D = openWindow('D');
+  // Anfitrión crea la sala
+  A.click(A.$('btnOnline'));
+  ok(A.visible('online'), 'pantalla de juego en línea');
+  A.$('nameInput').value = 'Ana';
+  A.click(A.$('btnCreate'));
+  await tick(60);
+  ok(A.visible('lobby'), 'sala creada');
+  const code = A.$('lobbyCode').textContent;
+  ok(/^[A-Z2-9]{5}$/.test(code), 'código de 5 caracteres: ' + code);
+  ok(A.$('lobbyLink').textContent.endsWith('?sala=' + code), 'link para compartir con el código');
+
+  // Tres invitados se unen
+  for (const [P, n] of [[B, 'Beto'], [C, 'Caro'], [D, 'Dani']]) {
+    P.click(P.$('btnOnline'));
+    P.$('nameInput').value = n;
+    P.$('codeInput').value = code.toLowerCase();
+    P.click(P.$('btnJoin'));
+  }
+  await tick(100);
+  ok([B, C, D].every(P => P.visible('lobby') && P.$('lobbyCode').textContent === code), 'los tres invitados ven la sala');
+
+  // Cada uno toma un lugar
+  const claim = (P, q) => P.click(P.d.querySelector(`.seatbtn[data-q="${q}"][data-a="claim"]`));
+  claim(A, 0); await tick(40);
+  claim(B, 1); await tick(40);
+  ok(!B.d.querySelector('.seatbtn[data-q="0"]'), 'un lugar tomado ya no se puede tomar');
+  claim(C, 2); await tick(40);
+  ok(A.$('btnLobbyStart').disabled, 'no se puede empezar con lugares libres');
+  claim(D, 3); await tick(60);
+  ok(!A.$('btnLobbyStart').disabled, 'con los cuatro lugares se puede empezar');
+  ok(B.$('btnLobbyStart').classList.contains('hidden'), 'solo el anfitrión ve Empezar');
+  ok(D.$('seats').textContent.includes('Dani (vos)') && D.$('seats').textContent.includes('Ana'), 'nombres en la sala');
+
+  A.click(A.$('btnLobbyStart'));
+  await tick(60);
+  ok([A, B, C, D].every(P => P.visible('game') && P.d.querySelectorAll('#board .sq .pc').length === 64), 'la partida arranca en las cuatro ventanas');
+  ok(A.$('turnWho').textContent.includes('te toca') && !B.$('turnWho').textContent.includes('te toca'), 'cada uno sabe si le toca');
+  // Cada dispositivo ve su ejército abajo
+  const rot = P => P.$('board').style.transform;
+  ok(rot(A) === 'rotate(0deg)' && rot(B) === 'rotate(-90deg)' && rot(C) === 'rotate(-180deg)' && rot(D) === 'rotate(-270deg)', 'cada uno ve su ejército abajo');
+
+  // Fuera de turno: B no puede seleccionar
+  B.click(B.sq(7, 1));
+  ok(!B.sq(7, 1).classList.contains('sel'), 'fuera de turno no se puede mover');
+  // Jugadas
+  A.move(12, 7, 10, 7); await tick(40);
+  ok([B, C, D].every(P => P.sq(10, 7).querySelector('.pc') && P.pc().state.turn === 1), 'la jugada de Blanco llega a todos');
+  B.move(7, 1, 7, 3); await tick(40);
+  ok(A.pc().state.turn === 2 && D.sq(7, 3).querySelector('.pc'), 'la jugada de Azul llega a todos');
+  // Jugada ilegal o fuera de turno enviada a mano: el anfitrión la rechaza
+  D.pc().net.hostConn.send({ type: 'move', mv: { fr: 7, fc: 12, tr: 7, tc: 10 } });
+  await tick(40);
+  ok(A.pc().state.turn === 2 && !A.sq(7, 10).querySelector('.pc'), 'el anfitrión rechaza jugadas fuera de turno');
+  C.pc().net.hostConn.send({ type: 'move', mv: { fr: 0, fc: 7, tr: 5, tc: 7 } });
+  await tick(40);
+  ok(A.pc().state.turn === 2, 'el anfitrión rechaza jugadas ilegales');
+  C.move(1, 6, 3, 6); await tick(40);
+  D.move(6, 12, 6, 10); await tick(40);
+  ok(A.pc().state.turn === 0 && B.pc().state.moveNo === 4, 'vuelta completa sincronizada');
+
+  // Corte de conexión de un invitado
+  D.pc().net.hostConn.close(); await tick(40);
+  ok(A.visible('banner') && A.$('banner').textContent.includes('Rojo se desconectó'), 'el anfitrión avisa que Rojo se desconectó');
+  ok(B.$('banner').textContent.includes('Rojo se desconectó'), 'los demás también ven el aviso');
+  ok(D.visible('banner') && D.$('banner').textContent.includes('Se cortó la conexión'), 'el desconectado ve el aviso con Reconectar');
+  D.click(D.$('btnReconnect')); await tick(80);
+  ok(!A.visible('banner') && !D.visible('banner') && D.pc().state.moveNo === 4, 'reconecta y recupera su lugar y la partida');
+  A.move(13, 6, 10, 9); await tick(40); // dama blanca en diagonal (camino libre por el peón movido)
+  ok(D.pc().state.turn === 1, 'sigue sincronizado tras reconectar');
+
+  // Alguien que llega tarde a una partida empezada
+  const Z = openWindow('Z');
+  Z.click(Z.$('btnOnline')); Z.$('codeInput').value = code; Z.click(Z.$('btnJoin')); await tick(80);
+  ok(Z.visible('online') && Z.$('onlineStatus').textContent.includes('ya empezó'), 'sala llena: aviso para quien llega tarde');
+
+  // Link con el código
+  const L = openWindow('L', 'http://localhost/?sala=' + code);
+  ok(L.visible('online') && L.$('codeInput').value === code, 'el link abre directo para unirse');
+
+  // Código inexistente
+  const X = openWindow('X');
+  X.click(X.$('btnOnline')); X.$('codeInput').value = 'ZZZZZ'; X.click(X.$('btnJoin')); await tick(60);
+  ok(X.$('onlineStatus').textContent.includes('No hay una sala'), 'código inexistente: aviso claro');
+
+  // Se cae el anfitrión
+  A.pc().net.peer.destroy(); await tick(40);
+  ok(B.$('banner').textContent.includes('Se cortó la conexión con quien creó la sala'), 'si se cae el anfitrión, los demás lo ven');
+
+  const errs = [A, B, C, D, Z, L, X].flatMap(P => P.errors);
+  ok(errs.length === 0, 'sin errores de JavaScript ' + JSON.stringify(errs));
+  console.log(fails ? fails + ' FALLAS' : 'Todo OK');
+  process.exit(fails ? 1 : 0);
+})();

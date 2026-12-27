@@ -29,6 +29,7 @@ ok(sq(12, 7).classList.contains('sel') && d.querySelectorAll('#board .sq.move').
 click(sq(10, 7));
 ok(sq(10, 7).querySelector('.pc') && !sq(12, 7).querySelector('.pc'), 'el peón se movió');
 ok(d.getElementById('turnWho').textContent.includes('Azul'), 'turno de Azul');
+ok(d.querySelectorAll('#board .edge.e1').length === 8 && d.querySelectorAll('#board .edge').length === 8 && sq(5, 0).querySelector('.edge'), 'franja de turno en el borde de Azul');
 click(sq(13, 4)); ok(!sq(13, 4).classList.contains('sel'), 'no se puede tocar pieza ajena al turno');
 click(sq(7, 1)); click(sq(7, 3));
 click(sq(1, 6)); click(sq(3, 6));
@@ -44,9 +45,13 @@ click(d.getElementById('btnContinue'));
 ok(d.getElementById('turnWho').textContent.includes('Rojo'), 'continuar retoma la partida');
 // coronación con ventana de elección: forzar un estado
 click(d.getElementById('btnRotate'));
-ok(d.getElementById('board').style.transform.includes('rotate(-270deg)') && d.getElementById('btnRotate').classList.contains('on') && d.getElementById('btnRotate').getAttribute('aria-pressed') === 'true', 'girar durante la partida (turno de Rojo, a la derecha)');
+const ang = () => { const m = d.getElementById('board').style.transform.match(/rotate\((-?\d+)deg\)/); return ((+m[1] % 360) + 360) % 360; };
+ok(ang() === 90 && d.getElementById('btnRotate').classList.contains('on') && d.getElementById('btnRotate').getAttribute('aria-pressed') === 'true', 'giro automático: la vista va hacia Rojo (derecha)');
 click(d.getElementById('btnRotate'));
-ok(d.getElementById('board').style.transform.includes('rotate(0deg)') && !d.getElementById('btnRotate').classList.contains('on'), 'desactivar el giro: ícono en gris');
+ok(ang() === 90 && !d.getElementById('btnRotate').classList.contains('on'), 'al desactivar, la vista queda donde estaba y el ícono en gris');
+click(d.getElementById('btnViewL')); ok(ang() === 0, 'girar 90° a la izquierda');
+click(d.getElementById('btnView180')); ok(ang() === 180, 'media vuelta');
+click(d.getElementById('btnViewR')); ok(ang() === 270, 'girar 90° a la derecha');
 const lines = d.querySelectorAll('.pl');
 ok(lines.length === 4, '4 jugadores en el panel');
 ok(errors.length === 0, 'sin errores de JavaScript ' + JSON.stringify(errors));

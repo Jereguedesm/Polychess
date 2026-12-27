@@ -9,6 +9,18 @@ Ajedrez de varios jugadores, todos contra todos, en un solo archivo HTML. Se jue
 
 La partida se guarda sola en el navegador y se puede retomar desde el menú.
 
+### En línea (v3)
+
+Cuatro jugadores, cada uno desde su dispositivo, con el mismo link:
+
+1. Uno toca **Jugar en línea → Crear sala** y comparte el código o el link.
+2. Los demás entran con **Unirme** (o abriendo el link) y cada uno toca **Tomar** en un lugar. Un mismo dispositivo puede tomar más de un lugar.
+3. Quien creó la sala toca **Empezar partida**. Esa persona valida las jugadas y reparte el estado, así que tiene que dejar la pestaña abierta.
+
+Si alguien se desconecta, todos ven el aviso y puede volver a entrar con el mismo código desde el mismo dispositivo.
+
+La conexión es directa entre navegadores (WebRTC) con la librería [PeerJS](https://peerjs.com/), que se descarga solo al entrar al modo en línea. Para que los navegadores se encuentren se usa el servidor público gratuito de PeerJS; las jugadas viajan directo entre los dispositivos. En algunas redes muy cerradas la conexión directa puede fallar.
+
 ## Modos
 
 - **4 jugadores** (disponible): tablero en cruz de 14×14 sin las esquinas de 3×3.
@@ -35,10 +47,12 @@ Las reglas configurables están al principio del bloque `Engine` en `index.html`
 - v1: menú, selector de modo y modo de 4 jugadores.
 - v2: selector de colores y giro del tablero durante la partida.
 - v2.1: enroque permitido estando en jaque.
+- v3: juego en línea para 4, controles de vista (girar 90° a cada lado y media vuelta), giro automático como ícono y franja de turno en el tablero.
 
 ## Pruebas
 
 ```
 node tests/engine_test.js index.html
 npm install jsdom && node tests/dom_test.js index.html
+node tests/online_test.js index.html
 ```

@@ -16,7 +16,23 @@
   .hidden{display:none!important}
 
   /* ---------- Menú ---------- */
-  #menu{min-height:100%;display:flex;align-items:center;justify-content:center;padding:24px 16px}
+  #menu,.screen{min-height:100%;display:flex;align-items:center;justify-content:center;padding:24px 16px}
+  .field{width:100%;background:var(--panel);border:2px solid var(--panel2);border-radius:12px;color:var(--text);
+    font:inherit;font-size:17px;padding:12px 14px;outline:none}
+  .field:focus{border-color:var(--accent)}
+  .field.code{text-transform:uppercase;letter-spacing:4px;text-align:center;font-weight:700;margin-top:4px}
+  .or{text-align:center;color:var(--muted);font-size:14px;margin:22px 0 8px}
+  .status{color:#ffb4a8;font-size:14px;margin-top:12px;min-height:1em;line-height:1.4}
+  .bigcode{font-size:44px;font-weight:800;letter-spacing:8px;text-align:center;background:var(--panel);border-radius:14px;padding:10px}
+  .linkline{font-size:12px;color:var(--muted);text-align:center;margin-top:6px;word-break:break-all}
+  .seat{display:flex;align-items:center;gap:12px;background:var(--panel);border-radius:12px;padding:10px 12px;margin-bottom:8px}
+  .seat .dot{width:22px;height:22px}
+  .seatinfo{flex:1 1 auto;min-width:0}
+  .seatname{font-weight:700}
+  .seatwho{font-size:13px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .seat .btn{width:auto;margin:0;padding:8px 14px;font-size:14px}
+  .banner{background:#4a2b2b;color:#ffd9d2;border-radius:12px;padding:10px 12px;font-size:13px;line-height:1.4}
+  .banner .btn{display:inline-block;width:auto;margin:6px 0 0;padding:6px 12px;font-size:13px}
   .menu-box{width:100%;max-width:460px}
   .menu-box h1{margin:0;font-size:38px;letter-spacing:.5px}
   .menu-box .sub{color:var(--muted);margin:6px 0 26px}
@@ -60,6 +76,10 @@
   .sq.sel::before{content:"";position:absolute;inset:0;background:rgba(90,170,255,.45)}
   .sq.check::before{content:"";position:absolute;inset:0;
     background:radial-gradient(circle,rgba(255,40,40,.85) 0%,rgba(255,40,40,.35) 55%,transparent 75%)}
+  .edge{position:absolute;z-index:1;box-shadow:0 0 0 1px rgba(0,0,0,.55);animation:pulse 1.6s ease-in-out infinite}
+  .edge.e0{left:0;right:0;bottom:0;height:18%} .edge.e2{left:0;right:0;top:0;height:18%}
+  .edge.e1{top:0;bottom:0;left:0;width:18%} .edge.e3{top:0;bottom:0;right:0;width:18%}
+  @keyframes pulse{0%,100%{opacity:1}50%{opacity:.55}}
   .sq.move::after{content:"";position:absolute;width:30%;height:30%;border-radius:50%;background:rgba(20,20,20,.35);z-index:3}
   .sq.cap::after{content:"";position:absolute;inset:6%;border-radius:50%;border:calc(var(--cell)*.09) solid rgba(20,20,20,.38);z-index:3}
   .pc{position:relative;z-index:2;font-size:calc(var(--cell)*.82);line-height:1;transition:transform .6s ease;
@@ -92,6 +112,7 @@
   .log div{border-bottom:1px solid rgba(255,255,255,.05);padding:2px 0}
   .actions{display:flex;gap:8px}
   .actions .btn{margin-top:0;font-size:15px;padding:11px}
+  .actions.view .iconbtn{flex:1 1 0;width:auto}
   .actions .iconbtn{flex:0 0 auto;width:52px;display:flex;align-items:center;justify-content:center;color:#7d8490}
   .actions .iconbtn.on{color:var(--accent);background:#3b3a33}
 
@@ -157,7 +178,8 @@
     <label class="opt"><input type="checkbox" id="optRotate"> Girar el tablero hacia quien juega</label>
 
     <button class="btn secondary hidden" id="btnContinue">Continuar la partida guardada</button>
-    <button class="btn primary" id="btnStart">Empezar partida nueva</button>
+    <button class="btn primary" id="btnStart">Jugar en este dispositivo</button>
+    <button class="btn secondary" id="btnOnline">Jugar en línea</button>
 
     <details>
       <summary>Reglas de esta versión</summary>
@@ -177,16 +199,53 @@
   </div>
 </div>
 
+<!-- ================= EN LÍNEA ================= -->
+<div id="online" class="screen hidden">
+  <div class="menu-box">
+    <h1>Jugar en línea</h1>
+    <div class="sub">Cuatro jugadores, cada uno desde su teléfono o PC.</div>
+    <div class="section-title">Tu nombre</div>
+    <input class="field" id="nameInput" maxlength="20" placeholder="Jugador" autocomplete="off">
+    <button class="btn primary" id="btnCreate">Crear sala</button>
+    <div class="or">o unite a una sala</div>
+    <input class="field code" id="codeInput" maxlength="8" placeholder="CÓDIGO" autocomplete="off" autocapitalize="characters">
+    <button class="btn secondary" id="btnJoin">Unirme</button>
+    <div class="status" id="onlineStatus"></div>
+    <button class="btn secondary" id="btnOnlineBack">Volver</button>
+  </div>
+</div>
+
+<!-- ================= SALA DE ESPERA ================= -->
+<div id="lobby" class="screen hidden">
+  <div class="menu-box">
+    <div class="section-title">Código de la sala</div>
+    <div class="bigcode" id="lobbyCode"></div>
+    <div class="linkline" id="lobbyLink"></div>
+    <button class="btn secondary" id="btnCopy">Compartir link</button>
+    <div class="section-title" style="margin-top:18px">Lugares</div>
+    <div id="seats"></div>
+    <div class="status" id="lobbyStatus"></div>
+    <button class="btn primary" id="btnLobbyStart">Empezar partida</button>
+    <button class="btn secondary" id="btnLobbyLeave">Salir de la sala</button>
+  </div>
+</div>
+
 <!-- ================= JUEGO ================= -->
 <div id="game" class="hidden">
   <div id="boardWrap"><div id="board"></div></div>
   <div id="panel">
     <div class="turn"><div class="lbl">Turno</div><div class="who" id="turnWho"></div></div>
+    <div class="banner hidden" id="banner"></div>
     <div class="players" id="players"></div>
     <div class="log" id="log"></div>
+    <div class="actions view">
+      <button class="btn secondary iconbtn" id="btnViewL" title="Girar la vista 90° a la izquierda" aria-label="Girar la vista 90° a la izquierda"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M5 12a7 7 0 1 0 2.05-4.95" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/><path d="M5 3v4.5h4.5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/><text x="12" y="15.5" font-size="8" text-anchor="middle" fill="currentColor" font-family="sans-serif" font-weight="700">90</text></svg></button>
+      <button class="btn secondary iconbtn" id="btnView180" title="Girar la vista media vuelta" aria-label="Girar la vista media vuelta"><span style="font-weight:800;font-size:14px">180°</span></button>
+      <button class="btn secondary iconbtn" id="btnViewR" title="Girar la vista 90° a la derecha" aria-label="Girar la vista 90° a la derecha"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M19 12a7 7 0 1 1-2.05-4.95" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/><path d="M19 3v4.5h-4.5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/><text x="12" y="15.5" font-size="8" text-anchor="middle" fill="currentColor" font-family="sans-serif" font-weight="700">90</text></svg></button>
+      <button class="btn secondary iconbtn" id="btnRotate" title="Girar el tablero hacia quien juega" aria-label="Girar el tablero hacia quien juega" aria-pressed="false"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.34-5.66" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/><path d="M20 3v5h-5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+    </div>
     <div class="actions">
       <button class="btn secondary" id="btnUndo">Deshacer</button>
-      <button class="btn secondary iconbtn" id="btnRotate" title="Girar el tablero hacia quien juega" aria-label="Girar el tablero hacia quien juega" aria-pressed="false"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.34-5.66" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/><path d="M20 3v5h-5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
       <button class="btn secondary" id="btnMenu">Menú</button>
     </div>
   </div>
@@ -199,6 +258,7 @@
   <div class="dialog">
     <h2 id="winText"></h2>
     <p>Fin de la partida.</p>
+    <p class="hidden" id="winWait">Quien creó la sala puede empezar otra.</p>
     <button class="btn primary" id="btnAgain">Jugar de nuevo</button>
     <button class="btn secondary" id="btnWinMenu">Volver al menú</button>
   </div>
@@ -502,6 +562,9 @@ const Engine = (() => {
   const E = Engine, N = E.N;
   const GLYPH = { K:'\u265A', Q:'\u265B', R:'\u265C', B:'\u265D', N:'\u265E', P:'\u265F' };
   const VS = '\uFE0E'; // fuerza el símbolo de texto, no el emoji
+  const $ = s => document.getElementById(s);
+  const esc = s => String(s).replace(/[&<>"']/g, ch => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[ch]));
+
   // Paleta de colores para los ejércitos. light: borde claro (para colores oscuros).
   const PALETTE = {
     blanco:   { name: 'Blanco',   fill: '#fbfbf7' },
@@ -515,13 +578,29 @@ const Engine = (() => {
   };
   const DEFAULT_COLORS = ['blanco', 'azul', 'negro', 'rojo'];
   const POS = ['Abajo', 'Izquierda', 'Arriba', 'Derecha'];
-  const SAVE_KEY = 'polychess_v2', PREFS_KEY = 'polychess_prefs';
+  const SAVE_KEY = 'polychess_v2', PREFS_KEY = 'polychess_prefs', TOKEN_KEY = 'polychess_token';
+
+  // Juego en línea: PeerJS (WebRTC). La librería se carga solo al entrar al modo en línea.
+  // Usa el servidor público de PeerJS para que los navegadores se encuentren; las jugadas van directo entre ellos.
+  const PEERJS_URL = 'https://cdn.jsdelivr.net/npm/peerjs@1.5.5/dist/peerjs.min.js';
+  const PEER_PREFIX = 'polychess-sala-';
+
   let colorSel = DEFAULT_COLORS.slice();
-  try {
-    const pr = JSON.parse(localStorage.getItem(PREFS_KEY));
-    if (pr && Array.isArray(pr.colors) && pr.colors.length === 4 && pr.colors.every(k => PALETTE[k]) && new Set(pr.colors).size === 4) colorSel = pr.colors;
-  } catch (e) {}
-  const colOf = q => PALETTE[(state && state.colors && state.colors[q]) || DEFAULT_COLORS[q]];
+  let prefs = {};
+  try { prefs = JSON.parse(localStorage.getItem(PREFS_KEY)) || {}; } catch (e) {}
+  if (Array.isArray(prefs.colors) && prefs.colors.length === 4 && prefs.colors.every(k => PALETTE[k]) && new Set(prefs.colors).size === 4) colorSel = prefs.colors;
+  let myToken = null;
+  try { myToken = localStorage.getItem(TOKEN_KEY); } catch (e) {}
+  if (!myToken) { myToken = Math.random().toString(36).slice(2) + Date.now().toString(36); try { localStorage.setItem(TOKEN_KEY, myToken); } catch (e) {} }
+
+  const boardEl = $('board');
+  let state = null, history = [], selected = null, moves = [], rotateOpt = false, angle = 0, pendingPromo = null;
+  // mode: 'local' | 'host' | 'guest'
+  let mode = 'local';
+  let net = { peer: null, conns: new Map(), hostConn: null, code: null, seats: [null, null, null, null],
+              colors: null, started: false, hostLost: false, joinTimer: null };
+
+  const colOf = q => PALETTE[(state && state.colors && state.colors[q]) || (net.colors && net.colors[q]) || DEFAULT_COLORS[q]];
   const pieceHTML = (q, t, alive, rot) => {
     const c = colOf(q);
     const cls = alive ? (c.light ? 'pc lightline' : 'pc') : 'pc dead';
@@ -529,7 +608,16 @@ const Engine = (() => {
     return `<span class="${cls}" style="${col}transform:rotate(${rot}deg)">${GLYPH[t] + VS}</span>`;
   };
   const dotHTML = (q, alive) => `<span class="dot" style="background:${alive ? colOf(q).fill : '#8d8d8d'}"></span>`;
+  const mySeats = () => mode === 'local' ? [0, 1, 2, 3] : [0, 1, 2, 3].filter(q => net.seats[q] && net.seats[q].token === myToken);
+  const online = () => mode !== 'local';
+  // Ángulo equivalente a "target" más cercano al actual (para no dar vueltas de más).
+  const nearest = target => target + 360 * Math.round((angle - target) / 360);
 
+  function show(id) {
+    ['menu', 'online', 'lobby', 'game'].forEach(x => $(x).classList.toggle('hidden', x !== id));
+  }
+
+  // ----- Menú -----
   function drawColorRows() {
     $('colorRows').innerHTML = POS.map((pos, q) =>
       `<div class="crow"><span class="pos">${pos}</span>` +
@@ -546,41 +634,48 @@ const Engine = (() => {
     });
   }
   function savePrefs() {
-    try { localStorage.setItem(PREFS_KEY, JSON.stringify({ colors: colorSel, rotate: $('optRotate').checked })); } catch (e) {}
+    prefs.colors = colorSel; prefs.rotate = $('optRotate').checked;
+    try { localStorage.setItem(PREFS_KEY, JSON.stringify(prefs)); } catch (e) {}
   }
 
-  const $ = s => document.getElementById(s);
-  const boardEl = $('board');
-  let state = null, history = [], selected = null, moves = [], rotateOpt = false, angle = 0, pendingPromo = null;
-
-  // ----- Menú -----
-  $('mode4').onclick = () => {};
-  $('btnStart').onclick = () => startGame(null);
+  $('btnStart').onclick = () => startLocal(null);
   $('btnContinue').onclick = () => {
-    try { const s = JSON.parse(localStorage.getItem(SAVE_KEY)); startGame(s); } catch (e) { startGame(null); }
+    try { startLocal(JSON.parse(localStorage.getItem(SAVE_KEY))); } catch (e) { startLocal(null); }
   };
-  $('btnMenu').onclick = showMenu;
-  $('btnWinMenu').onclick = () => { $('winOverlay').classList.add('hidden'); showMenu(); };
-  $('btnAgain').onclick = () => { $('winOverlay').classList.add('hidden'); startGame(null); };
+  $('btnOnline').onclick = () => openOnline('');
+  $('optRotate').onchange = savePrefs;
+  $('btnMenu').onclick = () => { leaveOnline(); showMenu(); };
+  $('btnWinMenu').onclick = () => { $('winOverlay').classList.add('hidden'); leaveOnline(); showMenu(); };
+  $('btnAgain').onclick = () => {
+    $('winOverlay').classList.add('hidden');
+    if (mode === 'host') hostNewGame(); else startLocal(null);
+  };
   $('btnUndo').onclick = undo;
+  // Giro automático: al activarlo, la vista va hacia quien juega; al desactivarlo, queda donde está.
   $('btnRotate').onclick = () => {
     rotateOpt = !rotateOpt;
-    angle = rotateOpt ? -90 * state.turn : 0;
-    render(); save();
+    if (rotateOpt) angle = nearest(-90 * state.turn);
+    render(); if (mode === 'local') save();
   };
-  $('optRotate').onchange = savePrefs;
+  // Giro manual de la vista (no cambia el giro automático, que vuelve a mover la vista en el turno siguiente).
+  const turnView = d => { angle += d; render(); };
+  $('btnViewL').onclick = () => turnView(-90);
+  $('btnViewR').onclick = () => turnView(90);
+  $('btnView180').onclick = () => turnView(180);
 
   function showMenu() {
-    $('game').classList.add('hidden');
-    $('menu').classList.remove('hidden');
+    mode = 'local';
+    show('menu');
     let saved = null;
     try { saved = JSON.parse(localStorage.getItem(SAVE_KEY)); } catch (e) {}
     $('btnContinue').classList.toggle('hidden', !(saved && saved.state && saved.state.winner === null));
-    try { const pr = JSON.parse(localStorage.getItem(PREFS_KEY)); if (pr && typeof pr.rotate === 'boolean') $('optRotate').checked = pr.rotate; } catch (e) {}
+    if (typeof prefs.rotate === 'boolean') $('optRotate').checked = prefs.rotate;
     drawColorRows();
   }
 
-  function startGame(saved) {
+  // ----- Partida local -----
+  function startLocal(saved) {
+    mode = 'local';
     rotateOpt = $('optRotate').checked;
     if (saved && saved.state) {
       state = saved.state; history = saved.history || [];
@@ -590,17 +685,29 @@ const Engine = (() => {
       state.colors = colorSel.slice();
       history = [];
     }
-    selected = null; moves = [];
-    angle = rotateOpt ? -90 * state.turn : 0;
-    $('menu').classList.add('hidden');
-    $('game').classList.remove('hidden');
-    buildBoard();
-    render();
-    layout();
+    enterGame();
     save();
   }
 
+  function enterGame() {
+    selected = null; moves = [];
+    angle = rotateOpt ? -90 * state.turn : baseAngle();
+    show('game');
+    $('btnUndo').classList.toggle('hidden', online());
+    $('btnMenu').textContent = online() ? 'Salir' : 'Menú';
+    buildBoard();
+    render();
+    layout();
+  }
+
+  // Sin giro: en línea, cada dispositivo ve su propio ejército abajo.
+  function baseAngle() {
+    const s = mySeats();
+    return online() && s.length ? -90 * s[0] : 0;
+  }
+
   function save() {
+    if (mode !== 'local') return;
     try { localStorage.setItem(SAVE_KEY, JSON.stringify({ state, history: history.slice(-200), rotate: rotateOpt })); } catch (e) {}
   }
 
@@ -640,11 +747,19 @@ const Engine = (() => {
   window.addEventListener('resize', () => { if (state) layout(); });
   window.addEventListener('orientationchange', () => setTimeout(() => { if (state) layout(); }, 200));
 
+  function seatLabel(q) {
+    const s = net.seats[q];
+    if (!online() || !s) return '';
+    return ` · ${esc(s.name)}${s.token === myToken ? ' (vos)' : ''}`;
+  }
+
   function render() {
+    if (!state) return;
     const checked = [0, 1, 2, 3].map(q => state.alive[q] && E.inCheck(state, q));
     const kings = [0, 1, 2, 3].map(q => E.kingPos(state.board, q));
     const targets = new Map(moves.map(m => [E.id(m.tr, m.tc), m]));
     boardEl.style.transform = `rotate(${angle}deg)`;
+    const t0 = state.winner === null ? state.turn : -1; // franja del color de quien juega, en su borde
     for (let r = 0; r < N; r++) for (let c = 0; c < N; c++) {
       if (!E.valid(r, c)) continue;
       const i = E.id(r, c), d = cells[i], x = state.board[i];
@@ -655,41 +770,63 @@ const Engine = (() => {
       for (let q = 0; q < 4; q++) if (checked[q] && kings[q] && kings[q][0] === r && kings[q][1] === c) d.classList.add('check');
       const t = targets.get(i);
       if (t) d.classList.add(t.cap ? 'cap' : 'move');
-      d.innerHTML = x ? pieceHTML(x.p, x.t, state.alive[x.p], -angle) : '';
+      const edge = (t0 >= 0 && E.homeZone(r, c) === t0 && (t0 === 0 ? r === 13 : t0 === 1 ? c === 0 : t0 === 2 ? r === 0 : c === 13))
+        ? `<i class="edge e${t0}" style="background:${colOf(t0).fill}"></i>` : '';
+      d.innerHTML = edge + (x ? pieceHTML(x.p, x.t, state.alive[x.p], -angle) : '');
     }
-    // Panel
     const t = state.turn;
+    const mine = online() && mySeats().includes(t);
     $('turnWho').innerHTML = state.winner !== null
-      ? `${dotHTML(state.winner, true)}Ganó ${E.nm(state, state.winner)}`
-      : `${dotHTML(t, true)}${E.nm(state, t)}${checked[t] ? ' · jaque' : ''}`;
+      ? `${dotHTML(state.winner, true)}Ganó ${esc(E.nm(state, state.winner))}`
+      : `${dotHTML(t, true)}${esc(E.nm(state, t))}${mine ? ' · te toca' : ''}${checked[t] ? ' · jaque' : ''}`;
     $('players').innerHTML = [0, 1, 2, 3].map(q => {
-      const st = !state.alive[q] ? `Eliminado (${state.out[q]})` : checked[q] ? 'En jaque' : (q === t ? 'Juega' : '');
+      const seat = net.seats[q];
+      const off = online() && seat && !seat.connected;
+      const st = !state.alive[q] ? `Eliminado (${state.out[q]})` : off ? 'Desconectado' : checked[q] ? 'En jaque' : (q === t ? 'Juega' : '');
       return `<div class="pl ${q === t && state.alive[q] ? 'active' : ''} ${state.alive[q] ? '' : 'out'}">
         ${dotHTML(q, state.alive[q])}
-        <span class="name">${E.nm(state, q)}</span>
-        <span class="st ${checked[q] ? 'chk' : ''}">${st}</span></div>`;
+        <span class="name">${esc(E.nm(state, q))}${seatLabel(q)}</span>
+        <span class="st ${checked[q] || off ? 'chk' : ''}">${st}</span></div>`;
     }).join('');
-    $('log').innerHTML = state.log.slice(-30).reverse().map(s => `<div>${s}</div>`).join('');
+    $('log').innerHTML = state.log.slice(-30).reverse().map(s => `<div>${esc(s)}</div>`).join('');
     $('btnRotate').classList.toggle('on', rotateOpt);
     $('btnRotate').setAttribute('aria-pressed', rotateOpt ? 'true' : 'false');
     $('btnUndo').disabled = history.length === 0;
     $('btnUndo').style.opacity = history.length ? 1 : .5;
+    renderBanner();
     if (state.winner !== null) {
       $('winText').textContent = `Ganó ${E.nm(state, state.winner)}`;
+      $('btnAgain').classList.toggle('hidden', mode === 'guest');
+      $('winWait').classList.toggle('hidden', mode !== 'guest');
       $('winOverlay').classList.remove('hidden');
+    } else {
+      $('winOverlay').classList.add('hidden');
     }
   }
 
+  function renderBanner() {
+    let msg = '', btn = false;
+    if (mode === 'guest' && net.hostLost) { msg = 'Se cortó la conexión con quien creó la sala.'; btn = true; }
+    else if (online()) {
+      const off = [0, 1, 2, 3].filter(q => net.seats[q] && !net.seats[q].connected && state && state.alive[q]);
+      if (off.length) msg = `${off.map(q => esc(E.nm(state, q))).join(', ')} se desconectó. Puede volver a entrar con el mismo código desde el mismo dispositivo.`;
+    }
+    $('banner').innerHTML = msg + (btn ? ' <button class="btn secondary" id="btnReconnect">Reconectar</button>' : '');
+    $('banner').classList.toggle('hidden', !msg);
+    if (btn) $('btnReconnect').onclick = () => joinRoom(net.code, true);
+  }
+
   function onSquare(r, c) {
-    if (state.winner !== null || pendingPromo) return;
+    if (!state || state.winner !== null || pendingPromo) return;
+    const canPlay = mySeats().includes(state.turn) && !(mode === 'guest' && net.hostLost);
     const x = state.board[E.id(r, c)];
     const mv = moves.find(m => m.tr === r && m.tc === c);
-    if (mv) {
+    if (mv && canPlay) {
       if (mv.promo) { askPromo(mv); return; }
       doMove(mv, null);
       return;
     }
-    if (x && x.p === state.turn && state.alive[x.p]) {
+    if (canPlay && x && x.p === state.turn && state.alive[x.p]) {
       if (selected && selected[0] === r && selected[1] === c) { selected = null; moves = []; }
       else { selected = [r, c]; moves = E.legalMoves(state, r, c); }
     } else { selected = null; moves = []; }
@@ -709,28 +846,325 @@ const Engine = (() => {
     $('promoOverlay').classList.remove('hidden');
   }
 
-  function doMove(mv, promoType) {
-    history.push(state);
-    const before = state.turn;
-    state = E.applyMove(state, mv, promoType);
+  function turnSteps(before, after) { return ((after - before) % 4 + 4) % 4; }
+
+  function setState(next) {
+    const before = state ? state.turn : next.turn;
+    state = next;
     selected = null; moves = [];
-    if (rotateOpt) angle -= 90 * (((state.turn - before) % 4 + 4) % 4 || 4);
+    if (rotateOpt) angle = nearest(-90 * state.turn);
     render();
+  }
+
+  function doMove(mv, promoType) {
+    if (mode === 'guest') {
+      sendTo(net.hostConn, { type: 'move', mv: { fr: mv.fr, fc: mv.fc, tr: mv.tr, tc: mv.tc }, promo: promoType });
+      selected = null; moves = []; render();
+      return;
+    }
+    if (mode === 'local') history.push(state);
+    setState(E.applyMove(state, mv, promoType));
+    if (mode === 'host') hostBroadcast();
     save();
   }
 
   function undo() {
-    if (!history.length || pendingPromo) return;
+    if (online() || !history.length || pendingPromo) return;
     const before = state.turn;
     state = history.pop();
-    $('winOverlay').classList.add('hidden');
     selected = null; moves = [];
-    if (rotateOpt) angle += 90 * (((before - state.turn) % 4 + 4) % 4 || 4);
+    if (rotateOpt) angle = nearest(-90 * state.turn);
     render();
     save();
   }
 
+  // ===================== EN LÍNEA =====================
+  const CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  const randCode = () => Array.from({ length: 5 }, () => CODE_CHARS[Math.floor(Math.random() * CODE_CHARS.length)]).join('');
+  const cleanCode = s => String(s || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 8);
+
+  function loadPeer() {
+    return new Promise((res, rej) => {
+      if (window.Peer) return res(window.Peer);
+      const s = document.createElement('script');
+      s.src = PEERJS_URL;
+      s.onload = () => window.Peer ? res(window.Peer) : rej(new Error('carga'));
+      s.onerror = () => rej(new Error('carga'));
+      document.head.appendChild(s);
+    });
+  }
+  function onlineStatus(msg) { $('onlineStatus').textContent = msg; }
+  function myName() {
+    const n = ($('nameInput').value || '').trim().slice(0, 20);
+    return n || 'Jugador';
+  }
+  function sendTo(conn, msg) { try { if (conn && conn.open) conn.send(msg); } catch (e) {} }
+
+  function openOnline(code) {
+    leaveOnline();
+    show('online');
+    if (prefs.name) $('nameInput').value = prefs.name;
+    $('codeInput').value = code || '';
+    onlineStatus('');
+  }
+  $('btnOnlineBack').onclick = () => { leaveOnline(); showMenu(); };
+  $('btnCreate').onclick = () => createRoom();
+  $('btnJoin').onclick = () => {
+    const code = cleanCode($('codeInput').value);
+    if (code.length < 4) { onlineStatus('Escribí el código de la sala.'); return; }
+    joinRoom(code, false);
+  };
+  $('nameInput').onchange = () => { prefs.name = $('nameInput').value.trim().slice(0, 20); savePrefs(); };
+
+  function leaveOnline() {
+    clearTimeout(net.joinTimer);
+    try { if (net.peer) net.peer.destroy(); } catch (e) {}
+    net = { peer: null, conns: new Map(), hostConn: null, code: null, seats: [null, null, null, null],
+            colors: null, started: false, hostLost: false, joinTimer: null };
+    if (mode !== 'local') { mode = 'local'; state = null; }
+  }
+
+  function netErrorText(err) {
+    const t = err && err.type;
+    if (t === 'peer-unavailable') return 'No hay una sala abierta con ese código. Revisá el código o pedí que la vuelvan a crear.';
+    if (t === 'browser-incompatible') return 'Este navegador no permite jugar en línea.';
+    if (t === 'network' || t === 'server-error' || t === 'socket-error' || t === 'socket-closed') return 'No se pudo llegar al servidor de conexión. Revisá tu conexión a internet.';
+    return 'Hubo un problema con la conexión' + (t ? ` (${t})` : '') + '.';
+  }
+
+  // ----- Quien crea la sala (anfitrión): valida jugadas y reparte el estado -----
+  async function createRoom() {
+    onlineStatus('Creando sala…');
+    let Peer;
+    try { Peer = await loadPeer(); } catch (e) { onlineStatus('No se pudo cargar la conexión en línea. Revisá tu conexión a internet.'); return; }
+    prefs.name = myName(); savePrefs();
+    const attempt = n => {
+      const code = randCode();
+      const peer = new Peer(PEER_PREFIX + code);
+      net.peer = peer;
+      peer.on('open', () => {
+        mode = 'host'; net.code = code; net.started = false;
+        net.colors = colorSel.slice();
+        net.seats = [null, null, null, null];
+        rotateOpt = $('optRotate').checked;
+        showLobby();
+      });
+      peer.on('connection', conn => hostAccept(conn));
+      peer.on('disconnected', () => { try { peer.reconnect(); } catch (e) {} });
+      peer.on('error', err => {
+        if (err && err.type === 'unavailable-id' && n < 5) { try { peer.destroy(); } catch (e) {} attempt(n + 1); return; }
+        if (err && err.type === 'peer-unavailable') return;
+        if (mode === 'host') { $('lobbyStatus').textContent = netErrorText(err); } else onlineStatus(netErrorText(err));
+      });
+    };
+    attempt(0);
+  }
+
+  function hostAccept(conn) {
+    conn.on('data', msg => hostOnMsg(conn, msg));
+    const gone = () => hostOnClose(conn);
+    conn.on('close', gone);
+    conn.on('error', gone);
+  }
+
+  function hostOnMsg(conn, msg) {
+    if (!msg || typeof msg !== 'object') return;
+    if (msg.type === 'hello') {
+      const token = String(msg.token || '').slice(0, 64);
+      if (!token || token === myToken) return;
+      const old = net.conns.get(token);
+      if (old && old !== conn) { old.replaced = true; try { old.close(); } catch (e) {} }
+      conn.token = token;
+      conn.pname = String(msg.name || 'Jugador').slice(0, 20);
+      net.conns.set(token, conn);
+      net.seats.forEach(s => { if (s && s.token === token) { s.connected = true; s.name = conn.pname; } });
+      if (net.started && !net.seats.some(s => s && s.token === token)) {
+        sendTo(conn, { type: 'full' });
+      }
+      hostBroadcast();
+      return;
+    }
+    if (!conn.token) return;
+    const seat = Number.isInteger(msg.seat) && msg.seat >= 0 && msg.seat < 4 ? msg.seat : -1;
+    if (msg.type === 'claim' && !net.started && seat >= 0 && !net.seats[seat]) {
+      net.seats[seat] = { token: conn.token, name: conn.pname, connected: true };
+      hostBroadcast();
+    } else if (msg.type === 'release' && !net.started && seat >= 0 && net.seats[seat] && net.seats[seat].token === conn.token) {
+      net.seats[seat] = null;
+      hostBroadcast();
+    } else if (msg.type === 'move' && net.started && state && state.winner === null) {
+      const s = net.seats[state.turn];
+      if (!s || s.token !== conn.token || !msg.mv) { sendTo(conn, { type: 'error', msg: 'No es tu turno.' }); return; }
+      const { fr, fc, tr, tc } = msg.mv;
+      const mv = E.legalMoves(state, fr, fc).find(m => m.tr === tr && m.tc === tc);
+      if (!mv) { sendTo(conn, { type: 'error', msg: 'Jugada no válida.' }); hostBroadcast(); return; }
+      const promo = ['Q', 'R', 'B', 'N'].includes(msg.promo) ? msg.promo : 'Q';
+      doMove(mv, mv.promo ? promo : null);
+    }
+  }
+
+  function hostOnClose(conn) {
+    if (conn.replaced || net.conns.get(conn.token) !== conn) return;
+    net.conns.delete(conn.token);
+    net.seats.forEach((s, q) => {
+      if (s && s.token === conn.token) {
+        if (net.started) s.connected = false; else net.seats[q] = null;
+      }
+    });
+    hostBroadcast();
+  }
+
+  function hostSnapshot() {
+    return net.started
+      ? { type: 'state', code: net.code, seats: net.seats, colors: net.colors, state }
+      : { type: 'lobby', code: net.code, seats: net.seats, colors: net.colors };
+  }
+  function hostBroadcast() {
+    const snap = hostSnapshot();
+    net.conns.forEach(c => sendTo(c, snap));
+    if (net.started) render(); else renderLobby();
+  }
+
+  function hostStart() {
+    if (net.seats.some(s => !s)) return;
+    net.started = true;
+    state = E.newGame(net.colors.map(k => PALETTE[k].name));
+    state.colors = net.colors.slice();
+    enterGame();
+    hostBroadcast();
+  }
+  function hostNewGame() {
+    state = E.newGame(net.colors.map(k => PALETTE[k].name));
+    state.colors = net.colors.slice();
+    angle = rotateOpt ? nearest(0) : angle;
+    selected = null; moves = [];
+    hostBroadcast();
+  }
+
+  // ----- Quien se une a una sala -----
+  async function joinRoom(code, reconnect) {
+    if (!reconnect) onlineStatus('Conectando…');
+    let Peer;
+    try { Peer = await loadPeer(); } catch (e) { onlineStatus('No se pudo cargar la conexión en línea. Revisá tu conexión a internet.'); return; }
+    if (!reconnect) { prefs.name = myName(); savePrefs(); }
+    const name = prefs.name || 'Jugador';
+    try { if (net.peer) net.peer.destroy(); } catch (e) {}
+    clearTimeout(net.joinTimer);
+    const peer = new Peer();
+    net.peer = peer; net.code = code; net.hostLost = false;
+    const fail = text => {
+      clearTimeout(net.joinTimer);
+      if (mode === 'guest') { net.hostLost = true; if (state) render(); else { $('lobbyStatus').textContent = text; } }
+      else onlineStatus(text);
+    };
+    peer.on('open', () => {
+      const conn = peer.connect(PEER_PREFIX + code, { reliable: true });
+      net.hostConn = conn;
+      conn.on('open', () => {
+        clearTimeout(net.joinTimer);
+        mode = 'guest';
+        sendTo(conn, { type: 'hello', token: myToken, name });
+      });
+      conn.on('data', guestOnMsg);
+      conn.on('close', () => { if (net.hostConn === conn) fail('Se cortó la conexión con quien creó la sala.'); });
+      conn.on('error', () => { if (net.hostConn === conn) fail('Se cortó la conexión con quien creó la sala.'); });
+    });
+    peer.on('error', err => fail(netErrorText(err)));
+    net.joinTimer = setTimeout(() => fail('No se pudo conectar con la sala. Puede que la red no permita la conexión directa.'), 20000);
+  }
+
+  function guestOnMsg(msg) {
+    if (!msg || typeof msg !== 'object') return;
+    if (msg.type === 'lobby' || msg.type === 'state') {
+      net.seats = Array.isArray(msg.seats) ? msg.seats.slice(0, 4) : net.seats;
+      net.colors = Array.isArray(msg.colors) && msg.colors.every(k => PALETTE[k]) ? msg.colors : DEFAULT_COLORS;
+      net.code = msg.code || net.code;
+      net.hostLost = false;
+    }
+    if (msg.type === 'lobby') {
+      net.started = false;
+      if (state) { state = null; }
+      showLobby();
+    } else if (msg.type === 'state' && msg.state) {
+      const first = !net.started || !state || $('game').classList.contains('hidden');
+      net.started = true;
+      if (first) {
+        state = msg.state;
+        rotateOpt = $('optRotate').checked;
+        enterGame();
+      } else {
+        setState(msg.state);
+      }
+    } else if (msg.type === 'error') {
+      $('banner').textContent = msg.msg; $('banner').classList.remove('hidden');
+    } else if (msg.type === 'full') {
+      leaveOnline(); openOnline('');
+      onlineStatus('La partida de esa sala ya empezó y no tiene lugares libres.');
+    }
+  }
+
+  // ----- Sala de espera -----
+  function shareLink() {
+    const u = new URL(location.href);
+    u.search = '?sala=' + net.code; u.hash = '';
+    return u.toString();
+  }
+  function showLobby() {
+    show('lobby');
+    renderLobby();
+  }
+  function renderLobby() {
+    if ($('lobby').classList.contains('hidden')) return;
+    $('lobbyCode').textContent = net.code || '';
+    $('lobbyLink').textContent = shareLink();
+    const colors = net.colors || DEFAULT_COLORS;
+    $('seats').innerHTML = [0, 1, 2, 3].map(q => {
+      const s = net.seats[q], c = PALETTE[colors[q]];
+      const mine = s && s.token === myToken;
+      const who = s ? `${esc(s.name)}${mine ? ' (vos)' : ''}${s.connected ? '' : ' · desconectado'}` : 'Libre';
+      const btn = !s ? `<button class="btn secondary seatbtn" data-q="${q}" data-a="claim">Tomar</button>`
+        : mine ? `<button class="btn secondary seatbtn" data-q="${q}" data-a="release">Dejar</button>` : '';
+      return `<div class="seat"><span class="dot" style="background:${c.fill}"></span>
+        <div class="seatinfo"><div class="seatname">${c.name} · ${POS[q].toLowerCase()}</div><div class="seatwho">${who}</div></div>${btn}</div>`;
+    }).join('');
+    $('seats').querySelectorAll('.seatbtn').forEach(b => b.onclick = () => seatAction(+b.dataset.q, b.dataset.a));
+    const full = net.seats.every(Boolean);
+    $('btnLobbyStart').classList.toggle('hidden', mode !== 'host');
+    $('btnLobbyStart').disabled = !full;
+    $('btnLobbyStart').style.opacity = full ? 1 : .5;
+    $('lobbyStatus').textContent = mode === 'host'
+      ? (full ? 'Están todos. Ya podés empezar.' : 'Cada jugador toca "Tomar" en un lugar. Un mismo dispositivo puede tomar más de uno.')
+      : 'Tocá "Tomar" en un lugar libre y esperá a que empiece quien creó la sala.';
+  }
+  function seatAction(q, a) {
+    if (mode === 'host') {
+      if (net.started) return;
+      if (a === 'claim' && !net.seats[q]) net.seats[q] = { token: myToken, name: prefs.name || 'Jugador', connected: true };
+      if (a === 'release' && net.seats[q] && net.seats[q].token === myToken) net.seats[q] = null;
+      hostBroadcast();
+    } else if (mode === 'guest') {
+      sendTo(net.hostConn, { type: a, seat: q });
+    }
+  }
+  $('btnLobbyStart').onclick = hostStart;
+  $('btnLobbyLeave').onclick = () => { leaveOnline(); showMenu(); };
+  $('btnCopy').onclick = async () => {
+    const link = shareLink();
+    try {
+      if (navigator.share) { await navigator.share({ title: 'Polychess', text: 'Sumate a mi partida de Polychess', url: link }); return; }
+    } catch (e) { return; }
+    try { await navigator.clipboard.writeText(link); $('btnCopy').textContent = 'Link copiado'; }
+    catch (e) { $('btnCopy').textContent = 'Copialo de arriba'; }
+    setTimeout(() => { $('btnCopy').textContent = 'Compartir link'; }, 2000);
+  };
+
+  // Al abrir un link de sala, ir directo a unirse.
   showMenu();
+  const salaParam = new URLSearchParams(location.search).get('sala');
+  if (salaParam) openOnline(cleanCode(salaParam));
+
+  // Para las pruebas automáticas.
+  window.__polychess = { get state() { return state; }, get mode() { return mode; }, get net() { return net; } };
 })();
 </script>
 </body>
