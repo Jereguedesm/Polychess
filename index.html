@@ -65,7 +65,14 @@
   .pc{position:relative;z-index:2;font-size:calc(var(--cell)*.82);line-height:1;transition:transform .6s ease;
     font-family:"Segoe UI Symbol","Noto Sans Symbols2","DejaVu Sans","Apple Symbols",sans-serif;
     text-shadow:0 0 1px #000,0 0 1px #000,0 0 2px #000,1px 1px 0 #000,-1px -1px 0 #000,1px -1px 0 #000,-1px 1px 0 #000}
-  .pc.p0{color:#fbfbf7} .pc.p1{color:#3d7be6} .pc.p2{color:#1b1b1b;text-shadow:0 0 1px #fff,0 0 2px #fff,1px 1px 0 #ddd,-1px -1px 0 #ddd,1px -1px 0 #ddd,-1px 1px 0 #ddd} .pc.p3{color:#e2403f}
+  .pc.lightline{text-shadow:0 0 1px #fff,0 0 2px #fff,1px 1px 0 #ddd,-1px -1px 0 #ddd,1px -1px 0 #ddd,-1px 1px 0 #ddd}
+  .colors{background:var(--panel);border-radius:12px;padding:10px 14px;margin-bottom:10px}
+  .crow{display:flex;align-items:center;gap:8px;padding:5px 0}
+  .crow .pos{width:78px;font-size:14px;color:var(--muted);flex:0 0 auto}
+  .sw{width:28px;height:28px;border-radius:50%;border:2px solid #555;cursor:pointer;padding:0;flex:0 0 auto}
+  .sw.on{outline:3px solid var(--accent);outline-offset:2px}
+  .chint{font-size:12px;color:var(--muted);margin-top:4px}
+  @media (max-width:380px){ .sw{width:24px;height:24px} .crow{gap:6px} .crow .pos{width:64px} }
   .pc.dead{color:#8d8d8d;opacity:.85}
 
   #panel{flex:0 0 280px;max-width:280px;display:flex;flex-direction:column;gap:10px;max-height:100%;overflow:auto}
@@ -141,8 +148,11 @@
       </button>
     </div>
 
+    <div class="section-title">Colores</div>
+    <div class="colors" id="colorRows"></div>
+
     <div class="section-title">Opciones</div>
-    <label class="opt"><input type="checkbox" id="optRotate"> Girar el tablero hacia quien juega</label>
+    <label class="opt"><input type="checkbox" id="optRotate"> Girar el tablero hacia quien juega (se puede cambiar durante la partida)</label>
 
     <button class="btn secondary hidden" id="btnContinue">Continuar la partida guardada</button>
     <button class="btn primary" id="btnStart">Empezar partida nueva</button>
@@ -150,10 +160,10 @@
     <details>
       <summary>Reglas de esta versión</summary>
       <ul>
-        <li>Tablero de 14×14 sin las esquinas de 3×3. Cuatro ejércitos completos: Blanco (abajo), Azul (izquierda), Negro (arriba) y Rojo (derecha).</li>
-        <li>Blanco contra Negro y Azul contra Rojo son dos partidas superpuestas y perpendiculares: las damas quedan enfrentadas con las damas y los reyes con los reyes.</li>
+        <li>Tablero de 14×14 sin las esquinas de 3×3. Cuatro ejércitos completos: abajo, izquierda, arriba y derecha. Por defecto, Blanco, Azul, Negro y Rojo; los colores se eligen arriba.</li>
+        <li>Abajo contra arriba e izquierda contra derecha son dos partidas superpuestas y perpendiculares: las damas quedan enfrentadas con las damas y los reyes con los reyes.</li>
         <li>Las piezas mueven como en el ajedrez de siempre. Se puede capturar cualquier pieza rival.</li>
-        <li>Turnos en sentido horario: Blanco, Azul, Negro, Rojo.</li>
+        <li>Turnos en sentido horario: abajo, izquierda, arriba, derecha.</li>
         <li>No se puede dejar el propio rey atacado por ningún rival. Enroque como en el ajedrez normal.</li>
         <li>Captura al paso: después de un avance doble, cualquier rival puede capturar ese peón al paso hasta que su dueño vuelva a mover.</li>
         <li>El peón corona al llegar a la primera fila del ejército de enfrente.</li>
@@ -173,6 +183,7 @@
     <div class="log" id="log"></div>
     <div class="actions">
       <button class="btn secondary" id="btnUndo">Deshacer</button>
+      <button class="btn secondary" id="btnRotate">Girar: no</button>
       <button class="btn secondary" id="btnMenu">Menú</button>
     </div>
   </div>
@@ -213,6 +224,7 @@ const Engine = (() => {
     { name: 'Rojo',     fwd: [ 0,-1] },  // derecha, avanza hacia la izquierda
   ];
   const NAMES = { K:'Rey', Q:'Dama', R:'Torre', B:'Alfil', N:'Caballo', P:'Peón' };
+  const nm = (state, q) => (state.names && state.names[q]) || PLAYERS[q].name;
 
   const valid = (r, c) => r >= 0 && r < N && c >= 0 && c < N && !((r < 3 || r > 10) && (c < 3 || c > 10));
   const id = (r, c) => r * N + c;
@@ -240,7 +252,7 @@ const Engine = (() => {
     return -1;
   }
 
-  function newGame() {
+  function newGame(names) {
     const board = new Array(N * N).fill(null);
     for (let p = 0; p < 4; p++) {
       for (let i = 0; i < 8; i++) {
@@ -251,7 +263,8 @@ const Engine = (() => {
       }
     }
     return { board, turn: 0, alive: [true, true, true, true], out: [null, null, null, null],
-             ep: [null, null, null, null], last: null, winner: null, log: [], moveNo: 0 };
+             ep: [null, null, null, null], last: null, winner: null, log: [], moveNo: 0,
+             names: (names || PLAYERS.map(x => x.name)).slice() };
   }
 
   const KN = [[1,2],[2,1],[-1,2],[-2,1],[1,-2],[2,-1],[-1,-2],[-2,-1]];
@@ -422,7 +435,7 @@ const Engine = (() => {
     state.alive[q] = false;
     state.out[q] = reason;
     state.ep[q] = null;
-    state.log.push(`${PLAYERS[q].name} queda eliminado (${reason}).`);
+    state.log.push(`${nm(state, q)} queda eliminado (${reason}).`);
   }
 
   function advanceTurn(state) {
@@ -457,9 +470,9 @@ const Engine = (() => {
     state.ep[p] = null;
     if (mv.dbl) state.ep[p] = { r: (mv.fr + mv.tr) / 2, c: (mv.fc + mv.tc) / 2, pr: mv.tr, pc: mv.tc };
 
-    let txt = `${PLAYERS[p].name}: ${NAMES[pc.t]}`;
-    if (mv.castle) txt = `${PLAYERS[p].name}: enroque`;
-    if (captured) txt += ` captura ${NAMES[captured.t]} ${state.alive[captured.p] ? 'de ' + PLAYERS[captured.p].name : 'gris'}`;
+    let txt = `${nm(state, p)}: ${NAMES[pc.t]}`;
+    if (mv.castle) txt = `${nm(state, p)}: enroque`;
+    if (captured) txt += ` captura ${NAMES[captured.t]} ${state.alive[captured.p] ? 'de ' + nm(state, captured.p) : 'gris'}`;
     if (mv.ep) txt += ' al paso';
     if (mv.promo) txt += `, corona ${NAMES[promoType || 'Q']}`;
     state.log.push(txt + '.');
@@ -472,7 +485,7 @@ const Engine = (() => {
     return state;
   }
 
-  return { N, PLAYERS, NAMES, PROMO_PROGRESS, valid, id, homeZone, newGame, legalMoves, allLegal,
+  return { N, PLAYERS, NAMES, PROMO_PROGRESS, nm, valid, id, homeZone, newGame, legalMoves, allLegal,
            applyMove, inCheck, kingPos, isAttacked, advanceTurn };
 })();
 // ===================== ENGINE END =====================
@@ -483,8 +496,52 @@ const Engine = (() => {
   const E = Engine, N = E.N;
   const GLYPH = { K:'\u265A', Q:'\u265B', R:'\u265C', B:'\u265D', N:'\u265E', P:'\u265F' };
   const VS = '\uFE0E'; // fuerza el símbolo de texto, no el emoji
-  const COLORS = ['#fbfbf7', '#3d7be6', '#1b1b1b', '#e2403f'];
-  const SAVE_KEY = 'polychess_v1';
+  // Paleta de colores para los ejércitos. light: borde claro (para colores oscuros).
+  const PALETTE = {
+    blanco:   { name: 'Blanco',   fill: '#fbfbf7' },
+    negro:    { name: 'Negro',    fill: '#1b1b1b', light: true },
+    azul:     { name: 'Azul',     fill: '#3d7be6' },
+    rojo:     { name: 'Rojo',     fill: '#e2403f' },
+    verde:    { name: 'Verde',    fill: '#33b04c' },
+    amarillo: { name: 'Amarillo', fill: '#f2c514' },
+    violeta:  { name: 'Violeta',  fill: '#9b59d0' },
+    naranja:  { name: 'Naranja',  fill: '#f08a24' },
+  };
+  const DEFAULT_COLORS = ['blanco', 'azul', 'negro', 'rojo'];
+  const POS = ['Abajo', 'Izquierda', 'Arriba', 'Derecha'];
+  const SAVE_KEY = 'polychess_v2', PREFS_KEY = 'polychess_prefs';
+  let colorSel = DEFAULT_COLORS.slice();
+  try {
+    const pr = JSON.parse(localStorage.getItem(PREFS_KEY));
+    if (pr && Array.isArray(pr.colors) && pr.colors.length === 4 && pr.colors.every(k => PALETTE[k]) && new Set(pr.colors).size === 4) colorSel = pr.colors;
+  } catch (e) {}
+  const colOf = q => PALETTE[(state && state.colors && state.colors[q]) || DEFAULT_COLORS[q]];
+  const pieceHTML = (q, t, alive, rot) => {
+    const c = colOf(q);
+    const cls = alive ? (c.light ? 'pc lightline' : 'pc') : 'pc dead';
+    const col = alive ? `color:${c.fill};` : '';
+    return `<span class="${cls}" style="${col}transform:rotate(${rot}deg)">${GLYPH[t] + VS}</span>`;
+  };
+  const dotHTML = (q, alive) => `<span class="dot" style="background:${alive ? colOf(q).fill : '#8d8d8d'}"></span>`;
+
+  function drawColorRows() {
+    $('colorRows').innerHTML = POS.map((pos, q) =>
+      `<div class="crow"><span class="pos">${pos}</span>` +
+      Object.keys(PALETTE).map(k =>
+        `<button class="sw ${colorSel[q] === k ? 'on' : ''}" data-q="${q}" data-k="${k}" title="${PALETTE[k].name}" style="background:${PALETTE[k].fill}"></button>`).join('') +
+      `</div>`).join('') +
+      `<div class="chint">Abajo juega contra arriba, izquierda contra derecha. Si elegís un color que ya usa otro, se intercambian.</div>`;
+    $('colorRows').querySelectorAll('.sw').forEach(b => b.onclick = () => {
+      const q = +b.dataset.q, k = b.dataset.k, other = colorSel.indexOf(k);
+      if (other >= 0 && other !== q) colorSel[other] = colorSel[q];
+      colorSel[q] = k;
+      savePrefs();
+      drawColorRows();
+    });
+  }
+  function savePrefs() {
+    try { localStorage.setItem(PREFS_KEY, JSON.stringify({ colors: colorSel, rotate: $('optRotate').checked })); } catch (e) {}
+  }
 
   const $ = s => document.getElementById(s);
   const boardEl = $('board');
@@ -500,6 +557,12 @@ const Engine = (() => {
   $('btnWinMenu').onclick = () => { $('winOverlay').classList.add('hidden'); showMenu(); };
   $('btnAgain').onclick = () => { $('winOverlay').classList.add('hidden'); startGame(null); };
   $('btnUndo').onclick = undo;
+  $('btnRotate').onclick = () => {
+    rotateOpt = !rotateOpt;
+    angle = rotateOpt ? -90 * state.turn : 0;
+    render(); save();
+  };
+  $('optRotate').onchange = savePrefs;
 
   function showMenu() {
     $('game').classList.add('hidden');
@@ -507,13 +570,20 @@ const Engine = (() => {
     let saved = null;
     try { saved = JSON.parse(localStorage.getItem(SAVE_KEY)); } catch (e) {}
     $('btnContinue').classList.toggle('hidden', !(saved && saved.state && saved.state.winner === null));
-    if (saved && typeof saved.rotate === 'boolean') $('optRotate').checked = saved.rotate;
+    try { const pr = JSON.parse(localStorage.getItem(PREFS_KEY)); if (pr && typeof pr.rotate === 'boolean') $('optRotate').checked = pr.rotate; } catch (e) {}
+    drawColorRows();
   }
 
   function startGame(saved) {
     rotateOpt = $('optRotate').checked;
-    if (saved && saved.state) { state = saved.state; history = saved.history || []; }
-    else { state = E.newGame(); history = []; }
+    if (saved && saved.state) {
+      state = saved.state; history = saved.history || [];
+      if (typeof saved.rotate === 'boolean') rotateOpt = saved.rotate;
+    } else {
+      state = E.newGame(colorSel.map(k => PALETTE[k].name));
+      state.colors = colorSel.slice();
+      history = [];
+    }
     selected = null; moves = [];
     angle = rotateOpt ? -90 * state.turn : 0;
     $('menu').classList.add('hidden');
@@ -579,25 +649,26 @@ const Engine = (() => {
       for (let q = 0; q < 4; q++) if (checked[q] && kings[q] && kings[q][0] === r && kings[q][1] === c) d.classList.add('check');
       const t = targets.get(i);
       if (t) d.classList.add(t.cap ? 'cap' : 'move');
-      d.innerHTML = x ? `<span class="pc ${state.alive[x.p] ? 'p' + x.p : 'dead'}" style="transform:rotate(${-angle}deg)">${GLYPH[x.t] + VS}</span>` : '';
+      d.innerHTML = x ? pieceHTML(x.p, x.t, state.alive[x.p], -angle) : '';
     }
     // Panel
     const t = state.turn;
     $('turnWho').innerHTML = state.winner !== null
-      ? `<span class="dot" style="background:${COLORS[state.winner]}"></span>Ganó ${E.PLAYERS[state.winner].name}`
-      : `<span class="dot" style="background:${COLORS[t]}"></span>${E.PLAYERS[t].name}${checked[t] ? ' · jaque' : ''}`;
+      ? `${dotHTML(state.winner, true)}Ganó ${E.nm(state, state.winner)}`
+      : `${dotHTML(t, true)}${E.nm(state, t)}${checked[t] ? ' · jaque' : ''}`;
     $('players').innerHTML = [0, 1, 2, 3].map(q => {
       const st = !state.alive[q] ? `Eliminado (${state.out[q]})` : checked[q] ? 'En jaque' : (q === t ? 'Juega' : '');
       return `<div class="pl ${q === t && state.alive[q] ? 'active' : ''} ${state.alive[q] ? '' : 'out'}">
-        <span class="dot" style="background:${state.alive[q] ? COLORS[q] : '#8d8d8d'}"></span>
-        <span class="name">${E.PLAYERS[q].name}</span>
+        ${dotHTML(q, state.alive[q])}
+        <span class="name">${E.nm(state, q)}</span>
         <span class="st ${checked[q] ? 'chk' : ''}">${st}</span></div>`;
     }).join('');
     $('log').innerHTML = state.log.slice(-30).reverse().map(s => `<div>${s}</div>`).join('');
+    $('btnRotate').textContent = rotateOpt ? 'Girar: sí' : 'Girar: no';
     $('btnUndo').disabled = history.length === 0;
     $('btnUndo').style.opacity = history.length ? 1 : .5;
     if (state.winner !== null) {
-      $('winText').textContent = `Ganó ${E.PLAYERS[state.winner].name}`;
+      $('winText').textContent = `Ganó ${E.nm(state, state.winner)}`;
       $('winOverlay').classList.remove('hidden');
     }
   }
@@ -622,7 +693,7 @@ const Engine = (() => {
     pendingPromo = mv;
     const p = state.turn;
     $('promoChoices').innerHTML = ['Q', 'R', 'B', 'N'].map(t =>
-      `<button data-t="${t}" title="${E.NAMES[t]}"><span class="pc p${p}">${GLYPH[t] + VS}</span></button>`).join('');
+      `<button data-t="${t}" title="${E.NAMES[t]}">${pieceHTML(p, t, true, 0)}</button>`).join('');
     $('promoChoices').querySelectorAll('button').forEach(b => b.onclick = () => {
       $('promoOverlay').classList.add('hidden');
       const m = pendingPromo; pendingPromo = null;

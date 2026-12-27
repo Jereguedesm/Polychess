@@ -13,6 +13,13 @@ const click = el => el.dispatchEvent(new w.MouseEvent('click', { bubbles: true }
 ok(!d.getElementById('menu').classList.contains('hidden'), 'arranca en el menú');
 ok(d.getElementById('mode3').disabled && d.getElementById('mode3').textContent.includes('Próximamente'), '3 jugadores deshabilitado como Próximamente');
 ok(d.title === 'Polychess' && d.querySelector('h1').textContent === 'Polychess', 'título Polychess');
+// colores: elegir Verde para Abajo y luego Azul (que ya usa Izquierda) para Abajo: se intercambian
+const sw = (q, k) => d.querySelector(`#colorRows .sw[data-q="${q}"][data-k="${k}"]`);
+ok(d.querySelectorAll('#colorRows .sw').length === 32, 'selector de colores con 8 colores por posición');
+click(sw(0, 'verde')); click(sw(0, 'azul'));
+ok(sw(0, 'azul').classList.contains('on') && sw(1, 'verde').classList.contains('on'), 'elegir un color usado intercambia colores');
+click(sw(0, 'blanco')); click(sw(1, 'azul'));
+ok(sw(0, 'blanco').classList.contains('on') && sw(1, 'azul').classList.contains('on'), 'vuelve a Blanco y Azul');
 click(d.getElementById('btnStart'));
 ok(d.getElementById('menu').classList.contains('hidden') && !d.getElementById('game').classList.contains('hidden'), 'el botón abre el juego');
 ok(d.querySelectorAll('#board .sq .pc').length === 64, '64 piezas dibujadas');
@@ -29,13 +36,17 @@ click(sq(6, 12)); click(sq(6, 10));
 ok(d.getElementById('turnWho').textContent.includes('Blanco'), 'vuelta completa, otra vez Blanco');
 click(d.getElementById('btnUndo'));
 ok(d.getElementById('turnWho').textContent.includes('Rojo') && sq(6, 12).querySelector('.pc'), 'deshacer devuelve la última jugada');
-const saved = JSON.parse(w.localStorage.getItem('polychess_v1'));
+const saved = JSON.parse(w.localStorage.getItem('polychess_v2'));
 ok(saved && saved.state.moveNo === 3, 'partida guardada en el navegador');
 click(d.getElementById('btnMenu'));
 ok(!d.getElementById('btnContinue').classList.contains('hidden'), 'el menú ofrece continuar');
 click(d.getElementById('btnContinue'));
 ok(d.getElementById('turnWho').textContent.includes('Rojo'), 'continuar retoma la partida');
 // coronación con ventana de elección: forzar un estado
+click(d.getElementById('btnRotate'));
+ok(d.getElementById('board').style.transform.includes('rotate(-270deg)') && d.getElementById('btnRotate').textContent.includes('sí'), 'girar durante la partida (turno de Rojo, a la derecha)');
+click(d.getElementById('btnRotate'));
+ok(d.getElementById('board').style.transform.includes('rotate(0deg)'), 'desactivar el giro');
 const lines = d.querySelectorAll('.pl');
 ok(lines.length === 4, '4 jugadores en el panel');
 ok(errors.length === 0, 'sin errores de JavaScript ' + JSON.stringify(errors));
