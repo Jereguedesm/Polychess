@@ -98,10 +98,10 @@ click(d.getElementById('btnMenu'));
 click(d.getElementById('btnWinMenu'));
 const vbtn = sel => d.querySelector('#variantMenu ' + sel);
 click(vbtn('[data-v="teams"]'));
-ok(vbtn('[data-r="refuerzo"]').classList.contains('selected') && d.getElementById('variantMenu').textContent.includes('Blanco y Azul contra Negro y Rojo'), 'selector de 2 contra 2 con explicación y Refuerzo por defecto');
+ok(vbtn('[data-r="refuerzo"]').classList.contains('selected') && d.getElementById('variantMenu').textContent.includes('Blanco y Rojo contra Azul y Negro'), 'selector de 2 contra 2 con explicación y Refuerzo por defecto');
 ok(d.getElementById('variantOnline').textContent.includes('Bughouse'), 'el mismo selector aparece al crear sala');
 click(d.getElementById('btnStart'));
-ok(d.getElementById('players').textContent.includes('eq. 1') && d.getElementById('players').textContent.includes('eq. 2'), 'panel muestra los equipos');
+ok([...d.querySelectorAll('#players .pl')].map(x => x.textContent.includes('eq. 1') ? 1 : 2).join('') === '1221', 'equipos en orden de turno 1, 2, 2, 1 (Blanco y Rojo contra Azul y Negro)');
 click(sq(13, 4)); // caballo blanco
 ok(sq(13, 4).classList.contains('sel'), 'se juega normalmente en 2 contra 2');
 // Dama de refuerzo: escena armada
@@ -113,9 +113,9 @@ tput(7, 0, 1, 'K'); tput(9, 1, 1, 'P'); tput(7, 13, 3, 'K'); tput(5, 12, 3, 'P')
 w.localStorage.setItem('polychess_v2', JSON.stringify({ state: tg, history: [], rotate: false }));
 click(d.getElementById('btnMenu')); click(d.getElementById('btnContinue'));
 click(sq(0, 9)); click(sq(0, 3));  // Blanco captura el rey negro
-ok(d.getElementById('turnWho').textContent.includes('Azul coloca la dama de refuerzo') && d.querySelectorAll('#board .sq.move').length === 7, 'Azul coloca la dama: se marcan las casillas libres de su primera fila');
-click(sq(4, 0));
-ok(sq(4, 0).querySelector('.pc') && d.getElementById('turnWho').textContent.includes('Azul'), 'dama colocada y sigue Azul');
+ok(d.getElementById('turnWho').textContent.includes('Rojo coloca la dama de refuerzo') && d.querySelectorAll('#board .sq.move').length === 7, 'Rojo (compañero de Blanco) coloca la dama: se marcan las casillas libres de su primera fila');
+click(sq(4, 13));
+ok(sq(4, 13).querySelector('.pc') && d.getElementById('turnWho').textContent.includes('Azul'), 'dama colocada y sigue Azul');
 ok(d.getElementById('players').textContent.includes('ganó su duelo') && d.getElementById('players').textContent.includes('perdió el duelo'), 'panel muestra resultado de duelos');
 const lines = d.querySelectorAll('.pl');
 ok(lines.length === 4, '4 jugadores en el panel');

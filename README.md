@@ -35,7 +35,7 @@ Si no conecta, la pantalla de juego en línea tiene un **Diagnóstico de conexi�
 ## Tipos de partida
 
 - **Todos contra todos:** cada uno juega solo; gana el último rey en pie.
-- **2 contra 2:** abajo e izquierda contra arriba y derecha (con los colores por defecto, Blanco y Azul contra Negro y Rojo). Cada uno tiene a su rival enfrente y a su compañero al costado, así que hay dos duelos cruzados. No se captura al compañero; al rival del otro duelo se lo puede capturar, dar jaque y bloquear. Quien pierde el rey pierde su duelo. Dos variantes, a elección de quien crea la partida o la sala:
+- **2 contra 2:** abajo y derecha contra izquierda y arriba (con los colores por defecto, Blanco y Rojo contra Azul y Negro), para que cada equipo tenga a uno que abre su duelo y a otro que responde; el orden de turnos queda equipo 1, 2, 2, 1. Cada uno tiene a su rival enfrente y a su compañero al costado, así que hay dos duelos cruzados. No se captura al compañero; al rival del otro duelo se lo puede capturar, dar jaque y bloquear. Quien pierde el rey pierde su duelo. Dos variantes, a elección de quien crea la partida o la sala:
   - **Refuerzo:** al terminar un duelo salen sus dos ejércitos y el compañero del ganador recibe una dama, que coloca en una casilla libre de su primera fila. El otro duelo sigue uno contra uno.
   - **Bughouse:** la primera captura de un rey gana la partida para el equipo.
   - Gana el equipo que gane más duelos; un duelo para cada uno es empate.
@@ -83,6 +83,7 @@ Las reglas configurables están al principio del bloque `Engine` en `index.html`
 - v6: nueva pantalla de inicio (columnas en PC, compacta en celular) y logo propio, también como ícono de la pestaña.
 - v6.1: escudo heráldico como logo, pantalla de inicio más grande en PC y sin textos encimados.
 - v6.2: conexión en línea con más servidores STUN y relevo TURN, mensajes de error precisos, diagnóstico de conexión y aviso para Brave.
+- v6.3: parejas del 2 contra 2 más parejas: Blanco y Rojo contra Azul y Negro.
 
 ## Pruebas
 

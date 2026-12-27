@@ -212,7 +212,7 @@ function openWindow(name, url = 'http://localhost/') {
   ok(B2.pc().state.teams && B2.pc().state.teamRule === 'bughouse', 'la partida arranca en 2 contra 2 para todos');
   // chat de equipo: Blanco (A2) y Azul (B2) son equipo
   say(A2, 'vamos por Rojo', true); await tick(40);
-  ok(B2.$('chatLog').textContent.includes('vamos por Rojo') && !C2.$('chatLog').textContent.includes('vamos por Rojo') && !D2.$('chatLog').textContent.includes('vamos por Rojo'), 'chat de equipo: solo lo ve el compañero');
+  ok(D2.$('chatLog').textContent.includes('vamos por Rojo') && !B2.$('chatLog').textContent.includes('vamos por Rojo') && !C2.$('chatLog').textContent.includes('vamos por Rojo'), 'chat de equipo: solo lo ve el compañero (Rojo)');
   ok(!B2.$('chatScope').querySelector('option[value="team"]').disabled, 'opción Equipo habilitada');
   say(C2, 'hola a todos'); await tick(40);
   ok(A2.$('chatLog').textContent.includes('hola a todos') && D2.$('chatLog').textContent.includes('hola a todos'), 'chat general en 2 contra 2');
@@ -232,7 +232,7 @@ function openWindow(name, url = 'http://localhost/') {
   const tg2 = E2.newGame(['Blanco', 'Azul', 'Negro', 'Rojo'], { variant: 'teams', teamRule: 'refuerzo' });
   tg2.board = tg2.board.map(() => null);
   [[7, 0, 1, 'K'], [7, 13, 3, 'K'], [5, 12, 3, 'P']].forEach(([r, c, p, t]) => { tg2.board[E2.id(r, c)] = { p, t, m: true }; });
-  tg2.alive = [false, true, false, true]; tg2.duels[0].result = 0; tg2.awaitQueen = 1; tg2.turn = 2; tg2.colors = ['blanco', 'azul', 'negro', 'rojo'];
+  tg2.alive = [false, true, false, true]; tg2.duels[0].result = 2; tg2.awaitQueen = 1; tg2.turn = 2; tg2.colors = ['blanco', 'azul', 'negro', 'rojo'];
   A2.pc().load(tg2); await tick(40);
   ok(B2.$('turnWho').textContent.includes('tocá una casilla') && !C2.$('turnWho').textContent.includes('tocá'), 'solo Azul puede colocar su dama');
   C2.pc().net.hostConn.send({ type: 'queen', r: 5, c: 0 }); await tick(30);
@@ -254,12 +254,12 @@ function openWindow(name, url = 'http://localhost/') {
   claim(A3, 0); await tick(30); claim(B3, 1); await tick(30); claim(C3, 2); await tick(30); claim(D3, 3); await tick(50);
   A3.click(A3.$('btnLobbyStart')); await tick(60);
   const pieces = (P, f) => P.pc().state.board.filter(x => x && f(x)).length;
-  ok(pieces(C3, x => x.p === 0 || x.p === 1) === 0 && pieces(C3, x => x.p === 2 || x.p === 3) === 32, 'el invitado recibe solo las piezas de su equipo (no se puede espiar)');
+  ok(pieces(C3, x => x.p === 0 || x.p === 3) === 0 && pieces(C3, x => x.p === 1 || x.p === 2) === 32, 'el invitado recibe solo las piezas de su equipo (no se puede espiar)');
   ok(A3.d.querySelectorAll('#board .sq.fog').length > 50 && !A3.sq(0, 7).querySelector('.pc') && A3.sq(0, 7).classList.contains('fog'), 'el anfitrión también ve el tablero tapado');
-  ok(B3.sq(5, 2).classList.contains('fog') === false && B3.sq(0, 7).classList.contains('fog'), 'cada equipo ve lo que descubren sus piezas');
+  ok(B3.sq(5, 2).classList.contains('fog') === false && B3.sq(13, 7).classList.contains('fog'), 'cada equipo ve lo que descubren sus piezas');
   ok(!A3.d.querySelector('#board .sq.check'), 'sin aviso de rey atacado con niebla');
   A3.move(12, 7, 10, 7); await tick(40);
-  ok(!C3.pc().state.log.some(l => l.startsWith('Blanco')) && B3.pc().state.log.some(l => l.startsWith('Blanco')), 'el registro de jugadas también llega filtrado');
+  ok(!C3.pc().state.log.some(l => l.startsWith('Blanco')) && D3.pc().state.log.some(l => l.startsWith('Blanco')), 'el registro de jugadas también llega filtrado');
   B3.move(7, 1, 7, 3); await tick(40);
   ok(C3.pc().state.turn === 2 && A3.pc().state.turn === 2, 'la partida avanza con niebla');
 

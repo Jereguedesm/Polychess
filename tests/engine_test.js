@@ -102,9 +102,9 @@ ok(m && m.cap, 'pieza gris capturable');
 // 8. Sin jugadas posibles: se pasa el turno (2 contra 2: los peones del compañero bloquean y no se capturan)
 s = E.newGame(null, { variant: 'teams', teamRule: 'refuerzo' }); s.board = s.board.map(() => null); s.turn = 3;
 put(s, 13, 3, 0, 'K'); put(s, 12, 3, 0, 'P'); put(s, 12, 4, 0, 'P'); put(s, 13, 4, 0, 'P');
-put(s, 11, 3, 1, 'P'); put(s, 11, 4, 1, 'P'); put(s, 11, 5, 1, 'P');
+put(s, 11, 3, 3, 'N'); put(s, 11, 4, 3, 'N'); put(s, 11, 5, 3, 'N');
 put(s, 7, 0, 1, 'K'); put(s, 0, 7, 2, 'K'); put(s, 3, 13, 3, 'K'); put(s, 8, 12, 3, 'P');
-ok(E.allLegal(s, 0).length === 0, 'Blanco no tiene ninguna jugada');
+ok(E.allLegal(s, 0).length === 0, 'Blanco no tiene ninguna jugada (rodeado por piezas propias y del compañero)');
 s = play(s, 8, 12, 8, 11);
 ok(s.turn === 1 && s.alive[0] && s.log.some(l => l.includes('Blanco no tiene jugadas y pasa')), 'Blanco pasa el turno y sigue en juego');
 
@@ -159,40 +159,41 @@ ok(s.elimOrder[0] === 0 && E.standings(s)[0] === 4 && s.stats[3].kingsTaken === 
 const teamGame = rule => { const g = E.newGame(null, { variant: 'teams', teamRule: rule }); g.board = g.board.map(() => null); return g; };
 s = teamGame('refuerzo'); s.turn = 0;
 put(s, 13, 7, 0, 'K'); put(s, 7, 0, 1, 'K'); put(s, 0, 7, 2, 'K'); put(s, 7, 13, 3, 'K');
-put(s, 10, 5, 0, 'R'); put(s, 10, 9, 1, 'N'); put(s, 5, 5, 3, 'B');
+put(s, 10, 5, 0, 'R'); put(s, 10, 9, 3, 'N'); put(s, 5, 5, 1, 'B');
 ok(!find(s, 10, 5, 10, 9), 'no se captura al compañero');
 ok(E.legalMoves(s, 10, 5).some(m => m.tr === 5 && m.tc === 5 && m.cap), 'sí se captura al rival indirecto');
 // el compañero no da jaque: torre azul en la columna del rey blanco
 s = teamGame('refuerzo'); s.turn = 0;
-put(s, 13, 7, 0, 'K'); put(s, 7, 0, 1, 'K'); put(s, 0, 4, 2, 'K'); put(s, 7, 13, 3, 'K'); put(s, 8, 7, 1, 'R');
+put(s, 13, 7, 0, 'K'); put(s, 7, 0, 1, 'K'); put(s, 0, 4, 2, 'K'); put(s, 7, 13, 3, 'K'); put(s, 8, 7, 3, 'R');
 ok(!E.inCheck(s, 0), 'la torre del compañero no da jaque');
-s.board[E.id(8, 7)] = { p: 3, t: 'R', m: true };
+s.board[E.id(8, 7)] = { p: 1, t: 'R', m: true };
 ok(E.inCheck(s, 0), 'el rival indirecto sí da jaque');
 
-// Refuerzo: Blanco captura el rey negro; salen Negro y Blanco; Azul recibe dama y la coloca
+// Refuerzo: Blanco captura el rey negro; salen Negro y Blanco; Rojo (compañero de Blanco) recibe dama y la coloca
 s = teamGame('refuerzo'); s.turn = 0;
 put(s, 0, 3, 2, 'K'); put(s, 0, 9, 0, 'R'); put(s, 13, 7, 0, 'K');
 put(s, 7, 0, 1, 'K'); put(s, 9, 1, 1, 'P'); put(s, 7, 13, 3, 'K'); put(s, 5, 12, 3, 'P');
 s = play(s, 0, 9, 0, 3);
+ok(E.partner(0) === 3 && E.partner(1) === 2, 'compañeros: Blanco con Rojo, Azul con Negro');
 ok(s.duels[0].result === 0 && s.duels[0].how === 'rey capturado' && !s.alive[0] && !s.alive[2], 'Negro pierde el rey y el duelo: salen Blanco y Negro');
 ok(s.board.every(x => !x || (x.p !== 0 && x.p !== 2)), 'las piezas de ese duelo desaparecen');
-ok(s.awaitQueen === 1 && E.queenSquares(s, 1).length === 7, 'Azul debe colocar la dama de refuerzo en su primera fila');
-const s2 = E.placeQueen(s, 4, 0);
-ok(s2 && s2.board[E.id(4, 0)].t === 'Q' && s2.board[E.id(4, 0)].p === 1 && s2.awaitQueen === null, 'dama de refuerzo colocada');
-ok(E.placeQueen(s, 7, 0) === null && E.placeQueen(s, 4, 1) === null, 'no se puede colocar en casilla ocupada o fuera de la primera fila');
+ok(s.awaitQueen === 3 && E.queenSquares(s, 3).length === 7, 'Rojo debe colocar la dama de refuerzo en su primera fila');
+const s2 = E.placeQueen(s, 4, 13);
+ok(s2 && s2.board[E.id(4, 13)].t === 'Q' && s2.board[E.id(4, 13)].p === 3 && s2.awaitQueen === null, 'dama de refuerzo colocada');
+ok(E.placeQueen(s, 7, 13) === null && E.placeQueen(s, 4, 12) === null, 'no se puede colocar en casilla ocupada o fuera de la primera fila');
 ok(s2.turn === 1, 'después juega Azul');
-// Azul captura el rey rojo: gana el equipo de Blanco y Azul
-s = teamGame('refuerzo'); s.duels[0].result = 0; s.alive = [false, true, false, true]; s.turn = 1;
+// Negro ganó el primer duelo y Azul captura el rey rojo: gana el equipo de Azul y Negro
+s = teamGame('refuerzo'); s.duels[0].result = 2; s.alive = [false, true, false, true]; s.turn = 1;
 put(s, 7, 0, 1, 'K'); put(s, 7, 13, 3, 'K'); put(s, 7, 5, 1, 'R');
 s = play(s, 7, 5, 7, 13);
-ok(s.over && s.winTeam === 0 && s.duels[1].result === 1, 'segundo duelo ganado: gana el equipo');
+ok(s.over && s.winTeam === 1 && s.duels[1].result === 1, 'segundo duelo ganado: gana el equipo');
 // Un duelo empatado y el otro ganado: gana el equipo que ganó
 s = teamGame('refuerzo'); s.duels[0].result = 'draw'; s.alive = [false, true, false, true]; s.turn = 1;
 put(s, 7, 0, 1, 'K'); put(s, 7, 13, 3, 'K'); put(s, 7, 5, 1, 'R');
 s = play(s, 7, 5, 7, 13);
-ok(s.over && s.winTeam === 0, 'empate en un duelo y victoria en el otro: gana ese equipo');
-// Empate 1 a 1: Rojo captura el rey azul
-s = teamGame('refuerzo'); s.duels[0].result = 0; s.alive = [false, true, false, true]; s.turn = 3;
+ok(s.over && s.winTeam === 1, 'empate en un duelo y victoria en el otro: gana ese equipo');
+// Empate 1 a 1: Negro ganó el primero y Rojo captura el rey azul
+s = teamGame('refuerzo'); s.duels[0].result = 2; s.alive = [false, true, false, true]; s.turn = 3;
 put(s, 7, 13, 3, 'K'); put(s, 7, 0, 1, 'K'); put(s, 7, 8, 3, 'R');
 s = play(s, 7, 8, 7, 0);
 ok(s.over && s.winTeam === null && s.duels[1].result === 3, 'un duelo cada uno: empate');
@@ -261,16 +262,16 @@ s = E.newGame(null, { variant: 'teams', fog: true });
 ok(s.opts.fog && s.opts.showCheck === false, 'niebla activa y sin aviso de rey atacado');
 let v0 = E.fogView(s, 0);
 const cnt = (st, f) => st.board.filter(x => x && f(x)).length;
-ok(cnt(v0, x => x.p === 0 || x.p === 1) === 32 && cnt(v0, x => x.p === 2 || x.p === 3) === 0, 'al empezar, el equipo ve sus 32 piezas y ninguna rival');
+ok(cnt(v0, x => x.p === 0 || x.p === 3) === 32 && cnt(v0, x => x.p === 1 || x.p === 2) === 0, 'al empezar, el equipo ve sus 32 piezas y ninguna rival');
 ok(v0.vis[E.id(10, 7)] === '1' && v0.vis[E.id(9, 7)] === '0' && v0.vis[E.id(5, 7)] === '0', 've hasta donde llegan sus peones, no más');
 ok(v0.vis[E.id(11, 5)] === '1', 've las casillas del caballo');
 s = play(s, 12, 7, 10, 7); s = play(s, 7, 1, 7, 3); s = play(s, 1, 6, 3, 6);
 v0 = E.fogView(s, 0);
-ok(!v0.log.some(l => l.startsWith('Negro')) && E.fogView(s, 1).log.some(l => l.startsWith('Negro')), 'el registro oculta las jugadas del equipo rival');
+ok(!v0.log.some(l => l.startsWith('Negro')) && !v0.log.some(l => l.startsWith('Azul')) && E.fogView(s, 1).log.some(l => l.startsWith('Negro')), 'el registro oculta las jugadas del equipo rival');
 ok(v0.last === null && v0.stats === null, 'sin última jugada rival visible ni estadísticas');
 ok(E.fogView(E.newGame(null, { variant: 'teams' }), 0).vis === undefined, 'sin niebla, la vista es completa');
 // lo que ve el compañero también lo ve uno: el caballo azul descubre casillas para Blanco
-ok(v0.vis[E.id(5, 2)] === '1', 'casillas que ve el compañero (caballo azul) también son visibles');
+ok(v0.vis[E.id(5, 11)] === '1' && v0.vis[E.id(5, 2)] === '0', 'casillas que ve el compañero (caballo rojo) también son visibles; las del rival no');
 
 // 12. Partida aleatoria larga sin errores ni estados imposibles
 let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;

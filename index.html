@@ -437,8 +437,9 @@ const Engine = (() => {
   // Enroque estando en jaque: true = permitido, siempre que el rey no pase por una casilla atacada
   // ni llegue a una atacada (regla de Polychess). false = como en el ajedrez de dos.
   const CASTLE_IN_CHECK = true;
-  // Modo 2 contra 2: equipo de cada posición (abajo e izquierda contra arriba y derecha) y los dos duelos.
-  const TEAM_OF = [0, 0, 1, 1];
+  // Modo 2 contra 2: equipo de cada posición y los dos duelos. Abajo y derecha contra izquierda y arriba, así
+  // cada equipo tiene a uno que abre su duelo y a otro que responde (orden de turnos: equipo 1, 2, 2, 1).
+  const TEAM_OF = [0, 1, 1, 0];
   const DUELS = [[0, 2], [1, 3]];
   // Si con la regla de refuerzo cada equipo gana un duelo: 'draw' = empate (decisión abierta).
   const SPLIT_RESULT = 'draw';
@@ -735,7 +736,8 @@ const Engine = (() => {
     state.over = true;
     if (wins[0] !== wins[1]) state.winTeam = wins[0] > wins[1] ? 0 : 1;
     else state.winTeam = null; // SPLIT_RESULT === 'draw'
-    addLog(state, state.winTeam === null ? 'Empate.' : `Gana el equipo ${state.winTeam === 0 ? `${nm(state, 0)} y ${nm(state, 1)}` : `${nm(state, 2)} y ${nm(state, 3)}`}.`);
+    const tm = [0, 1, 2, 3].filter(q => TEAM_OF[q] === state.winTeam);
+    addLog(state, state.winTeam === null ? 'Empate.' : `Gana el equipo ${nm(state, tm[0])} y ${nm(state, tm[1])}.`);
   }
   // Casillas libres de la primera fila donde se puede poner la dama de refuerzo.
   function queenSquares(state, q) {
@@ -1148,7 +1150,7 @@ const Engine = (() => {
   };
   function teamsText(colors) {
     const n = q => PALETTE[colors[q]].name;
-    return `${n(0)} y ${n(1)} contra ${n(2)} y ${n(3)}. Cada uno tiene a su rival enfrente y a su compañero al costado. No se captura al compañero; al rival del otro duelo sí.`;
+    return `${n(0)} y ${n(3)} contra ${n(1)} y ${n(2)}. Cada uno tiene a su rival enfrente y a su compañero al costado, y cada equipo tiene a uno que abre su duelo y a otro que responde. No se captura al compañero; al rival del otro duelo sí.`;
   }
   function variantSummary(v, rule, colors, fog) {
     if (v !== 'teams') return '<b>Todos contra todos.</b> Gana el último rey en pie.';
