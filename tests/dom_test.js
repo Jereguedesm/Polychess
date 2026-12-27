@@ -20,9 +20,16 @@ click(sw(0, 'verde')); click(sw(0, 'azul'));
 ok(sw(0, 'azul').classList.contains('on') && sw(1, 'verde').classList.contains('on'), 'elegir un color usado intercambia colores');
 click(sw(0, 'blanco')); click(sw(1, 'azul'));
 ok(sw(0, 'blanco').classList.contains('on') && sw(1, 'azul').classList.contains('on'), 'vuelve a Blanco y Azul');
+// estilos de piezas
+const ssel = q => d.querySelector(`#styleRows .stylepick[data-q="${q}"]`);
+ok(d.querySelectorAll('#styleRows .stylepick').length === 4, 'selector de estilo por jugador');
+ssel(1).value = 'letras'; ssel(1).dispatchEvent(new w.Event('change'));
+ssel(2).value = 'fichas'; ssel(2).dispatchEvent(new w.Event('change'));
+ssel(3).value = 'contorno'; ssel(3).dispatchEvent(new w.Event('change'));
 click(d.getElementById('btnStart'));
 ok(d.getElementById('menu').classList.contains('hidden') && !d.getElementById('game').classList.contains('hidden'), 'el botón abre el juego');
 ok(d.querySelectorAll('#board .sq .pc').length === 64, '64 piezas dibujadas');
+ok(sq(7, 0).querySelector('.pc.tok.letras').textContent === 'R' && sq(0, 7).querySelector('.pc.tok.fichas') && sq(7, 13).querySelector('.pc').textContent.startsWith('\u2654') && sq(13, 7).querySelector('.pc').textContent.startsWith('\u265A'), 'cada ejército con su estilo (letras, fichas, contorno, clásico)');
 ok(d.getElementById('turnWho').textContent.includes('Blanco'), 'empieza Blanco');
 click(sq(12, 7));
 ok(sq(12, 7).classList.contains('sel') && d.querySelectorAll('#board .sq.move').length === 2, 'al tocar un peón marca 2 jugadas');

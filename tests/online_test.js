@@ -104,12 +104,17 @@ function openWindow(name, url = 'http://localhost/') {
   ok(A.$('btnLobbyStart').disabled, 'no se puede empezar con lugares libres');
   claim(D, 3); await tick(60);
   ok(!A.$('btnLobbyStart').disabled, 'con los cuatro lugares se puede empezar');
+  const bs = B.d.querySelector('.seatstylepick[data-q="1"]');
+  ok(bs && !B.d.querySelector('.seatstylepick[data-q="0"]'), 'cada uno elige estilo solo en sus lugares');
+  bs.value = 'letras'; bs.dispatchEvent(new B.w.Event('change')); await tick(40);
+  ok(A.$('seats').textContent.includes('Letras'), 'el estilo elegido llega a la sala');
   ok(B.$('btnLobbyStart').classList.contains('hidden'), 'solo el anfitrión ve Empezar');
   ok(D.$('seats').textContent.includes('Dani (vos)') && D.$('seats').textContent.includes('Ana'), 'nombres en la sala');
 
   A.click(A.$('btnLobbyStart'));
   await tick(60);
   ok([A, B, C, D].every(P => P.visible('game') && P.d.querySelectorAll('#board .sq .pc').length === 64), 'la partida arranca en las cuatro ventanas');
+  ok(C.sq(7, 0).querySelector('.pc.tok.letras'), 'el estilo de Azul se ve en todos los dispositivos');
   ok(A.$('turnWho').textContent.includes('te toca') && !B.$('turnWho').textContent.includes('te toca'), 'cada uno sabe si le toca');
   // Cada dispositivo ve su ejército abajo
   const rot = P => P.$('board').style.transform;

@@ -27,6 +27,9 @@
   .linkline{font-size:12px;color:var(--muted);text-align:center;margin-top:6px;word-break:break-all}
   .seat{display:flex;align-items:center;gap:12px;background:var(--panel);border-radius:12px;padding:10px 12px;margin-bottom:8px}
   .seat .dot{width:22px;height:22px}
+  .seatstyle{display:flex;align-items:center;gap:8px;margin-top:4px}
+  .seatstyle .prev{width:28px;height:28px;display:flex;align-items:center;justify-content:center;--cell:28px;background:var(--light);border-radius:6px}
+  .seatstyle small{color:var(--muted)}
   .seatinfo{flex:1 1 auto;min-width:0}
   .seatname{font-weight:700}
   .seatwho{font-size:13px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -94,6 +97,15 @@
   .chint{font-size:12px;color:var(--muted);margin-top:4px}
   @media (max-width:380px){ .sw{width:24px;height:24px} .crow{gap:6px} .crow .pos{width:64px} }
   .pc.dead{color:#8d8d8d;opacity:.85}
+  .pc.tok{width:78%;height:78%;border-radius:50%;display:flex;align-items:center;justify-content:center;
+    text-shadow:none;box-shadow:0 0 0 2px rgba(0,0,0,.6),inset 0 -2px 0 rgba(0,0,0,.25);line-height:1}
+  .pc.tok.fichas{font-size:calc(var(--cell)*.56)}
+  .pc.tok.letras{font-size:calc(var(--cell)*.46);font-weight:800;font-family:system-ui,Arial,sans-serif}
+  .stylerow{display:flex;align-items:center;gap:10px;padding:5px 0}
+  .stylerow .pos{width:78px;font-size:14px;color:var(--muted)}
+  .stylerow .prev{width:34px;height:34px;display:flex;align-items:center;justify-content:center;--cell:34px;
+    background:var(--light);border-radius:8px;flex:0 0 auto}
+  .pick{background:var(--panel2);color:var(--text);border:1px solid #444;border-radius:8px;padding:6px 8px;font:inherit;font-size:14px}
 
   #panel{flex:0 0 280px;max-width:280px;display:flex;flex-direction:column;gap:10px;max-height:100%;overflow:auto}
   .turn{background:var(--panel);border-radius:12px;padding:12px 14px}
@@ -179,6 +191,9 @@
 
     <div class="section-title">Colores</div>
     <div class="colors" id="colorRows"></div>
+
+    <div class="section-title">Estilo de piezas</div>
+    <div class="colors" id="styleRows"></div>
 
     <div class="section-title">Opciones</div>
     <label class="opt"><input type="checkbox" id="optRotate"> Girar el tablero hacia quien juega</label>
@@ -625,9 +640,11 @@ const Engine = (() => {
   const PEER_PREFIX = 'polychess-sala-';
 
   let colorSel = DEFAULT_COLORS.slice();
+  let styleSel = ['clasico', 'clasico', 'clasico', 'clasico'];
   let prefs = {};
   try { prefs = JSON.parse(localStorage.getItem(PREFS_KEY)) || {}; } catch (e) {}
   if (Array.isArray(prefs.colors) && prefs.colors.length === 4 && prefs.colors.every(k => PALETTE[k]) && new Set(prefs.colors).size === 4) colorSel = prefs.colors;
+  if (Array.isArray(prefs.styles) && prefs.styles.length === 4) styleSel = prefs.styles.map(x => ['clasico', 'contorno', 'fichas', 'letras'].includes(x) ? x : 'clasico');
   let myToken = null;
   try { myToken = localStorage.getItem(TOKEN_KEY); } catch (e) {}
   if (!myToken) { myToken = Math.random().toString(36).slice(2) + Date.now().toString(36); try { localStorage.setItem(TOKEN_KEY, myToken); } catch (e) {} }
@@ -640,12 +657,29 @@ const Engine = (() => {
               colors: null, started: false, hostLost: false, joinTimer: null };
 
   const colOf = q => PALETTE[(state && state.colors && state.colors[q]) || (net.colors && net.colors[q]) || DEFAULT_COLORS[q]];
-  const pieceHTML = (q, t, alive, rot) => {
-    const c = colOf(q);
+  // Estilos de piezas, a elegir por jugador antes de empezar.
+  const STYLES = { clasico: 'Clásico', contorno: 'Contorno', fichas: 'Fichas', letras: 'Letras' };
+  const OUTLINE = { K:'\u2654', Q:'\u2655', R:'\u2656', B:'\u2657', N:'\u2658', P:'\u2659' };
+  const LETTER = { K:'R', Q:'D', R:'T', B:'A', N:'C', P:'P' };
+  const inkOn = hex => { // texto oscuro o claro según el brillo del color de fondo
+    const n = parseInt(hex.slice(1), 16), r = n >> 16, g = (n >> 8) & 255, b = n & 255;
+    return (0.299 * r + 0.587 * g + 0.114 * b) > 150 ? '#141414' : '#ffffff';
+  };
+  const styleOf = q => (state && state.styles && STYLES[state.styles[q]]) ? state.styles[q] : 'clasico';
+  function pieceHTML(q, t, alive, rot, styleOverride, colorOverride) {
+    const c = colorOverride || colOf(q), st = styleOverride || styleOf(q);
+    const fill = alive ? c.fill : '#8d8d8d';
+    const rotate = `transform:rotate(${rot}deg)`;
+    if (st === 'fichas' || st === 'letras') {
+      const ink = alive ? inkOn(fill) : '#3a3a3a';
+      const inner = st === 'letras' ? LETTER[t] : GLYPH[t] + VS;
+      return `<span class="pc tok ${st}" style="background:${fill};color:${ink};${rotate}">${inner}</span>`;
+    }
+    const glyph = (st === 'contorno' ? OUTLINE[t] : GLYPH[t]) + VS;
     const cls = alive ? (c.light ? 'pc lightline' : 'pc') : 'pc dead';
     const col = alive ? `color:${c.fill};` : '';
-    return `<span class="${cls}" style="${col}transform:rotate(${rot}deg)">${GLYPH[t] + VS}</span>`;
-  };
+    return `<span class="${cls}" style="${col}${rotate}">${glyph}</span>`;
+  }
   const dotHTML = (q, alive) => `<span class="dot" style="background:${alive ? colOf(q).fill : '#8d8d8d'}"></span>`;
   const mySeats = () => mode === 'local' ? [0, 1, 2, 3] : [0, 1, 2, 3].filter(q => net.seats[q] && net.seats[q].token === myToken);
   const online = () => mode !== 'local';
@@ -670,10 +704,22 @@ const Engine = (() => {
       colorSel[q] = k;
       savePrefs();
       drawColorRows();
+      drawStyleRows();
+    });
+  }
+  const styleSelectHTML = (q, cur, cls) => `<select class="pick ${cls}" data-q="${q}" aria-label="Estilo de piezas de ${POS[q].toLowerCase()}">` +
+    Object.keys(STYLES).map(k => `<option value="${k}" ${k === cur ? 'selected' : ''}>${STYLES[k]}</option>`).join('') + `</select>`;
+  function drawStyleRows() {
+    $('styleRows').innerHTML = POS.map((pos, q) =>
+      `<div class="stylerow"><span class="pos">${pos}</span>` +
+      `<span class="prev">${pieceHTML(q, 'N', true, 0, styleSel[q], PALETTE[colorSel[q]])}</span>` +
+      styleSelectHTML(q, styleSel[q], 'stylepick') + `</div>`).join('');
+    $('styleRows').querySelectorAll('.stylepick').forEach(sel => sel.onchange = () => {
+      styleSel[+sel.dataset.q] = sel.value; savePrefs(); drawStyleRows();
     });
   }
   function savePrefs() {
-    prefs.colors = colorSel; prefs.rotate = $('optRotate').checked;
+    prefs.colors = colorSel; prefs.styles = styleSel; prefs.rotate = $('optRotate').checked;
     try { localStorage.setItem(PREFS_KEY, JSON.stringify(prefs)); } catch (e) {}
   }
 
@@ -710,6 +756,7 @@ const Engine = (() => {
     $('btnContinue').classList.toggle('hidden', !(saved && saved.state && saved.state.winner === null));
     if (typeof prefs.rotate === 'boolean') $('optRotate').checked = prefs.rotate;
     drawColorRows();
+    drawStyleRows();
   }
 
   // ----- Partida local -----
@@ -722,6 +769,7 @@ const Engine = (() => {
     } else {
       state = E.newGame(colorSel.map(k => PALETTE[k].name));
       state.colors = colorSel.slice();
+      state.styles = styleSel.slice();
       history = [];
     }
     enterGame();
@@ -1046,6 +1094,9 @@ const Engine = (() => {
     if (msg.type === 'claim' && !net.started && seat >= 0 && !net.seats[seat]) {
       net.seats[seat] = { token: conn.token, name: conn.pname, connected: true };
       hostBroadcast();
+    } else if (msg.type === 'style' && !net.started && seat >= 0 && net.seats[seat] && net.seats[seat].token === conn.token && STYLES[msg.style]) {
+      net.seats[seat].style = msg.style;
+      hostBroadcast();
     } else if (msg.type === 'release' && !net.started && seat >= 0 && net.seats[seat] && net.seats[seat].token === conn.token) {
       net.seats[seat] = null;
       hostBroadcast();
@@ -1087,12 +1138,14 @@ const Engine = (() => {
     net.started = true;
     state = E.newGame(net.colors.map(k => PALETTE[k].name));
     state.colors = net.colors.slice();
+    state.styles = net.seats.map(s => (s && STYLES[s.style]) ? s.style : 'clasico');
     enterGame();
     hostBroadcast();
   }
   function hostNewGame() {
     state = E.newGame(net.colors.map(k => PALETTE[k].name));
     state.colors = net.colors.slice();
+    state.styles = net.seats.map(s => (s && STYLES[s.style]) ? s.style : 'clasico');
     angle = rotateOpt ? nearest(0) : angle;
     selected = null; moves = [];
     hostBroadcast();
@@ -1182,9 +1235,12 @@ const Engine = (() => {
       const btn = !s ? `<button class="btn secondary seatbtn" data-q="${q}" data-a="claim">Tomar</button>`
         : mine ? `<button class="btn secondary seatbtn" data-q="${q}" data-a="release">Dejar</button>` : '';
       return `<div class="seat"><span class="dot" style="background:${c.fill}"></span>
-        <div class="seatinfo"><div class="seatname">${c.name} · ${POS[q].toLowerCase()}</div><div class="seatwho">${who}</div></div>${btn}</div>`;
+        <div class="seatinfo"><div class="seatname">${c.name} · ${POS[q].toLowerCase()}</div><div class="seatwho">${who}</div>
+        <div class="seatstyle"><span class="prev">${pieceHTML(q, 'N', true, 0, (s && STYLES[s.style]) ? s.style : 'clasico', c)}</span>${
+          mine ? styleSelectHTML(q, (s && STYLES[s.style]) ? s.style : 'clasico', 'seatstylepick') : `<small>${STYLES[(s && STYLES[s.style]) ? s.style : 'clasico']}</small>`}</div></div>${btn}</div>`;
     }).join('');
     $('seats').querySelectorAll('.seatbtn').forEach(b => b.onclick = () => seatAction(+b.dataset.q, b.dataset.a));
+    $('seats').querySelectorAll('.seatstylepick').forEach(sel => sel.onchange = () => seatAction(+sel.dataset.q, 'style', sel.value));
     const full = net.seats.every(Boolean);
     $('btnLobbyStart').classList.toggle('hidden', mode !== 'host');
     $('btnLobbyStart').disabled = !full;
@@ -1193,14 +1249,15 @@ const Engine = (() => {
       ? (full ? 'Están todos. Ya podés empezar.' : 'Cada jugador toca "Tomar" en un lugar. Un mismo dispositivo puede tomar más de uno.')
       : 'Tocá "Tomar" en un lugar libre y esperá a que empiece quien creó la sala.';
   }
-  function seatAction(q, a) {
+  function seatAction(q, a, style) {
     if (mode === 'host') {
       if (net.started) return;
+      if (a === 'style' && net.seats[q] && net.seats[q].token === myToken && STYLES[style]) net.seats[q].style = style;
       if (a === 'claim' && !net.seats[q]) net.seats[q] = { token: myToken, name: prefs.name || 'Jugador', connected: true };
       if (a === 'release' && net.seats[q] && net.seats[q].token === myToken) net.seats[q] = null;
       hostBroadcast();
     } else if (mode === 'guest') {
-      sendTo(net.hostConn, { type: a, seat: q });
+      sendTo(net.hostConn, { type: a, seat: q, style });
     }
   }
   $('btnLobbyStart').onclick = hostStart;
