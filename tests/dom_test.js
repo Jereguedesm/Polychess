@@ -79,12 +79,11 @@ click(d.getElementById('btnAgain'));
 click(d.getElementById('btnWinMenu'));
 const oc = d.querySelector('#gameOptsMenu .o-check'); oc.checked = false; oc.dispatchEvent(new w.Event('change'));
 const op = d.querySelector('#gameOptsMenu .o-pass'); op.checked = true; op.dispatchEvent(new w.Event('change'));
-const ol = d.querySelector('#gameOptsMenu .o-limit'); ol.value = '2'; ol.dispatchEvent(new w.Event('change'));
-ok(d.querySelector('#gameOptsOnline .o-limit').value === '2', 'las opciones se reflejan también al crear sala');
+ok(d.querySelector('#gameOptsOnline .o-pass').checked, 'las opciones se reflejan también al crear sala');
 click(d.getElementById('btnStart'));
-ok(!d.getElementById('btnPass').classList.contains('hidden') && d.getElementById('btnPass').textContent === 'Pasar (2)', 'botón Pasar con pases restantes');
+ok(!d.getElementById('btnPass').classList.contains('hidden') && d.getElementById('btnPass').textContent === 'Pasar (3)', 'botón Pasar con pases restantes');
 click(d.getElementById('btnPass'));
-ok(d.getElementById('turnWho').textContent.includes('Azul') && d.getElementById('players').textContent.includes('pases: 1'), 'Blanco pasó; el panel muestra sus pases');
+ok(d.getElementById('turnWho').textContent.includes('Azul') && d.getElementById('players').textContent.includes('pases: 2'), 'Blanco pasó; el panel muestra sus pases');
 // rey expuesto sin aviso
 const Ev = w.eval('Engine'); let gv = Ev.newGame(['Blanco', 'Azul', 'Negro', 'Rojo'], { showCheck: false });
 gv.board = gv.board.map(() => null);

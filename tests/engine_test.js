@@ -230,8 +230,12 @@ s = E.newGame(null, { allowPass: true, passLimit: 2 });
 ok(E.canPass(s, 0) && !E.canPass(s, 1), 'solo quien tiene el turno puede pasar');
 s = E.passTurn(s); ok(s.turn === 1 && s.passesUsed[0] === 1 && E.passLeft(s, 0) === 1, 'Blanco pasa: le queda 1 pase');
 s = play(s, 7, 1, 7, 3); s = play(s, 1, 7, 3, 7); s = play(s, 7, 12, 7, 10);
+ok(!E.canPass(s, 0), 'después de pasar, en su próximo turno tiene que mover');
+s = play(s, 12, 7, 10, 7); s = play(s, 6, 1, 6, 2); s = play(s, 1, 6, 2, 6); s = play(s, 6, 12, 6, 11);
+ok(E.canPass(s, 0), 'tras una jugada propia puede volver a pasar');
 s = E.passTurn(s); ok(E.passLeft(s, 0) === 0, 'Blanco usó sus 2 pases');
-s = play(s, 6, 1, 6, 2); s = play(s, 1, 6, 2, 6); s = play(s, 6, 12, 6, 11);
+s = play(s, 5, 1, 5, 2); s = play(s, 1, 5, 2, 5); s = play(s, 5, 12, 5, 11);
+s = play(s, 12, 6, 11, 6); s = play(s, 4, 1, 4, 2); s = play(s, 1, 4, 2, 4); s = play(s, 4, 12, 4, 11);
 ok(!E.canPass(s, 0) && E.passTurn(s) === null, 'sin pases restantes no puede pasar');
 ok(!E.canPass(E.newGame(), 0), 'sin la opción no se puede pasar');
 // Todos pasan en una ronda: empate
@@ -240,9 +244,11 @@ s = E.passTurn(s); s = E.passTurn(s); s = E.passTurn(s);
 ok(!E.isOver(s), 'tres pases seguidos: sigue');
 s = E.passTurn(s);
 ok(E.isOver(s) && s.winner === null, 'los cuatro pasan en una ronda: empate');
-s = E.newGame(null, { allowPass: true, passLimit: 0 });
-s = E.passTurn(s); s = play(s, 7, 1, 7, 3); s = E.passTurn(s); s = E.passTurn(s); s = E.passTurn(s);
-ok(!E.isOver(s), 'una jugada en medio corta la racha de pases');
+s = E.newGame(null, { allowPass: true, passLimit: 3 });
+s = E.passTurn(s); s = play(s, 7, 1, 7, 3); s = E.passTurn(s); s = E.passTurn(s);
+ok(s.turn === 0 && !E.canPass(s, 0) && E.passTurn(s) === null, 'nunca dos pases seguidos del mismo jugador');
+s = play(s, 12, 7, 10, 7);
+ok(!E.isOver(s) && E.canPass(s, 1), 'una jugada en medio corta la racha de pases');
 // 2 contra 2: con un duelo ganado, si la otra ronda queda trabada gana ese equipo (duelo restante empatado)
 s = E.newGame(null, { variant: 'teams', allowPass: true, passLimit: 0 }); s.board = s.board.map(() => null);
 s.duels[0].result = 0; s.alive = [false, true, false, true]; s.turn = 1;

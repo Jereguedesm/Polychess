@@ -194,7 +194,7 @@ function openWindow(name, url = 'http://localhost/') {
   }
   await tick(100);
   ok(D2.$('lobbyVariant').textContent.includes('Bughouse'), 'los invitados ven el tipo de partida');
-  ok(D2.$('lobbyVariant').textContent.includes('Pasar el turno: hasta 3 veces'), 'la sala muestra las opciones elegidas');
+  ok(D2.$('lobbyVariant').textContent.includes('Pasar el turno: sí, hasta 3 veces por jugador y nunca dos seguidas'), 'la sala muestra las opciones elegidas');
   say(A2, 'secreto en la sala', true); await tick(40);
   ok(!B2.$('chatLog').textContent.includes('secreto en la sala') && A2.$('chatScope').querySelector('option[value="team"]').disabled, 'en la sala de espera solo hay chat general');
   A2.$('chatInput').value = '';
