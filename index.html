@@ -141,7 +141,13 @@
 
   /* Ventanas sobre el tablero */
   .overlay{position:fixed;inset:0;background:rgba(0,0,0,.55);display:flex;align-items:center;justify-content:center;z-index:50;padding:16px}
-  .dialog{background:var(--panel);border-radius:16px;padding:20px;max-width:360px;width:100%;text-align:center}
+  .dialog{background:var(--panel);border-radius:16px;padding:20px;max-width:460px;width:100%;text-align:center;max-height:100%;overflow:auto}
+  .statswrap{overflow-x:auto;margin:4px 0 8px}
+  table.stats{width:100%;border-collapse:collapse;font-size:13px}
+  table.stats th,table.stats td{padding:5px 4px;border-bottom:1px solid rgba(255,255,255,.07);text-align:center}
+  table.stats th:first-child,table.stats td:first-child{text-align:left;color:var(--muted);font-weight:500}
+  table.stats th{font-weight:700;white-space:nowrap}
+  table.stats .dot{width:12px;height:12px;vertical-align:-1px;margin-right:3px}
   .dialog h2{margin:0 0 6px}
   .dialog p{color:var(--muted);margin:0 0 10px}
   .promo{display:flex;justify-content:center;gap:10px;margin-top:10px}
@@ -258,6 +264,7 @@
   <div class="dialog">
     <h2 id="winText"></h2>
     <p>Fin de la partida.</p>
+    <div class="statswrap"><table class="stats" id="statsTable"></table></div>
     <p class="hidden" id="winWait">Quien creó la sala puede empezar otra.</p>
     <button class="btn primary" id="btnAgain">Jugar de nuevo</button>
     <button class="btn secondary" id="btnWinMenu">Volver al menú</button>
@@ -291,6 +298,10 @@ const Engine = (() => {
   ];
   const NAMES = { K:'Rey', Q:'Dama', R:'Torre', B:'Alfil', N:'Caballo', P:'Peón' };
   const nm = (state, q) => (state.names && state.names[q]) || PLAYERS[q].name;
+  // Valor material para las estadísticas (el rey no suma material).
+  const VALUE = { P: 1, N: 3, B: 3, R: 5, Q: 9, K: 0 };
+  const blankStats = () => [0, 1, 2, 3].map(() => ({ moves: 0, caps: 0, capValue: 0, lost: 0, lostValue: 0,
+    checksGiven: 0, checksRecv: 0, promos: 0, kingsTaken: 0 }));
 
   const valid = (r, c) => r >= 0 && r < N && c >= 0 && c < N && !((r < 3 || r > 10) && (c < 3 || c > 10));
   const id = (r, c) => r * N + c;
@@ -330,7 +341,7 @@ const Engine = (() => {
     }
     return { board, turn: 0, alive: [true, true, true, true], out: [null, null, null, null],
              ep: [null, null, null, null], last: null, winner: null, log: [], moveNo: 0,
-             names: (names || PLAYERS.map(x => x.name)).slice() };
+             names: (names || PLAYERS.map(x => x.name)).slice(), stats: blankStats(), elimOrder: [] };
   }
 
   const KN = [[1,2],[2,1],[-1,2],[-2,1],[1,-2],[2,-1],[-1,-2],[-2,-1]];
@@ -501,6 +512,7 @@ const Engine = (() => {
     state.alive[q] = false;
     state.out[q] = reason;
     state.ep[q] = null;
+    (state.elimOrder = state.elimOrder || []).push(q);
     state.log.push(`${nm(state, q)} queda eliminado (${reason}).`);
   }
 
@@ -543,7 +555,25 @@ const Engine = (() => {
     if (mv.promo) txt += `, corona ${NAMES[promoType || 'Q']}`;
     state.log.push(txt + '.');
 
+    // Estadísticas
+    if (!state.stats) state.stats = blankStats();
+    const st = state.stats;
+    st[p].moves++;
+    if (mv.promo) st[p].promos++;
+    if (captured) {
+      st[p].caps++; st[p].capValue += VALUE[captured.t];
+      st[captured.p].lost++; st[captured.p].lostValue += VALUE[captured.t];
+      if (captured.t === 'K') st[p].kingsTaken++;
+    }
+
     if (captured && captured.t === 'K' && state.alive[captured.p]) eliminate(state, captured.p, 'rey capturado');
+
+    // Jaques que da quien movió (directos o descubiertos por su propia jugada)
+    for (let q = 0; q < 4; q++) {
+      if (q === p || !state.alive[q]) continue;
+      const k = kingPos(b, q);
+      if (k && attackedBy(b, k[0], k[1], p)) { st[p].checksGiven++; st[q].checksRecv++; }
+    }
 
     state.last = { fr: mv.fr, fc: mv.fc, tr: mv.tr, tc: mv.tc };
     state.moveNo++;
@@ -551,7 +581,16 @@ const Engine = (() => {
     return state;
   }
 
-  return { N, PLAYERS, NAMES, PROMO_PROGRESS, nm, valid, id, homeZone, newGame, legalMoves, allLegal,
+  // Puesto final de cada jugador: 1 = ganador, después en orden inverso de eliminación.
+  function standings(state) {
+    const order = (state.elimOrder || []).slice();
+    const place = [null, null, null, null];
+    if (state.winner !== null) place[state.winner] = 1;
+    order.forEach((q, i) => { place[q] = 4 - i; });
+    return place;
+  }
+
+  return { N, PLAYERS, NAMES, PROMO_PROGRESS, nm, VALUE, standings, valid, id, homeZone, newGame, legalMoves, allLegal,
            applyMove, inCheck, kingPos, isAttacked, advanceTurn };
 })();
 // ===================== ENGINE END =====================
@@ -796,12 +835,30 @@ const Engine = (() => {
     renderBanner();
     if (state.winner !== null) {
       $('winText').textContent = `Ganó ${E.nm(state, state.winner)}`;
+      renderStats();
       $('btnAgain').classList.toggle('hidden', mode === 'guest');
       $('winWait').classList.toggle('hidden', mode !== 'guest');
       $('winOverlay').classList.remove('hidden');
     } else {
       $('winOverlay').classList.add('hidden');
     }
+  }
+
+  function renderStats() {
+    const st = state.stats, place = E.standings(state), Q = [0, 1, 2, 3];
+    if (!st) { $('statsTable').innerHTML = ''; return; }
+    const row = (label, f) => `<tr><td>${label}</td>${Q.map(q => `<td>${f(q)}</td>`).join('')}</tr>`;
+    $('statsTable').innerHTML =
+      `<tr><th></th>${Q.map(q => `<th>${dotHTML(q, true)}${esc(E.nm(state, q))}</th>`).join('')}</tr>` +
+      row('Puesto', q => place[q] ? place[q] + '°' : '—') +
+      row('Capturas', q => `${st[q].caps} <small>(${st[q].capValue})</small>`) +
+      row('Piezas perdidas', q => `${st[q].lost} <small>(${st[q].lostValue})</small>`) +
+      row('Jaques dados', q => st[q].checksGiven) +
+      row('Jaques recibidos', q => st[q].checksRecv) +
+      row('Coronaciones', q => st[q].promos) +
+      row('Jugadas', q => st[q].moves) +
+      row('Eliminación', q => state.out[q] ? esc(state.out[q]) : '—') +
+      `<tr><td colspan="5" style="font-size:11px">Entre paréntesis, el valor material: peón 1, caballo y alfil 3, torre 5, dama 9.</td></tr>`;
   }
 
   function renderBanner() {

@@ -48,6 +48,7 @@ Las reglas configurables están al principio del bloque `Engine` en `index.html`
 - v2: selector de colores y giro del tablero durante la partida.
 - v2.1: enroque permitido estando en jaque.
 - v3: juego en línea para 4, controles de vista (girar 90° a cada lado y media vuelta), giro automático como ícono y franja de turno en el tablero.
+- v3.1: estadísticas por jugador al final de la partida (puesto, capturas y valor material, piezas perdidas, jaques dados y recibidos, coronaciones, jugadas).
 
 ## Pruebas
 

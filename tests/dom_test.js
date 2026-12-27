@@ -52,6 +52,20 @@ ok(ang() === 90 && !d.getElementById('btnRotate').classList.contains('on'), 'al 
 click(d.getElementById('btnViewL')); ok(ang() === 0, 'girar 90° a la izquierda');
 click(d.getElementById('btnView180')); ok(ang() === 180, 'media vuelta');
 click(d.getElementById('btnViewR')); ok(ang() === 270, 'girar 90° a la derecha');
+// Fin de partida con estadísticas: Blanco y Azul vivos, Blanco da mate con la torre
+const E = w.eval('Engine');
+let g = E.newGame(['Blanco', 'Azul', 'Negro', 'Rojo']);
+g.board = g.board.map(() => null);
+const put = (r, c, p, t) => { g.board[E.id(r, c)] = { p, t, m: true }; };
+put(13, 7, 0, 'K'); put(3, 0, 1, 'K'); put(5, 1, 0, 'Q'); put(9, 2, 0, 'R'); put(0, 7, 2, 'K'); put(7, 13, 3, 'K');
+g.alive = [true, true, false, false]; g.elimOrder = [3, 2]; g.out = [null, null, 'jaque mate', 'ahogado']; g.turn = 0;
+w.localStorage.setItem('polychess_v2', JSON.stringify({ state: g, history: [], rotate: false }));
+click(d.getElementById('btnMenu')); click(d.getElementById('btnContinue'));
+click(sq(9, 2)); click(sq(3, 2));
+ok(!d.getElementById('winOverlay').classList.contains('hidden') && d.getElementById('winText').textContent === 'Ganó Blanco', 'ventana de fin de partida');
+const tbl = d.getElementById('statsTable').textContent;
+ok(tbl.includes('Puesto') && tbl.includes('1°') && tbl.includes('2°') && tbl.includes('4°') && tbl.includes('Jaques dados'), 'tabla de estadísticas con puestos');
+click(d.getElementById('btnAgain'));
 const lines = d.querySelectorAll('.pl');
 ok(lines.length === 4, '4 jugadores en el panel');
 ok(errors.length === 0, 'sin errores de JavaScript ' + JSON.stringify(errors));

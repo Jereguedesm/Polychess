@@ -135,6 +135,22 @@ put(s, 13, 7, 0, 'K'); put(s, 3, 0, 1, 'K'); put(s, 5, 1, 0, 'Q'); put(s, 9, 2, 
 s = play(s, 9, 2, 3, 2); // torre a (3,2): con la dama en (5,1) cubre (3,1),(4,0),(4,1); mate
 ok(!s.alive[1] && s.winner === 0, 'mate al último rival: gana Blanco');
 
+// 11b. Estadísticas
+s = E.newGame();
+s = play(s, 12, 7, 10, 7); s = play(s, 7, 1, 7, 3); s = play(s, 1, 6, 3, 6); s = play(s, 7, 12, 7, 10);
+s = play(s, 13, 8, 9, 4);  // alfil blanco (13,8) por la diagonal abierta hasta (9,4)
+ok(s.stats[0].moves === 2 && s.stats[1].moves === 1, 'cuenta jugadas por jugador');
+s = empty(); s.turn = 0; s.stats = s.stats.map(x => ({ ...x }));
+put(s, 13, 7, 0, 'K'); put(s, 5, 5, 0, 'R'); put(s, 7, 0, 1, 'K'); put(s, 0, 5, 2, 'K'); put(s, 3, 13, 3, 'K'); put(s, 2, 5, 3, 'Q');
+s = play(s, 5, 5, 2, 5); // torre captura dama roja y da jaque al rey negro
+ok(s.stats[0].caps === 1 && s.stats[0].capValue === 9 && s.stats[3].lost === 1 && s.stats[3].lostValue === 9, 'capturas y valor material');
+ok(s.stats[0].checksGiven === 1 && s.stats[2].checksRecv === 1, 'jaques dados y recibidos');
+s = empty(); s.turn = 3;
+put(s, 13, 3, 0, 'K'); put(s, 12, 3, 0, 'P'); put(s, 12, 4, 0, 'P');
+put(s, 8, 9, 3, 'R'); put(s, 3, 13, 3, 'K'); put(s, 7, 0, 1, 'K'); put(s, 0, 7, 2, 'K');
+s = play(s, 8, 9, 13, 9);
+ok(s.elimOrder[0] === 0 && E.standings(s)[0] === 4, 'orden de eliminación y puesto');
+
 // 12. Partida aleatoria larga sin errores ni estados imposibles
 let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
 let games = 0, plies = 0, ends = 0;
