@@ -13,6 +13,12 @@ Cada entrada: fecha, qué se decidió, quién lo decidió y por qué. "Jere" = d
 - **Servidor en Cloudflare Workers + Durable Objects** (Jere aprobó Cloudflare el 2026-12-28; la propuesta es del 2026-12-28): reemplaza la conexión directa entre dispositivos (P2P), que falló en la prueba real del 2026-12-27.
 - **Criterio de terminado del servidor** (acordado el 2026-12-28): 4 dispositivos en redes distintas juegan una partida completa.
 
+## 2026-12-28 (tarde)
+
+- **Todo gratuito, sin cobros ocultos** (Jere, imperativo: solo se paga algo si lo pide explícitamente y por triplicado). El servidor usa solo el plan Workers Free: Durable Objects con SQLite (el único tipo disponible en Free), sin registros del panel, sin otros productos. En Free, pasar un límite diario hace fallar los pedidos (error 1027 en Workers; "further operations may fail" en Durable Objects); no se factura. Cobrar requiere pasarse al plan Paid (mínimo 5 USD por mes), cosa que no se hace.
+- **Pruebas automatizadas primero** (Jere: "Siempre automatizá los tests en medida de lo posible, primero con código y luego con vos"). La prueba del servidor desplegado corre sola en el navegador (prueba.html); a él solo le queda lo que no se puede automatizar (dispositivos y redes reales).
+- **Las pruebas esperan por condición, no por tiempo fijo** (por defecto): la primera corrida contra el servidor real dio 5 fallas porque la prueba esperaba 100-150 ms y la latencia real es de ~200 ms. Se reproduce en local con `LAG=250 node tests/server_test.js`.
+
 ## 2026-12-28 (respuestas de Jere, 14:14)
 
 - **960 combinable con cualquier modo** (Jere): confirma lo provisorio.

@@ -8,5 +8,6 @@
   },
   // En el plan gratuito solo hay Durable Objects con almacenamiento SQLite.
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Room"] }],
-  "observability": { "enabled": true }
+  // Sin registros en el panel (Workers Logs): no hacen falta para jugar y así no hay ningún servicio extra en juego.
+  "observability": { "enabled": false }
 }

@@ -2,20 +2,25 @@
 // La usan tests/server_test.js (Node, contra wrangler dev o el servidor desplegado) y prueba.html (en el navegador).
 // runSuite({ BASE, E, ok, log }) -> { fails, latency }
 (function (root) {
-async function runSuite({ BASE, E, ok, log }) {
+async function runSuite({ BASE, E, ok, log, lag = 0 }) {
   const WS = BASE.replace(/^http/, 'ws');
   const sleep = ms => new Promise(r => setTimeout(r, ms));
   let fails = 0; const ok0 = ok; ok = (c, m) => { if (!c) fails++; ok0(c, m); };
   const lat = [];
+  // Esperas por condición (nunca por tiempo fijo): con una conexión real, una jugada tarda ~200 ms en ir y volver.
+  const until = async (pred, ms = 6000) => { const t0 = Date.now(); while (Date.now() - t0 < ms) { try { if (pred()) return true; } catch (e) {} await sleep(10); } return false; };
+  // Para comprobar que algo NO pasó hace falta esperar un rato: tres veces la latencia simulada, mínimo 600 ms.
+  const settle = () => sleep(Math.max(600, lag * 3));
 let sent = 0; // mensajes entrantes al servidor (los que cobra Cloudflare a razón de 20 por pedido)
   function client(code, token, name) {
     return new Promise((resolve, reject) => {
       const ws = new WebSocket(`${WS}/ws/${code}`);
       const c = { ws, token, name, msgs: [], last: null, lastState: null, closed: false,
-        send(m) { sent++; ws.send(JSON.stringify(m)); },
-        async wait(pred, ms = 3000) { const t0 = Date.now(); while (Date.now() - t0 < ms) { const m = c.msgs.find(pred); if (m) return m; await sleep(10); } return null; },
+        send(m) { sent++; const t = JSON.stringify(m); if (lag) setTimeout(() => { try { ws.send(t); } catch (e) {} }, lag / 2); else ws.send(t); },
+        async wait(pred, ms = 6000) { const t0 = Date.now(); while (Date.now() - t0 < ms) { const m = c.msgs.find(pred); if (m) return m; await sleep(10); } return null; },
         clear() { c.msgs = []; } };
-      ws.onmessage = e => { const m = JSON.parse(e.data); c.msgs.push(m); c.last = m; if (m.type === 'state') c.lastState = m; };
+      const recv = m => { c.msgs.push(m); c.last = m; if (m.type === 'state') c.lastState = m; };
+    ws.onmessage = e => { const m = JSON.parse(e.data); if (lag) setTimeout(() => recv(m), lag / 2); else recv(m); };
       ws.onopen = () => resolve(c);
       ws.onerror = () => reject(new Error('ws'));
       ws.onclose = () => { c.closed = true; };
@@ -45,18 +50,19 @@ let sent = 0; // mensajes entrantes al servidor (los que cobra Cloudflare a raz�
   ok(!!await A2.wait(m => m.type === 'exists'), 'no se puede crear una sala con un código ocupado'); A2.ws.close();
   const B = await client(C1, 'tB'+tag, 'Beto'), C = await client(C1, 'tC'+tag, 'Caro'), D = await client(C1, 'tD'+tag, 'Dani');
   for (const P of [B, C, D]) P.send({ type: 'hello', token: P.token, name: P.name });
-  await sleep(150);
+  await until(() => [B, C, D].every(P => P.last && P.last.type === 'lobby'));
   ok(B.last && B.last.type === 'lobby' && B.last.admin === false, 'los demás entran a la sala sin ser administradores');
   [A, B, C, D].forEach((P, q) => P.send({ type: 'claim', seat: q }));
-  await sleep(150);
-  B.send({ type: 'claim', seat: 0 }); B.send({ type: 'style', seat: 1, style: 'pixel' }); B.send({ type: 'style', seat: 2, style: 'pixel' });
-  await sleep(150);
+  await until(() => A.last.seats.every(Boolean));
+  B.send({ type: 'claim', seat: 0 }); B.send({ type: 'style', seat: 2, style: 'pixel' }); B.send({ type: 'style', seat: 1, style: 'pixel' });
+  await until(() => A.last.seats[1] && A.last.seats[1].style === 'pixel'); await settle();
   ok(A.last.seats.map(s => s && s.name).join() === 'Ana,Beto,Caro,Dani' && A.last.seats[1].style === 'pixel' && A.last.seats[2].style === 'clasico', 'cada uno toma su lugar; no se pisa uno ocupado ni se cambia el estilo ajeno');
   ok(B.last.seats[1].token === 'tB'+tag && !JSON.stringify(B.last.seats).includes('tA'+tag) && !JSON.stringify(B.last.seats).includes('tC'+tag), 'cada dispositivo recibe solo su propio token (nadie puede suplantar a otro)');
-  B.send({ type: 'start' }); await sleep(100);
+  B.send({ type: 'start' }); await settle();
   ok(A.last.type === 'lobby', 'solo el administrador puede empezar');
   A.send({ type: 'start' });
   const s0 = await D.wait(m => m.type === 'state');
+  await until(() => [A, B, C, D].every(P => P.lastState));
   ok(s0 && s0.state.teams && s0.state.opts.c960 === 'mixed' && s0.state.opts.fog, 'la partida empieza para todos (2 contra 2, 960, niebla)');
   ok(s0.state.vis && s0.state.board.filter(Boolean).length < 64, 'con niebla cada uno recibe el tablero tapado');
   const A0 = A.lastState.state, B0 = B.lastState.state;
@@ -72,12 +78,12 @@ let sent = 0; // mensajes entrantes al servidor (los que cobra Cloudflare a raz�
   ok(!!s1 && s1.state.turn === 1, 'una jugada válida llega a todos y pasa el turno');
   // chat
   A.send({ type: 'chat', text: 'vamos', scope: 'team' }); C.send({ type: 'chat', text: 'hola a todos', scope: 'all' });
-  await sleep(150);
   const chatOf = P => (P.lastState.chat || []).map(m => m.text).join('|');
+  await until(() => chatOf(D).includes('vamos') && [A, B, C, D].every(P => chatOf(P).includes('hola a todos'))); await settle();
   ok(chatOf(D).includes('vamos') && !chatOf(B).includes('vamos') && !chatOf(C).includes('vamos'), 'chat de equipo: solo lo ve el compañero');
   ok([A, B, C, D].every(P => chatOf(P).includes('hola a todos')), 'chat general: lo ven todos');
   // reconexión: Beto se cae y vuelve con el mismo token
-  B.ws.close(); await sleep(150);
+  B.ws.close(); await until(() => A.lastState.seats[1].connected === false);
   ok(A.lastState.seats[1].connected === false, 'si alguien se cae, los demás lo ven desconectado');
   const B2 = await client(C1, 'tB'+tag, 'Beto'); B2.send({ type: 'hello', token: 'tB'+tag, name: 'Beto' });
   const back = await B2.wait(m => m.type === 'state');
@@ -95,10 +101,10 @@ let sent = 0; // mensajes entrantes al servidor (los que cobra Cloudflare a raz�
     P[0].send({ type: 'create', token: 'g0' + label + tag, name: 'J0', opts });
     await P[0].wait(m => m.type === 'lobby');
     for (let q = 1; q < 4; q++) P[q].send({ type: 'hello', token: 'g' + q + label + tag, name: 'J' + q });
-    await sleep(100);
-    P.forEach((c, q) => c.send({ type: 'claim', seat: q })); await sleep(100);
+    await until(() => P.every(c => c.last && c.last.type === 'lobby'));
+    P.forEach((c, q) => c.send({ type: 'claim', seat: q })); await until(() => P[0].last.seats.every(Boolean));
     P[0].send({ type: 'start' });
-    await P[3].wait(m => m.type === 'state');
+    await until(() => P.every(c => c.lastState));
     let seed = seedStart; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
     let plies = 0, st = P[0].lastState.state;
     const sizeOk = st.board.length === (opts.layout === 'codo' ? 224 : 196);
@@ -118,7 +124,7 @@ let sent = 0; // mensajes entrantes al servidor (los que cobra Cloudflare a raz�
       // esperar a que los cuatro reciban el mismo estado nuevo (evita leer un estado viejo de otra conexión)
       const sig = c => c.lastState.state.moveNo + ':' + c.lastState.state.log.length;
       const before0 = n0 + ':' + log0, t0 = Date.now();
-      while (Date.now() - t0 < 3000) { const k = sig(P[q]); if (k !== before0 && P.every(c => sig(c) === k)) break; await sleep(2); }
+      while (Date.now() - t0 < 6000) { const k = sig(P[q]); if (k !== before0 && P.every(c => sig(c) === k)) break; await sleep(2); }
       lat.push(Date.now() - t0);
       st = P[q].lastState.state; plies++;
       if (st.moveNo + ':' + st.log.length === before0) { console.log('ATASCO', JSON.stringify(P[q].msgs.slice(-2))); break; }
@@ -131,7 +137,7 @@ let sent = 0; // mensajes entrantes al servidor (los que cobra Cloudflare a raz�
     return P;
   }
   const P = await fullGame('960 todos contra todos', { variant: 'ffa', c960: 'same' }, 5);
-  P[1].send({ type: 'again' }); await sleep(100);
+  P[1].send({ type: 'again' }); await settle();
   ok(E.isOver(P[1].lastState.state), 'solo el administrador inicia la revancha');
   P[0].send({ type: 'again' });
   const again = await P[2].wait(m => m.type === 'state' && m.state.moveNo === 0);

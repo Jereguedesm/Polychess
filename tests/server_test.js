@@ -7,6 +7,8 @@ const path = require('path');
 const { engineModule, out } = require('../tools/build-engine.js');
 const { runSuite } = require('./server_suite.js');
 const BASE = (process.argv[2] || 'http://127.0.0.1:8787').replace(/\/+$/, '');
+// latencia simulada en ms (ida y vuelta), para reproducir una conexión real: LAG=250 node tests/server_test.js
+const LAG = +(process.env.LAG || 0);
 const ok = (c, m) => console.log((c ? 'ok  : ' : 'FAIL: ') + m);
 const html = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
 const E = new Function(html.split('// ===================== ENGINE START =====================')[1]
@@ -15,7 +17,7 @@ const E = new Function(html.split('// ===================== ENGINE START =======
   let fails = 0;
   const fresh = fs.readFileSync(out, 'utf8') === engineModule();
   ok(fresh, 'server/src/engine.js está al día con index.html (si falla: node tools/build-engine.js)'); if (!fresh) fails++;
-  const r = await runSuite({ BASE, E, ok, log: console.log });
+  const r = await runSuite({ BASE, E, ok, log: console.log, lag: LAG });
   fails += r.fails;
   const l = r.latency.slice().sort((a, b) => a - b);
   if (l.length) console.log(`latencia por jugada (de enviar a que la reciben los cuatro): mediana ${l[l.length >> 1]} ms, p95 ${l[Math.floor(l.length * .95)]} ms, ${l.length} jugadas`);
