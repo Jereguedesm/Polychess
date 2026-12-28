@@ -101,6 +101,24 @@ function openWindow(name) {
   ok(await until(() => [A4, B4, C4, D4].every(P => P.pc().state.moveNo === 1)), 'la primera jugada llega a todos');
   ok([A4, B4, C4, D4].every(P => P.errors.length === 0), 'sin errores de JavaScript en codo a codo');
   [A4, B4, C4, D4].forEach(P => P.close());
+  // Sala de 1 contra 1 (partida rápida clásica, en línea)
+  const [A5, B5] = ['A5', 'B5'].map(openWindow);
+  A5.click(A5.d.querySelector('#quickList [data-qo="duo"]')); A5.$('nameInput').value = 'Ana'; A5.click(A5.$('btnCreate'));
+  ok(await until(() => A5.visible('lobby') && A5.$('lobbyVariant').textContent.includes('1 contra 1') && A5.$('lobbyVariant').textContent.includes('Reglas clásicas')), 'sala de 1 contra 1 con reglas clásicas');
+  const code5 = A5.$('lobbyCode').textContent;
+  B5.click(B5.$('btnOnline')); B5.$('codeInput').value = code5; B5.click(B5.$('btnJoin'));
+  ok(await until(() => B5.visible('lobby')) && B5.d.querySelectorAll('.seat').length === 2, 'la sala de 1 contra 1 muestra solo dos lugares');
+  A5.click(A5.d.querySelector('.seatbtn[data-q="0"][data-a="claim"]')); await until(() => A5.pc().net.seats[0]);
+  B5.click(B5.d.querySelector('.seatbtn[data-q="2"][data-a="claim"]')); await until(() => A5.pc().net.seats[2]);
+  ok(await until(() => !A5.$('btnLobbyStart').disabled), 'con los dos lugares tomados se puede empezar');
+  A5.click(A5.$('btnLobbyStart'));
+  ok(await until(() => A5.visible('game') && B5.visible('game')), 'empieza la partida de 1 contra 1');
+  ok(A5.d.querySelectorAll('#board .sq').length === 64 && B5.$('board').style.transform.includes('rotate(180deg)'), 'tablero de 8×8; las negras lo ven girado');
+  const s8 = (P, r, c) => P.d.querySelectorAll('#board .sq')[r * 8 + c];
+  A5.click(s8(A5, 6, 4)); A5.click(s8(A5, 4, 4));
+  ok(await until(() => B5.pc().state.moveNo === 1 && B5.$('turnWho').textContent.includes('te toca')), 'la jugada de blancas llega y les toca a las negras');
+  ok([A5, B5].every(P => P.errors.length === 0), 'sin errores de JavaScript en 1 contra 1');
+  [A5, B5].forEach(P => P.close());
   console.log(fails ? `\n${fails} FALLAS` : '\nTodo OK');
   process.exit(fails ? 1 : 0);
 })().catch(e => { console.error(e); process.exit(1); });

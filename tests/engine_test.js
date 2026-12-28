@@ -407,5 +407,95 @@ ok(true, `${games} partidas aleatorias, ${plies} jugadas, ${ends} terminadas con
   ok(done >= 27, `30 partidas aleatorias de codo a codo (Refuerzo, Bughouse y 960): ${done} terminadas, ${plies2} jugadas, ${castled} enroques`);
   ok(E.newGame().board.length === 196 && E.allLegal(E.newGame(), 0).length === 20, 'la cruz sigue igual después de jugar en codo a codo');
 }
+
+// 2 jugadores (8×8) y reglas clásicas
+{
+  const at8 = (s, r, c) => s.board[r * 8 + c];
+  const F8 = (s, fr, fc, tr, tc) => E.legalMoves(s, fr, fc).find(m => m.tr === tr && m.tc === tc);
+  const P8 = (s, fr, fc, tr, tc) => { const m = F8(s, fr, fc, tr, tc); if (!m) throw new Error(`8x8 ilegal ${fr},${fc}->${tr},${tc}`); return E.applyMove(s, m, 'Q'); };
+  const g8 = E.geo('duo');
+  ok(g8.W === 8 && g8.H === 8 && g8.players.join() === '0,2', 'tablero de 8×8 con dos jugadores (abajo y arriba)');
+  let d = E.newGame(['Blancas', '', 'Negras', ''], { layout: 'duo', rules: 'classic' });
+  ok(d.board.length === 64 && d.board.filter(Boolean).length === 32 && d.alive.join() === 'true,false,true,false' && d.players.join() === '0,2', '32 piezas; los lugares 1 y 3 no juegan');
+  ok(at8(d, 7, 4).t === 'K' && at8(d, 7, 3).t === 'Q' && at8(d, 0, 4).t === 'K' && at8(d, 0, 3).t === 'Q', 'posición inicial clásica (dama en la d, rey en la e)');
+  ok(E.allLegal(d, 0).length === 20 && E.allLegal(d, 2).length === 20, '20 jugadas iniciales por lado');
+  // mate del loco: 1.f3 e5 2.g4 Dh4#
+  let m = P8(d, 6, 5, 5, 5); ok(m.turn === 2, 'después de blancas juegan negras');
+  m = P8(m, 1, 4, 3, 4); ok(m.turn === 0, 'y vuelven blancas');
+  m = P8(m, 6, 6, 4, 6); m = P8(m, 0, 3, 4, 7);
+  ok(E.isOver(m) && m.winner === 2 && m.log.join(' ').includes('jaque mate'), 'mate del loco: ganan negras por jaque mate');
+  // restricción de jaque
+  let k = E.newGame(null, { layout: 'duo', rules: 'classic' }); k.board = k.board.map(() => null);
+  const put8 = (s, r, c, p, t, mv = true) => { s.board[r * 8 + c] = { p, t, m: mv }; };
+  put8(k, 7, 4, 0, 'K'); put8(k, 6, 4, 0, 'B'); put8(k, 0, 4, 2, 'R'); put8(k, 0, 0, 2, 'K'); k.turn = 0;
+  ok(!E.legalMoves(k, 6, 4).length, 'clásicas: una pieza clavada no se puede mover');
+  ok(!F8(k, 7, 4, 6, 4) && !E.legalMoves(k, 7, 4).some(mv => mv.tc === 4), 'clásicas: el rey no puede quedar en jaque');
+  const kp = JSON.parse(JSON.stringify(k)); kp.opts.rules = 'polychess';
+  ok(E.legalMoves(kp, 6, 4).length > 0, 'Polychess: la misma pieza se puede mover (sin restricción de jaque)');
+  // ahogado = tablas
+  let sm = E.newGame(null, { layout: 'duo', rules: 'classic' }); sm.board = sm.board.map(() => null);
+  put8(sm, 7, 4, 0, 'K'); put8(sm, 1, 3, 0, 'Q'); put8(sm, 0, 0, 2, 'K'); sm.turn = 0;
+  sm = P8(sm, 1, 3, 1, 2);
+  ok(E.isOver(sm) && sm.winner === null && sm.drawReason === 'ahogado', 'clásicas en 2: el ahogado es tablas');
+  // triple repetición
+  let rp = E.newGame(null, { layout: 'duo', rules: 'classic' });
+  for (let i = 0; i < 2; i++) { rp = P8(rp, 7, 6, 5, 5); rp = P8(rp, 0, 6, 2, 5); rp = P8(rp, 5, 5, 7, 6); if (i === 0) ok(!E.isOver(rp), 'una repetición todavía no termina'); rp = P8(rp, 2, 5, 0, 6); }
+  ok(E.isOver(rp) && rp.drawReason === 'triple repetición', 'triple repetición: tablas');
+  // 50 jugadas
+  let fm = E.newGame(null, { layout: 'duo', rules: 'classic' }); fm.halfmove = 99;
+  fm = P8(fm, 7, 6, 5, 5);
+  ok(E.isOver(fm) && fm.drawReason.startsWith('50 jugadas'), 'regla de las 50 jugadas: tablas');
+  let fm2 = E.newGame(null, { layout: 'duo', rules: 'classic' }); fm2.halfmove = 99; fm2 = P8(fm2, 6, 4, 4, 4);
+  ok(!E.isOver(fm2) && fm2.halfmove === 0, 'un movimiento de peón reinicia la cuenta');
+  // material insuficiente
+  let ins = E.newGame(null, { layout: 'duo', rules: 'classic' }); ins.board = ins.board.map(() => null);
+  put8(ins, 7, 4, 0, 'K'); put8(ins, 5, 5, 0, 'N'); put8(ins, 0, 4, 2, 'K'); put8(ins, 3, 4, 2, 'R'); ins.turn = 0;
+  ins = P8(ins, 5, 5, 3, 4);
+  ok(E.isOver(ins) && ins.drawReason === 'material insuficiente', 'rey y caballo contra rey: tablas por material insuficiente');
+  // enroque en jaque
+  let ck = E.newGame(null, { layout: 'duo', rules: 'classic' });
+  [[7, 5], [7, 6], [6, 4]].forEach(([r, c]) => { ck.board[r * 8 + c] = null; }); put8(ck, 3, 4, 2, 'R');
+  ok(!F8(ck, 7, 4, 7, 6), 'clásicas: no se enroca estando en jaque');
+  const ckp = JSON.parse(JSON.stringify(ck)); ckp.opts.rules = 'polychess';
+  ok(!!F8(ckp, 7, 4, 7, 6), 'Polychess: se puede enrocar estando en jaque');
+  ok(!E.canPass(E.newGame(null, { layout: 'duo', rules: 'classic', allowPass: true }), 0) && E.canPass(E.newGame(null, { layout: 'duo', allowPass: true }), 0), 'los pases existen solo con reglas de Polychess');
+  // Polychess en 8×8: se gana comiendo el rey
+  let pk = E.newGame(null, { layout: 'duo' }); pk.board = pk.board.map(() => null);
+  put8(pk, 7, 4, 0, 'K'); put8(pk, 4, 4, 0, 'Q'); put8(pk, 0, 4, 2, 'K'); pk.turn = 0;
+  pk = P8(pk, 4, 4, 0, 4);
+  ok(E.isOver(pk) && pk.winner === 0, 'Polychess en 8×8: gana quien come el rey');
+  // partidas aleatorias: 2 jugadores (clásicas y Polychess, con 960) y 4 jugadores con reglas clásicas
+  let sd = 33; const rnd = () => (sd = (sd * 16807) % 2147483647) / 2147483647;
+  const play = (opts, n) => {
+    let fin = 0, draws = 0, plies3 = 0, elim = 0;
+    for (let gi = 0; gi < n; gi++) {
+      let st = E.newGame(null, { ...opts, c960: gi % 3 === 0 ? 'same' : null, rand: rnd });
+      for (let ply = 0; ply < 1500 && !E.isOver(st); ply++) {
+        if (st.awaitQueen !== null && st.awaitQueen !== undefined) { const [r, c] = E.queenSquares(st, st.awaitQueen)[0]; st = E.placeQueen(st, r, c); continue; }
+        const ms = E.allLegal(st, st.turn);
+        if (!ms.length) throw new Error('jugador activo sin jugadas: ' + JSON.stringify(opts));
+        const caps = ms.filter(x => x.cap);
+        const mv = caps.length && rnd() < .5 ? caps[Math.floor(rnd() * caps.length)] : ms[Math.floor(rnd() * ms.length)];
+        const mover = st.turn;
+        st = E.applyMove(st, mv, 'Q'); plies3++;
+        if (opts.rules === 'classic' && st.players.length === 2 && st.alive[mover]) {
+          const k = E.kingPos(st.board, mover);
+          if (k && E.isAttacked(st.board, st.alive, k[0], k[1], mover, st.teams)) throw new Error('clásicas: quedó el propio rey en jaque');
+        }
+      }
+      if (E.isOver(st)) { fin++; if (st.winner === null && !st.teams) draws++; }
+      elim += st.players.filter(q => !st.alive[q]).length + (st.duels || []).filter(x => x.result !== null).length;
+    }
+    return { fin, draws, plies3, elim };
+  };
+  const c2 = play({ layout: 'duo', rules: 'classic' }, 40);
+  ok(c2.fin === 40, `40 partidas aleatorias de 2 jugadores con reglas clásicas terminan (${c2.draws} tablas, ${c2.plies3} jugadas)`);
+  const p2 = play({ layout: 'duo' }, 30);
+  ok(p2.fin === 30, `30 partidas aleatorias de 2 jugadores con reglas de Polychess terminan (${p2.plies3} jugadas)`);
+  const c4 = play({ rules: 'classic' }, 15);
+  ok(c4.elim > 0, `15 partidas aleatorias de 4 jugadores con reglas clásicas sin errores (${c4.plies3} jugadas, ${c4.elim} eliminados por mate o ahogado, ${c4.fin} terminadas)`);
+  const t4 = play({ rules: 'classic', variant: 'teams', teamRule: 'refuerzo', layout: 'codo' }, 10);
+  ok(t4.elim > 0, `10 partidas de codo a codo con reglas clásicas sin errores (${t4.plies3} jugadas, ${t4.elim} duelos resueltos, ${t4.fin} terminadas)`);
+}
 console.log(fails ? `\n${fails} FALLAS` : '\nTodo OK');
 process.exit(fails ? 1 : 0);

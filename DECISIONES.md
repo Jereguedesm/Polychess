@@ -13,6 +13,15 @@ Cada entrada: fecha, qué se decidió, quién lo decidió y por qué. "Jere" = d
 - **Servidor en Cloudflare Workers + Durable Objects** (Jere aprobó Cloudflare el 2026-12-28; la propuesta es del 2026-12-28): reemplaza la conexión directa entre dispositivos (P2P), que falló en la prueba real del 2026-12-27.
 - **Criterio de terminado del servidor** (acordado el 2026-12-28): 4 dispositivos en redes distintas juegan una partida completa.
 
+## 2026-12-28 (2 jugadores y reglas)
+
+- **2 jugadores en 8×8** (Jere): en este dispositivo y en línea, con 960 como opción y una partida rápida "Clásica · 1 contra 1". Usa los lugares 0 (abajo) y 2 (arriba); el 1 y el 3 no existen en esa partida.
+- **Reglas como opción en todos los modos** (Jere: "Que sea también una opción, reglas de ajedrez clásico y reglas de Polychess"): clásicas = no se puede dejar el rey en jaque, no se enroca en jaque, el mate gana (en 4 jugadores, elimina, como en la v1), sin pases; en 2 jugadores además ahogado, triple repetición, 50 jugadas y material insuficiente son tablas. Polychess = captura del rey, enroque en jaque, pases opcionales.
+- **Reglas por defecto: clásicas en 2 jugadores, Polychess en 4** (por defecto, a confirmar). Cada cantidad de jugadores recuerda la última elección.
+- **Triple repetición simplificada** (por defecto): una captura al paso pendiente distingue la posición aunque no se pueda ejecutar; puede tardar una repetición más que el reglamento FIDE en casos raros.
+- **Observación a decidir:** con reglas clásicas en 4 jugadores no hay regla de tablas, así que una partida puede no terminar nunca (en pruebas aleatorias de 1.500 jugadas ninguna terminó). Opciones: sumar la regla de 50 jugadas también en 4, o dejarlo así.
+- **Resumen de reglas de Polychess en el inicio** (Jere): cinco líneas visibles en la segunda columna; el detalle completo sigue en "Reglas de esta versión".
+
 ## 2026-12-28 (tarde)
 
 - **Todo gratuito, sin cobros ocultos** (Jere, imperativo: solo se paga algo si lo pide explícitamente y por triplicado). El servidor usa solo el plan Workers Free: Durable Objects con SQLite (el único tipo disponible en Free), sin registros del panel, sin otros productos. En Free, pasar un límite diario hace fallar los pedidos (error 1027 en Workers; "further operations may fail" en Durable Objects); no se factura. Cobrar requiere pasarse al plan Paid (mínimo 5 USD por mes), cosa que no se hace.

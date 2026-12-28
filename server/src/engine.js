@@ -6,7 +6,7 @@ const Engine = (() => {
   // La geometría se elige por partida (state.layout) y el motor la toma de cada estado o tablero que recibe.
   const LAYOUTS = {
     cross: {
-      layout: 'cross', W: 14, H: 14,
+      layout: 'cross', W: 14, H: 14, players: [0, 1, 2, 3],
       valid: (r, c) => r >= 0 && r < 14 && c >= 0 && c < 14 && !((r < 3 || r > 10) && (c < 3 || c > 10)),
       fwd: [[-1, 0], [0, 1], [1, 0], [0, -1]],
       // casilla de origen: i = 0..7 a lo largo del fondo, depth = 0 (fondo) o 1 (peones)
@@ -22,7 +22,7 @@ const Engine = (() => {
       },
     },
     codo: {
-      layout: 'codo', W: 16, H: 14,
+      layout: 'codo', W: 16, H: 14, players: [0, 1, 2, 3],
       valid: (r, c) => r >= 0 && r < 14 && c >= 0 && c < 16,
       // 0 = abajo a la izquierda, 1 = arriba a la derecha, 2 = arriba a la izquierda, 3 = abajo a la derecha.
       // Así cada uno tiene a su rival enfrente (0 con 2, 1 con 3), los equipos son 0+3 y 1+2, y el orden
@@ -38,11 +38,22 @@ const Engine = (() => {
       },
     },
   };
+  // 'duo' = partida clásica de 2 jugadores en 8×8: juegan los lugares 0 (abajo, blancas) y 2 (arriba, negras);
+  // los lugares 1 y 3 no existen (no tienen piezas y nunca tienen turno).
+  LAYOUTS.duo = {
+    layout: 'duo', W: 8, H: 8, players: [0, 2],
+    valid: (r, c) => r >= 0 && r < 8 && c >= 0 && c < 8,
+    fwd: [[-1, 0], [0, 1], [1, 0], [0, -1]],
+    home: (p, i, d) => p === 0 ? [7 - d, i] : [d, i],
+    progress: (p, r, c) => p === 0 ? 7 - r : r,
+    rankIdx: (p, r, c) => c,
+    homeZone: (r, c) => r >= 6 ? 0 : r <= 1 ? 2 : -1,
+  };
   for (const g of Object.values(LAYOUTS)) g.size = g.W * g.H;
   let G = LAYOUTS.cross;
   // Toma la geometría de un estado, un tablero o un nombre de tablero.
   const layoutOf = x => typeof x === 'string' ? (LAYOUTS[x] ? x : 'cross')
-    : Array.isArray(x) ? (x.length === LAYOUTS.codo.size ? 'codo' : 'cross')
+    : Array.isArray(x) ? (x.length === LAYOUTS.codo.size ? 'codo' : x.length === LAYOUTS.duo.size ? 'duo' : 'cross')
     : x && x.board ? layoutOf(x.board) : 'cross';
   const use = x => (G = LAYOUTS[layoutOf(x)]);
 
@@ -67,6 +78,10 @@ const Engine = (() => {
   // Captura del rey (regla de Polychess): no hay restricción de jaque. Se puede dejar el propio rey atacado y se
   // pierde cuando lo capturan. Quien no tiene ninguna jugada pasa el turno. false = jaque y mate clásicos.
   const KING_CAPTURE = true;
+  // Reglas por partida (state.opts.rules): 'polychess' = lo de arriba (captura del rey, sin restricción de jaque,
+  // enroque en jaque, pases); 'classic' = ajedrez clásico: no se puede dejar el rey en jaque, no se enroca en jaque,
+  // el mate gana (en 4, elimina) y, en 2 jugadores, ahogado, triple repetición, 50 jugadas y material insuficiente son tablas.
+  const classic = state => !!(state.opts && state.opts.rules === 'classic');
 
   const PLAYERS = [
     { name: 'Blanco',   fwd: [-1, 0] },  // abajo, avanza hacia arriba
@@ -113,7 +128,7 @@ const Engine = (() => {
   // opts: { variant: 'ffa' | 'teams', teamRule: 'refuerzo' | 'bughouse', c960: null | 'same' | 'mixed', setup: [4 órdenes] }
   function newGame(names, opts) {
     opts = opts || {};
-    use(opts.layout === 'codo' ? 'codo' : 'cross');
+    use(opts.layout === 'codo' || opts.layout === 'duo' ? opts.layout : 'cross');
     const board = new Array(G.size).fill(null);
     const c960 = opts.c960 === 'same' || opts.c960 === 'mixed' ? opts.c960 : null;
     let setup;
@@ -121,7 +136,7 @@ const Engine = (() => {
     else if (c960 === 'same') { const o = setup960(opts.rand); setup = [o, o, o, o].map(x => x.slice()); }
     else if (c960 === 'mixed') setup = [0, 1, 2, 3].map(() => setup960(opts.rand));
     else setup = [0, 1, 2, 3].map(() => ORDER.slice());
-    for (let p = 0; p < 4; p++) {
+    for (const p of G.players) {
       for (let i = 0; i < 8; i++) {
         const [r, c] = home(p, i, 0);
         board[id(r, c)] = { p, t: setup[p][i], m: false };
@@ -129,19 +144,23 @@ const Engine = (() => {
         board[id(pr, pc)] = { p, t: 'P', m: false };
       }
     }
-    return { layout: G.layout, board, turn: 0, alive: [true, true, true, true], out: [null, null, null, null],
+    const st = { layout: G.layout, players: G.players.slice(), board, turn: 0, alive: [0, 1, 2, 3].map(q => G.players.includes(q)), out: [null, null, null, null],
              ep: [null, null, null, null], last: null, winner: null, log: [], moveNo: 0,
              names: (names || PLAYERS.map(x => x.name)).slice(), stats: blankStats(), elimOrder: [],
-             variant: opts.variant === 'teams' ? 'teams' : 'ffa',
+             variant: opts.variant === 'teams' ? 'teams' : 'ffa', halfmove: 0, reps: null,
              teams: opts.variant === 'teams' ? TEAM_OF.slice() : null,
              teamRule: opts.variant === 'teams' ? (opts.teamRule === 'bughouse' ? 'bughouse' : 'refuerzo') : null,
              duels: opts.variant === 'teams' ? DUELS.map(([a, b]) => ({ a, b, result: null })) : null,
              awaitQueen: null, over: false, winTeam: null,
              opts: { fog: opts.variant === 'teams' && !!opts.fog,
                      showCheck: opts.showCheck !== false && !(opts.variant === 'teams' && opts.fog), allowPass: !!opts.allowPass,
-                     passLimit: Number.isInteger(opts.passLimit) && opts.passLimit >= 0 ? opts.passLimit : 3, c960 },
+                     passLimit: Number.isInteger(opts.passLimit) && opts.passLimit >= 0 ? opts.passLimit : 3, c960,
+                     rules: opts.rules === 'classic' ? 'classic' : 'polychess' },
              setup,
              passesUsed: [0, 0, 0, 0], passStreak: 0 };
+    if (st.opts.rules === 'classic') st.opts.allowPass = false; // los pases son una regla de Polychess
+    if (st.opts.rules === 'classic' && st.players.length === 2) st.reps = { [positionKey(st)]: 1 }; // la posición inicial cuenta para la repetición
+    return st;
   }
 
   const KN = [[1,2],[2,1],[-1,2],[-2,1],[1,-2],[2,-1],[-1,-2],[-2,-1]];
@@ -220,7 +239,7 @@ const Engine = (() => {
     }
     if (pc.t === 'P') {
       const f = fwdOf(p), pp = perp(p);
-      const promo = (rr, cc) => progress(p, rr, cc) >= PROMO_PROGRESS;
+      const promo = (rr, cc) => progress(p, rr, cc) >= G.H - 1; // fondo de enfrente (PROMO_PROGRESS = 13 en 14 filas)
       const r1 = r + f[0], c1 = c + f[1];
       if (valid(r1, c1) && !board[id(r1, c1)]) {
         add(r1, c1, { promo: promo(r1, c1) });
@@ -274,7 +293,7 @@ const Engine = (() => {
     // Todas las casillas que recorren deben estar libres (salvo ellos dos) y el rey no puede pasar ni llegar a una
     // casilla atacada. Con CASTLE_IN_CHECK se puede enrocar estando en jaque. En la posición clásica se marca la
     // casilla de llegada del rey; en 960 se enroca tocando la propia torre.
-    if (pc.t === 'K' && !pc.m && progress(p, r, c) === 0 && (CASTLE_IN_CHECK || !isAttacked(state.board, state.alive, r, c, p, state.teams))) {
+    if (pc.t === 'K' && !pc.m && progress(p, r, c) === 0 && ((CASTLE_IN_CHECK && !classic(state)) || !isAttacked(state.board, state.alive, r, c, p, state.teams))) {
       const ki = rankIdx(p, r, c), is960 = !!(state.opts && state.opts.c960);
       for (let ri = 0; ri < 8; ri++) {
         if (ri === ki) continue;
@@ -296,7 +315,7 @@ const Engine = (() => {
                      castle: { fr: rr, fc: rc, tr: rto[0], tc: rto[1] } });
       }
     }
-    if (KING_CAPTURE) return moves;
+    if (KING_CAPTURE && !classic(state)) return moves;
     return moves.filter(mv => {
       const b = simulate(state.board, mv);
       const k = kingPos(b, p);
@@ -409,13 +428,14 @@ const Engine = (() => {
       state.turn = n;
       if (EP_WINDOW === 'round') state.ep[n] = null; // vuelve a mover: su peón ya no se puede tomar al paso
       if (hasLegal(state, n)) return;
-      if (KING_CAPTURE) {
+      if (KING_CAPTURE && !classic(state)) {
         // Sin jugadas posibles: pasa el turno. Si nadie puede mover, la partida termina.
         addLog(state, `${nm(state, n)} no tiene jugadas y pasa.`, -1);
         state.passStreak = (state.passStreak || 0) + 1;
         if (state.passStreak >= Math.min(STALL_PASSES, aliveList.length)) { endStall(state); return; }
         continue;
       }
+      if (!state.teams && aliveList.length === 2 && !inCheck(state, n)) { drawGame(state, 'ahogado'); return; }
       if (state.teams) resolveDuel(state, n, inCheck(state, n) ? 'jaque mate' : 'ahogado');
       else eliminate(state, n, inCheck(state, n) ? 'jaque mate' : 'ahogado');
     }
@@ -437,7 +457,7 @@ const Engine = (() => {
     return o.passLimit === 0 ? Infinity : Math.max(0, o.passLimit - ((state.passesUsed || [])[p] || 0));
   };
   // Nunca dos pases seguidos del mismo jugador: después de pasar, en su próximo turno tiene que mover.
-  const canPass = (state, p) => !isOver(state) && state.turn === p && state.alive[p] &&
+  const canPass = (state, p) => !isOver(state) && !classic(state) && state.turn === p && state.alive[p] &&
     (state.awaitQueen === null || state.awaitQueen === undefined) && passLeft(state, p) > 0 &&
     !(state.justPassed && state.justPassed[p]);
   // Pasar el turno a propósito (si quien creó la partida lo permite).
@@ -548,8 +568,40 @@ const Engine = (() => {
     state.moveNo++;
     state.passStreak = 0;
     if (state.justPassed) state.justPassed[p] = false;
+    // reloj de 50 jugadas: se reinicia con cada movimiento de peón o captura
+    state.halfmove = (pc.t === 'P' || captured) ? 0 : (state.halfmove || 0) + 1;
     advanceTurn(state);
+    if (classic(state) && !isOver(state) && (state.players || [0, 1, 2, 3]).length === 2) classicDraws(state);
     return state;
+  }
+
+  // Tablas del ajedrez clásico (solo 2 jugadores con reglas clásicas).
+  function drawGame(state, reason) {
+    state.over = true; state.winner = null; state.drawReason = reason;
+    addLog(state, `Tablas: ${reason}.`, -1);
+  }
+  // Clave de posición para la triple repetición: piezas, a quién le toca, derechos de enroque y captura al paso posible.
+  function positionKey(state) {
+    let k = state.turn + '|';
+    for (let i = 0; i < G.size; i++) { const x = state.board[i]; if (x) k += i + x.p + x.t + ((x.t === 'K' || x.t === 'R') && !x.m ? '*' : '') + ','; }
+    const ep = state.ep.map(e => e ? `${e.r}.${e.c}` : '').join('/'); // simplificación: toda captura al paso pendiente distingue la posición
+    return k + '|' + ep;
+  }
+  function insufficient(state) {
+    const minor = [], other = state.board.filter(x => x && x.t !== 'K' && !(x.t === 'B' || x.t === 'N'));
+    if (other.length) return false;
+    state.board.forEach((x, i) => { if (x && (x.t === 'B' || x.t === 'N')) minor.push({ ...x, light: (Math.floor(i / G.W) + i % G.W) % 2 }); });
+    if (minor.length <= 1) return true; // rey contra rey, o rey y alfil/caballo contra rey
+    // solo alfiles, todos en casillas del mismo color
+    return minor.every(m => m.t === 'B') && minor.every(m => m.light === minor[0].light);
+  }
+  function classicDraws(state) {
+    state.reps = state.reps || {};
+    const key = positionKey(state);
+    state.reps[key] = (state.reps[key] || 0) + 1;
+    if (state.reps[key] >= 3) return drawGame(state, 'triple repetición');
+    if ((state.halfmove || 0) >= 100) return drawGame(state, '50 jugadas sin capturas ni movimientos de peón');
+    if (insufficient(state)) return drawGame(state, 'material insuficiente');
   }
 
   // Puesto final de cada jugador: 1 = ganador, después en orden inverso de eliminación.
@@ -557,7 +609,8 @@ const Engine = (() => {
     const order = (state.elimOrder || []).slice();
     const place = [null, null, null, null];
     if (state.winner !== null) place[state.winner] = 1;
-    order.forEach((q, i) => { place[q] = 4 - i; });
+    const n = (state.players || [0, 1, 2, 3]).length;
+    order.forEach((q, i) => { place[q] = n - i; });
     return place;
   }
 
@@ -565,7 +618,7 @@ const Engine = (() => {
   function geo(x) {
     const g = LAYOUTS[layoutOf(x)];
     return { layout: g.layout, W: g.W, H: g.H, size: g.size, valid: g.valid, id: (r, c) => r * g.W + c, homeZone: g.homeZone,
-             home: g.home, progress: g.progress, fwd: g.fwd.map(f => f.slice()),
+             home: g.home, progress: g.progress, fwd: g.fwd.map(f => f.slice()), players: g.players.slice(),
              // ¿(r,c) es una casilla del fondo del ejército p? (para la franja de turno)
              isBackRank: (p, r, c) => g.homeZone(r, c) === p && g.progress(p, r, c) === 0 };
   }

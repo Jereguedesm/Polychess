@@ -185,9 +185,34 @@ ok([...d.querySelectorAll('#players .pl')].map(x => x.textContent.includes('eq. 
 click(d.getElementById('btnMenu')); click(d.getElementById('btnContinue'));
 ok(w.__polychess.state.layout === 'codo' && d.querySelectorAll('#board .sq').length === 224, 'la partida de codo a codo se guarda y se retoma');
 click(d.getElementById('btnMenu')); click(d.getElementById('btnWizard')); click(tbtn('[data-t="ffa"]'));
+// 2 jugadores con reglas clásicas (asistente)
+click(d.getElementById('btnMenu')); click(d.getElementById('btnWizard'));
+click(d.getElementById('mode2'));
+ok(d.getElementById('mode2').classList.contains('selected') && d.getElementById('teamMenu').textContent.includes('Uno contra uno'), '2 jugadores: el paso de equipos muestra uno contra uno');
+ok(vbtn('[data-rules="classic"]').classList.contains('selected') && d.querySelector('#gameOptsMenu .o-pass').disabled, '2 jugadores: reglas clásicas por defecto y sin pases');
+ok(d.querySelectorAll('#colorRows .crow').length === 2 && d.getElementById('colorRows').textContent.includes('Arriba'), 'ejércitos: solo los dos que juegan');
+click(d.querySelector('#wizSteps [data-step="5"]'));
+ok(d.getElementById('wizSummary').textContent.includes('1 contra 1') && d.getElementById('wizSummary').textContent.includes('Reglas clásicas'), 'el resumen dice 1 contra 1 y reglas clásicas');
+click(d.getElementById('btnStart'));
+const s8 = (r, c) => d.querySelectorAll('#board .sq')[r * 8 + c];
+const st8 = w.__polychess.state;
+ok(st8.layout === 'duo' && st8.opts.rules === 'classic' && d.querySelectorAll('#board .sq').length === 64 && d.querySelectorAll('#board .sq .pc').length === 32, 'tablero de 8×8 con 32 piezas');
+ok(s8(7, 0).classList.contains('dark') && s8(7, 7).classList.contains('light'), 'a1 oscura y h1 clara');
+ok(d.querySelectorAll('#players .pl').length === 2 && d.getElementById('btnPass').classList.contains('hidden'), 'el panel muestra dos jugadores y no hay botón de pasar');
+click(s8(6, 5)); click(s8(5, 5)); click(s8(1, 4)); click(s8(3, 4)); click(s8(6, 6)); click(s8(4, 6));
+ok(w.__polychess.state.angle === undefined && d.getElementById('turnWho').textContent.includes('Negro'), 'turnos alternados entre blancas y negras');
+click(s8(0, 3)); click(s8(4, 7));
+ok(!d.getElementById('winOverlay').classList.contains('hidden') && d.getElementById('winText').textContent.includes('Ganó Negro'), 'mate del loco jugado con la interfaz: ganan negras');
+ok(d.querySelectorAll('#statsTable th').length === 3, 'estadísticas solo de los dos jugadores');
+click(d.getElementById('btnWinMenu'));
+click(d.querySelector('#quickList [data-ql="duo"]'));
+ok(w.__polychess.state.layout === 'duo' && w.__polychess.state.opts.rules === 'classic', 'partida rápida clásica 1 contra 1');
+click(d.getElementById('btnMenu')); click(d.getElementById('btnWizard')); click(d.getElementById('mode4'));
+ok(vbtn('[data-rules="polychess"]').classList.contains('selected'), 'en 4 jugadores las reglas por defecto son las de Polychess');
 // Partida rápida y navegación del asistente
 click(d.getElementById('btnMenu'));
-ok(d.querySelectorAll('#quickList .quick').length === 3 && d.getElementById('quickList').textContent.includes('Bughouse'), 'inicio con tres modos rápidos');
+ok(d.querySelectorAll('#quickList .quick').length === 4 && d.getElementById('quickList').textContent.includes('Bughouse') && d.getElementById('quickList').textContent.includes('1 contra 1'), 'inicio con cuatro partidas rápidas (incluida la clásica de 2)');
+ok(d.querySelectorAll('#rulesSummary li').length === 5 && d.getElementById('rulesSummary').textContent.includes('te lo comen'), 'resumen de las reglas de Polychess en el inicio');
 click(d.querySelector('#quickList [data-ql="bughouse"]'));
 const qs = w.__polychess.state;
 ok(!d.getElementById('game').classList.contains('hidden') && qs.teams && qs.teamRule === 'bughouse' && qs.opts.c960 === null && !qs.opts.allowPass, 'partida rápida Bughouse: posición clásica y opciones por defecto, aunque el asistente tenga otras');

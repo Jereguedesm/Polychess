@@ -44,6 +44,10 @@ El inicio ofrece tres partidas rápidas (todos contra todos, 2 contra 2 Refuerzo
   - **Niebla de guerra** (opcional, solo en línea): cada equipo ve sus piezas y las casillas a las que pueden moverse o atacar; lo que descubre el compañero también lo ve uno. Cada dispositivo recibe solo lo que puede ver, así que no se puede espiar. Sin aviso de rey atacado.
 - **2 contra 2 codo a codo:** tablero rectangular de 16×14, como dos tableros lado a lado y más largos. Una pareja abajo y la otra arriba, cada ejército frente a su rival directo (dama frente a dama). Con los colores por defecto, Blanco (abajo a la izquierda) y Rojo (abajo a la derecha) contra Negro (arriba a la izquierda) y Azul (arriba a la derecha). Turnos 1-2-2-1: abajo a la izquierda, arriba a la derecha, arriba a la izquierda, abajo a la derecha. Cualquier pieza captura a cualquiera de los dos rivales, nunca al compañero. Victoria con las reglas de Refuerzo o Bughouse, como en el 2 contra 2 cruzado. El peón corona en el fondo de enfrente. La vista solo gira 180°.
 
+## Reglas: clásicas o de Polychess
+
+Se eligen en el paso 3 del asistente, en todos los modos. **Polychess** (por defecto en 4 jugadores): sin restricción de jaque, se pierde cuando te comen el rey, se puede enrocar estando en jaque y, si se permite, pasar el turno. **Clásicas** (por defecto en 2 jugadores): no se puede dejar el rey en jaque, no se enroca en jaque y el jaque mate gana (en 4 jugadores, elimina); en 2 jugadores, el ahogado, la triple repetición, la regla de 50 jugadas y el material insuficiente son tablas.
+
 ## Posición inicial
 
 - **Clásica:** la de siempre.
@@ -100,6 +104,7 @@ Las reglas configurables están al principio del bloque `Engine` en `index.html`
 - v7.2: inicio con tres partidas rápidas y asistente de partida en cinco pasos (jugadores, equipos, modo y detalles, ejércitos, jugar).
 - v7.3: modo 2 contra 2 codo a codo en tablero de 16×14 (local y en línea, con Refuerzo, Bughouse, 960 y niebla); el motor admite más de un tablero.
 - v7.4: la página usa el servidor desplegado (polychess.jereguedesm.workers.dev); `?servidor=` vacío vuelve a la conexión directa. Prueba automática del servidor en `prueba.html`.
+- v7.5: 2 jugadores en 8×8 (local y en línea, con 960); reglas a elegir en todos los modos: clásicas (jaque mate y tablas) o de Polychess (captura del rey); resumen de reglas en el inicio.
 
 ## Decisiones
 

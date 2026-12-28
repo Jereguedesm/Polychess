@@ -102,19 +102,21 @@ let sent = 0; // mensajes entrantes al servidor (los que cobra Cloudflare a raz√
     await P[0].wait(m => m.type === 'lobby');
     for (let q = 1; q < 4; q++) P[q].send({ type: 'hello', token: 'g' + q + label + tag, name: 'J' + q });
     await until(() => P.every(c => c.last && c.last.type === 'lobby'));
-    P.forEach((c, q) => c.send({ type: 'claim', seat: q })); await until(() => P[0].last.seats.every(Boolean));
+    const need = opts.layout === 'duo' ? [0, 2] : [0, 1, 2, 3];
+    P.forEach((c, q) => c.send({ type: 'claim', seat: q })); await until(() => need.every(q => P[0].last.seats[q]));
+    if (opts.layout === 'duo') { await settle(); ok(!P[0].last.seats[1] && !P[0].last.seats[3], `${label}: en 1 contra 1 solo se pueden tomar los lugares de abajo y arriba`); }
     P[0].send({ type: 'start' });
     await until(() => P.every(c => c.lastState));
     let seed = seedStart; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
     let plies = 0, st = P[0].lastState.state;
-    const sizeOk = st.board.length === (opts.layout === 'codo' ? 224 : 196);
+    const sizeOk = st.board.length === (opts.layout === 'codo' ? 224 : opts.layout === 'duo' ? 64 : 196);
     while (!E.isOver(st) && plies < 800) {
       const awaiting = st.awaitQueen !== null && st.awaitQueen !== undefined;
       const q = awaiting ? st.awaitQueen : st.turn;
       const n0 = st.moveNo, log0 = st.log.length;
       if (awaiting) { const [r, c] = E.queenSquares(st, q)[0]; P[q].send({ type: 'queen', r, c }); }
       else {
-        const W = st.board.length === 224 ? 16 : 14;
+        const W = st.board.length === 224 ? 16 : st.board.length === 64 ? 8 : 14;
         const ms = E.allLegal(st, q);
         const kc = ms.filter(m => m.cap && st.board[m.tr * W + m.tc] && st.board[m.tr * W + m.tc].t === 'K');
         const caps = ms.filter(m => m.cap);
@@ -129,7 +131,7 @@ let sent = 0; // mensajes entrantes al servidor (los que cobra Cloudflare a raz√
       st = P[q].lastState.state; plies++;
       if (st.moveNo + ':' + st.log.length === before0) { console.log('ATASCO', JSON.stringify(P[q].msgs.slice(-2))); break; }
     }
-    const winner = st.teams ? (st.winTeam !== null && st.winTeam !== undefined ? 'equipo ' + (st.winTeam + 1) : 'empate') : (st.winner !== null ? E.nm(st, st.winner) : 'nadie');
+    const winner = st.drawReason ? 'tablas: ' + st.drawReason : st.teams ? (st.winTeam !== null && st.winTeam !== undefined ? 'equipo ' + (st.winTeam + 1) : 'empate') : (st.winner !== null ? E.nm(st, st.winner) : 'nadie');
     ok(sizeOk && E.isOver(st), `${label}: partida completa a trav√©s del servidor (${plies} jugadas, ${winner})`);
     ok(P.every(c => JSON.stringify(c.lastState.state.board) === JSON.stringify(st.board)), `${label}: los cuatro dispositivos terminan con el mismo tablero`);
     const used = sent - before;
@@ -148,6 +150,9 @@ let sent = 0; // mensajes entrantes al servidor (los que cobra Cloudflare a raz√
   for (const c of Q) c.ws.close();
   const R = await fullGame('codo a codo Bughouse 960', { variant: 'teams', teamRule: 'bughouse', layout: 'codo', c960: 'mixed' }, 13);
   for (const c of R) c.ws.close();
+  const S = await fullGame('1 contra 1 con reglas cl√°sicas', { variant: 'ffa', layout: 'duo', rules: 'classic' }, 17);
+  ok(S[0].lastState.rules === 'classic' && S[0].lastState.state.opts.rules === 'classic', '1 contra 1: la sala informa las reglas cl√°sicas');
+  for (const c of S) c.ws.close();
 
 
   return { fails, latency: lat };

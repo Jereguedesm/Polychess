@@ -51,6 +51,7 @@ export class Room extends DurableObject {
   }
 
   // ----- utilidades -----
+  seatList() { return this.room && this.room.opts.layout === 'duo' ? [0, 2] : [0, 1, 2, 3]; } // lugares que juegan
   sockets() { return this.ctx.getWebSockets(); }
   att(ws) { return ws.deserializeAttachment() || {}; }
   send(ws, msg) { try { ws.send(JSON.stringify(msg)); } catch (e) {} }
@@ -82,7 +83,7 @@ export class Room extends DurableObject {
     const seats = r.seats.map((s, q) => s && { token: s.token === token ? token : 'otro' + q, name: s.name, style: s.style, connected: conn.has(s.token) });
     const base = { code: r.code, seats, colors: r.colors, chat: this.visibleChat(token), admin: token === r.admin,
       variant: o.variant, teamRule: o.teamRule, showCheck: o.showCheck, allowPass: o.allowPass, passLimit: o.passLimit,
-      fog: o.fog, c960: o.c960, layout: o.layout || 'cross' };
+      fog: o.fog, c960: o.c960, layout: o.layout || 'cross', rules: o.rules || 'polychess' };
     return r.started ? { type: 'state', state: E.fogView(r.state, this.fogTeam(token)), ...base } : { type: 'lobby', ...base };
   }
   broadcast() {
@@ -91,7 +92,7 @@ export class Room extends DurableObject {
   newState() {
     const r = this.room, o = r.opts;
     const st = E.newGame(r.names.slice(), { variant: o.variant, teamRule: o.teamRule, showCheck: o.showCheck,
-      allowPass: o.allowPass, passLimit: o.passLimit, fog: o.variant === 'teams' && o.fog, c960: o.c960, layout: o.layout });
+      allowPass: o.allowPass, passLimit: o.passLimit, fog: o.variant === 'teams' && o.fog, c960: o.c960, layout: o.layout, rules: o.rules });
     st.colors = r.colors.slice();
     st.styles = r.seats.map(s => (s && STYLE_KEYS.includes(s.style)) ? s.style : 'clasico');
     return st;
@@ -117,7 +118,9 @@ export class Room extends DurableObject {
           opts: { variant, teamRule: o.teamRule === 'bughouse' ? 'bughouse' : 'refuerzo', showCheck: o.showCheck !== false,
                   allowPass: !!o.allowPass, passLimit: Number.isInteger(o.passLimit) && o.passLimit >= 1 && o.passLimit <= 10 ? o.passLimit : 3,
                   fog: variant === 'teams' && !!o.fog, c960: o.c960 === 'same' || o.c960 === 'mixed' ? o.c960 : null,
-                  layout: variant === 'teams' && o.layout === 'codo' ? 'codo' : 'cross' } };
+                  layout: o.layout === 'duo' ? 'duo' : variant === 'teams' && o.layout === 'codo' ? 'codo' : 'cross',
+                  rules: o.rules === 'classic' ? 'classic' : 'polychess' } };
+        if (this.room.opts.layout === 'duo') { this.room.opts.variant = 'ffa'; this.room.opts.fog = false; }
         await this.ctx.storage.setAlarm(Date.now() + ROOM_TTL_MS);
       } else if (!this.room) { this.send(ws, { type: 'nosuch' }); return; }
       // un mismo dispositivo (token) con una sola conexión: la anterior se cierra
@@ -138,7 +141,7 @@ export class Room extends DurableObject {
     const err = text => this.send(ws, { type: 'error', msg: text });
     let changed = false;
 
-    if (msg.type === 'claim' && !r.started && seat >= 0 && !r.seats[seat]) {
+    if (msg.type === 'claim' && !r.started && seat >= 0 && this.seatList().includes(seat) && !r.seats[seat]) {
       r.seats[seat] = { token, name: a.name, style: 'clasico' }; changed = true;
     } else if (msg.type === 'release' && !r.started && seat >= 0 && r.seats[seat] && r.seats[seat].token === token) {
       r.seats[seat] = null; changed = true;
@@ -153,7 +156,7 @@ export class Room extends DurableObject {
       if (r.chat.length > MAX_CHAT) r.chat.splice(0, r.chat.length - MAX_CHAT);
       changed = true;
     } else if (msg.type === 'start' && !r.started && token === r.admin) {
-      if (r.seats.some(s => !s)) { err('Faltan jugadores.'); return; }
+      if (this.seatList().some(q => !r.seats[q])) { err('Faltan jugadores.'); return; }
       r.started = true; r.state = this.newState(); changed = true;
     } else if (msg.type === 'again' && r.started && token === r.admin && E.isOver(r.state)) {
       r.state = this.newState(); changed = true;
