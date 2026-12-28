@@ -56,7 +56,7 @@ class FakePeer extends Emitter {
   destroy() { this.conns.forEach(c => c.close()); if (bus.get(this.id) === this) bus.delete(this.id); }
 }
 
-function openWindow(name, url = 'http://localhost/') {
+function openWindow(name, url = 'http://localhost/?servidor=') { // ?servidor= vacío: conexión directa (P2P), la que simula esta prueba
   const errors = [];
   const dom = new JSDOM(html, { runScripts: 'dangerously', pretendToBeVisual: true, url,
     beforeParse(w) { w.Peer = FakePeer; w.addEventListener('error', e => errors.push(e.message)); } });
@@ -83,7 +83,7 @@ function openWindow(name, url = 'http://localhost/') {
   ok(A.visible('lobby'), 'sala creada');
   const code = A.$('lobbyCode').textContent;
   ok(/^[A-Z2-9]{5}$/.test(code), 'código de 5 caracteres: ' + code);
-  ok(A.$('lobbyLink').textContent.endsWith('?sala=' + code), 'link para compartir con el código');
+  ok(A.$('lobbyLink').textContent.endsWith('?sala=' + code + '&servidor='), 'link para compartir con el código (y la conexión directa elegida)');
 
   // Tres invitados se unen
   for (const [P, n] of [[B, 'Beto'], [C, 'Caro'], [D, 'Dani']]) {
@@ -171,7 +171,7 @@ function openWindow(name, url = 'http://localhost/') {
   ok(Z.visible('online') && Z.$('onlineStatus').textContent.includes('ya empezó'), 'sala llena: aviso para quien llega tarde');
 
   // Link con el código
-  const L = openWindow('L', 'http://localhost/?sala=' + code);
+  const L = openWindow('L', 'http://localhost/?sala=' + code + '&servidor=');
   ok(L.visible('online') && L.$('codeInput').value === code, 'el link abre directo para unirse');
 
   // Código inexistente

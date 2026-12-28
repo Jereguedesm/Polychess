@@ -19,7 +19,7 @@ Desde ese momento, cada cambio que se suba a la carpeta `server/` de la rama `ma
 
 ## Conectar la página
 
-En `index.html`, poner la dirección en la constante `SERVER_URL`. Para probar sin tocar el código: abrir la página con `?servidor=https://polychess.<subdominio>.workers.dev` (queda guardado en ese navegador; `?servidor=` vacío lo borra).
+La dirección está en la constante `SERVER_URL` de `index.html` (hoy `https://polychess.jereguedesm.workers.dev`). Para usar otro servidor sin tocar el código: abrir la página con `?servidor=https://...`; con `?servidor=` vacío se usa la conexión directa entre dispositivos (P2P). El link de cada sala lleva ese parámetro cuando no es el servidor por defecto.
 
 ## Probar en local
 

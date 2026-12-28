@@ -1131,8 +1131,8 @@ const Engine = (() => {
   const PEERJS_URL = 'https://cdn.jsdelivr.net/npm/peerjs@1.5.5/dist/peerjs.min.js';
   const PEER_PREFIX = 'polychess-sala-';
   // Servidor de salas (Cloudflare Workers, carpeta server/ del repo). Vacío = conexión directa entre dispositivos (P2P).
-  // Se puede probar otro con ?servidor=https://... en la dirección (queda guardado en este navegador).
-  const SERVER_URL = '';
+  // Se puede usar otro con ?servidor=https://... en la dirección; ?servidor= vacío usa la conexión directa (P2P).
+  const SERVER_URL = 'https://polychess.jereguedesm.workers.dev';
   // Servidores para atravesar la red: STUN (descubren la dirección pública) y TURN (relevo cuando la conexión
   // directa no es posible, por ejemplo detrás de CGNAT). Open Relay es un TURN público de prueba sin garantía.
   const ICE_SERVERS = [
@@ -1957,8 +1957,7 @@ const Engine = (() => {
   // Quien crea la sala queda como administrador (empieza la partida y la revancha).
   function serverUrl() {
     const q = new URLSearchParams(location.search).get('servidor');
-    if (q !== null) { prefs.server = q.trim(); savePrefs(); }
-    const u = (prefs.server || SERVER_URL || '').trim().replace(/\/+$/, '');
+    const u = (q !== null ? q : SERVER_URL).trim().replace(/\/+$/, '');
     return /^https?:\/\//.test(u) ? u : '';
   }
   function serverClose() {
@@ -2324,7 +2323,7 @@ const Engine = (() => {
     u.search = '?sala=' + net.code; u.hash = '';
     // si el servidor no es el de la página (se eligió con ?servidor=), el link lo lleva para que los demás entren al mismo
     const srv = serverUrl();
-    if (srv && srv !== SERVER_URL.replace(/\/+$/, '')) u.searchParams.set('servidor', srv);
+    if (srv !== SERVER_URL.replace(/\/+$/, '')) u.searchParams.set('servidor', srv);
     return u.toString();
   }
   function showLobby() {

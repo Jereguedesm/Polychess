@@ -211,5 +211,6 @@ click(d.getElementById('btnWizOnline'));
 ok(!d.getElementById('createBox').classList.contains('hidden'), 'desde el asistente se puede crear la sala en línea');
 click(d.getElementById('btnOnlineBack'));
 ok(!d.getElementById('wizard').classList.contains('hidden') && pane(5).classList.contains('on'), 'Volver desde la sala nueva regresa al asistente');
+ok(/const SERVER_URL = 'https:\/\/polychess\.jereguedesm\.workers\.dev'/.test(html), 'la página usa el servidor de salas desplegado por defecto');
 ok(errors.length === 0, 'sin errores de JavaScript ' + JSON.stringify(errors));
 console.log(fails ? fails + ' FALLAS' : 'Todo OK'); process.exit(fails ? 1 : 0);

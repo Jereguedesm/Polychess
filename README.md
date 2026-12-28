@@ -99,6 +99,7 @@ Las reglas configurables están al principio del bloque `Engine` en `index.html`
 - v7.1: servidor de salas propio (Cloudflare Workers + Durable Objects, carpeta `server/`): la partida vive en el servidor, que valida las jugadas y aplica la niebla; reconexión automática; quien crea la sala puede irse sin cortar la partida. La conexión directa (P2P) queda como respaldo hasta que el servidor esté desplegado.
 - v7.2: inicio con tres partidas rápidas y asistente de partida en cinco pasos (jugadores, equipos, modo y detalles, ejércitos, jugar).
 - v7.3: modo 2 contra 2 codo a codo en tablero de 16×14 (local y en línea, con Refuerzo, Bughouse, 960 y niebla); el motor admite más de un tablero.
+- v7.4: la página usa el servidor desplegado (polychess.jereguedesm.workers.dev); `?servidor=` vacío vuelve a la conexión directa. Prueba automática del servidor en `prueba.html`.
 
 ## Decisiones
 

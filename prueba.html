@@ -30,9 +30,11 @@
 <script>
 (async () => {
   const $ = id => document.getElementById(id);
+  // Dirección: la de ?servidor= o, si no está, la que usa la página (SERVER_URL en index.html).
   const q = new URLSearchParams(location.search).get('servidor');
-  let saved = ''; try { saved = (JSON.parse(localStorage.getItem('polychess_prefs') || '{}').server) || ''; } catch (e) {}
-  $('srv').value = (q || saved || '').trim();
+  let def = '';
+  try { const m = (await (await fetch('index.html', { cache: 'no-store' })).text()).match(/const SERVER_URL = '([^']*)'/); def = m ? m[1] : ''; } catch (e) {}
+  $('srv').value = (q || def || '').trim();
   let lines = [];
   const out = (text, cls) => { lines.push(text); const d = document.createElement('div'); if (cls) d.className = cls; d.textContent = text; $('out').appendChild(d); };
   $('copy').onclick = async () => { try { await navigator.clipboard.writeText(lines.join('\n')); $('copy').textContent = 'Copiado'; } catch (e) { $('copy').textContent = 'Seleccionalo a mano'; } };
