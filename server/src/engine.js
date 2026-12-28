@@ -1,0 +1,542 @@
+// ARCHIVO GENERADO por tools/build-engine.js a partir de index.html. No editar a mano.
+// Lógica del juego, sin interfaz. Coordenadas: fila r (0 = arriba) y columna c (0 = izquierda).
+const Engine = (() => {
+  const N = 14;
+
+  // --- Decisiones de diseño abiertas (fáciles de cambiar) ---
+  // Coronación: cantidad de casillas que el peón tiene que avanzar desde su fila de fondo.
+  // 13 = primera fila del ejército de enfrente. 7 = línea central (variante de las versiones online de 4 jugadores).
+  const PROMO_PROGRESS = 13;
+  // Captura al paso: 'round' = vale hasta que el dueño del peón vuelva a mover;
+  // 'next' = solo para el jugador que mueve inmediatamente después (como en el ajedrez de dos).
+  const EP_WINDOW = 'round';
+  // Orden del fondo, de izquierda a derecha desde el punto de vista de Blanco (índice 3 = dama, 4 = rey).
+  const ORDER = ['R','N','B','Q','K','B','N','R'];
+  // Enroque estando en jaque: true = permitido, siempre que el rey no pase por una casilla atacada
+  // ni llegue a una atacada (regla de Polychess). false = como en el ajedrez de dos.
+  const CASTLE_IN_CHECK = true;
+  // Modo 2 contra 2: equipo de cada posición y los dos duelos. Abajo y derecha contra izquierda y arriba, así
+  // cada equipo tiene a uno que abre su duelo y a otro que responde (orden de turnos: equipo 1, 2, 2, 1).
+  const TEAM_OF = [0, 1, 1, 0];
+  const DUELS = [[0, 2], [1, 3]];
+  // Si con la regla de refuerzo cada equipo gana un duelo: 'draw' = empate (decisión abierta).
+  const SPLIT_RESULT = 'draw';
+  // Captura del rey (regla de Polychess): no hay restricción de jaque. Se puede dejar el propio rey atacado y se
+  // pierde cuando lo capturan. Quien no tiene ninguna jugada pasa el turno. false = jaque y mate clásicos.
+  const KING_CAPTURE = true;
+
+  const PLAYERS = [
+    { name: 'Blanco',   fwd: [-1, 0] },  // abajo, avanza hacia arriba
+    { name: 'Azul',     fwd: [ 0, 1] },  // izquierda, avanza hacia la derecha
+    { name: 'Negro',    fwd: [ 1, 0] },  // arriba, avanza hacia abajo
+    { name: 'Rojo',     fwd: [ 0,-1] },  // derecha, avanza hacia la izquierda
+  ];
+  const NAMES = { K:'Rey', Q:'Dama', R:'Torre', B:'Alfil', N:'Caballo', P:'Peón' };
+  const nm = (state, q) => (state.names && state.names[q]) || PLAYERS[q].name;
+  // Valor material para las estadísticas (el rey no suma material).
+  const VALUE = { P: 1, N: 3, B: 3, R: 5, Q: 9, K: 0 };
+  const blankStats = () => [0, 1, 2, 3].map(() => ({ moves: 0, caps: 0, capValue: 0, lost: 0, lostValue: 0,
+    checksGiven: 0, checksRecv: 0, promos: 0, kingsTaken: 0 }));
+
+  const valid = (r, c) => r >= 0 && r < N && c >= 0 && c < N && !((r < 3 || r > 10) && (c < 3 || c > 10));
+  const id = (r, c) => r * N + c;
+  const perp = p => { const f = PLAYERS[p].fwd; return [Math.abs(f[1]), Math.abs(f[0])]; };
+
+  // Casilla de origen: i = 0..7 a lo largo del fondo, depth = 0 (fondo) o 1 (peones).
+  function home(p, i, depth) {
+    switch (p) {
+      case 0: return [13 - depth, 3 + i];
+      case 1: return [3 + i, depth];
+      case 2: return [depth, 3 + i];
+      case 3: return [3 + i, 13 - depth];
+    }
+  }
+  // Cuánto avanzó una casilla respecto del fondo propio.
+  function progress(p, r, c) {
+    switch (p) { case 0: return 13 - r; case 1: return c; case 2: return r; case 3: return 13 - c; }
+  }
+  // Zona de origen (para colorear el tablero).
+  function homeZone(r, c) {
+    if (r >= 12 && c >= 3 && c <= 10) return 0;
+    if (c <= 1 && r >= 3 && r <= 10) return 1;
+    if (r <= 1 && c >= 3 && c <= 10) return 2;
+    if (c >= 12 && r >= 3 && r <= 10) return 3;
+    return -1;
+  }
+
+  // Posición en el fondo propio (0..7) de una casilla de la primera fila.
+  const rankIdx = (p, r, c) => (p === 0 || p === 2) ? c - 3 : r - 3;
+  // Ajedrez 960: alfiles en casillas de distinto color (índices de distinta paridad), rey entre las torres.
+  function setup960(rand) {
+    rand = rand || Math.random;
+    const o = new Array(8).fill(null);
+    const pick = list => list[Math.floor(rand() * list.length)];
+    const free = () => o.map((x, i) => x ? -1 : i).filter(i => i >= 0);
+    o[pick([0, 2, 4, 6])] = 'B';
+    o[pick([1, 3, 5, 7])] = 'B';
+    o[pick(free())] = 'Q';
+    o[pick(free())] = 'N';
+    o[pick(free())] = 'N';
+    const rest = free();
+    o[rest[0]] = 'R'; o[rest[1]] = 'K'; o[rest[2]] = 'R';
+    return o;
+  }
+  const valid960 = o => Array.isArray(o) && o.length === 8 &&
+    ['K', 'Q', 'R', 'R', 'B', 'B', 'N', 'N'].sort().join() === o.slice().sort().join() &&
+    o.indexOf('B') % 2 !== o.lastIndexOf('B') % 2 && o.indexOf('R') < o.indexOf('K') && o.indexOf('K') < o.lastIndexOf('R');
+
+  // opts: { variant: 'ffa' | 'teams', teamRule: 'refuerzo' | 'bughouse', c960: null | 'same' | 'mixed', setup: [4 órdenes] }
+  function newGame(names, opts) {
+    opts = opts || {};
+    const board = new Array(N * N).fill(null);
+    const c960 = opts.c960 === 'same' || opts.c960 === 'mixed' ? opts.c960 : null;
+    let setup;
+    if (Array.isArray(opts.setup) && opts.setup.length === 4 && opts.setup.every(valid960)) setup = opts.setup.map(o => o.slice());
+    else if (c960 === 'same') { const o = setup960(opts.rand); setup = [o, o, o, o].map(x => x.slice()); }
+    else if (c960 === 'mixed') setup = [0, 1, 2, 3].map(() => setup960(opts.rand));
+    else setup = [0, 1, 2, 3].map(() => ORDER.slice());
+    for (let p = 0; p < 4; p++) {
+      for (let i = 0; i < 8; i++) {
+        const [r, c] = home(p, i, 0);
+        board[id(r, c)] = { p, t: setup[p][i], m: false };
+        const [pr, pc] = home(p, i, 1);
+        board[id(pr, pc)] = { p, t: 'P', m: false };
+      }
+    }
+    return { board, turn: 0, alive: [true, true, true, true], out: [null, null, null, null],
+             ep: [null, null, null, null], last: null, winner: null, log: [], moveNo: 0,
+             names: (names || PLAYERS.map(x => x.name)).slice(), stats: blankStats(), elimOrder: [],
+             variant: opts.variant === 'teams' ? 'teams' : 'ffa',
+             teams: opts.variant === 'teams' ? TEAM_OF.slice() : null,
+             teamRule: opts.variant === 'teams' ? (opts.teamRule === 'bughouse' ? 'bughouse' : 'refuerzo') : null,
+             duels: opts.variant === 'teams' ? DUELS.map(([a, b]) => ({ a, b, result: null })) : null,
+             awaitQueen: null, over: false, winTeam: null,
+             opts: { fog: opts.variant === 'teams' && !!opts.fog,
+                     showCheck: opts.showCheck !== false && !(opts.variant === 'teams' && opts.fog), allowPass: !!opts.allowPass,
+                     passLimit: Number.isInteger(opts.passLimit) && opts.passLimit >= 0 ? opts.passLimit : 3, c960 },
+             setup,
+             passesUsed: [0, 0, 0, 0], passStreak: 0 };
+  }
+
+  const KN = [[1,2],[2,1],[-1,2],[-2,1],[1,-2],[2,-1],[-1,-2],[-2,-1]];
+  const KG = [[1,0],[-1,0],[0,1],[0,-1],[1,1],[1,-1],[-1,1],[-1,-1]];
+  const ORTH = [[1,0],[-1,0],[0,1],[0,-1]];
+  const DIAG = [[1,1],[1,-1],[-1,1],[-1,-1]];
+
+  // ¿El jugador q ataca la casilla (r,c) en este tablero?
+  function attackedBy(board, r, c, q) {
+    for (const [dr, dc] of KN) {
+      const rr = r + dr, cc = c + dc;
+      if (valid(rr, cc)) { const x = board[id(rr, cc)]; if (x && x.p === q && x.t === 'N') return true; }
+    }
+    for (const [dr, dc] of KG) {
+      const rr = r + dr, cc = c + dc;
+      if (valid(rr, cc)) { const x = board[id(rr, cc)]; if (x && x.p === q && x.t === 'K') return true; }
+    }
+    for (const [dirs, types] of [[ORTH, 'RQ'], [DIAG, 'BQ']]) {
+      for (const [dr, dc] of dirs) {
+        let rr = r + dr, cc = c + dc;
+        while (valid(rr, cc)) {
+          const x = board[id(rr, cc)];
+          if (x) { if (x.p === q && types.includes(x.t)) return true; break; }
+          rr += dr; cc += dc;
+        }
+      }
+    }
+    const f = PLAYERS[q].fwd, pp = perp(q);
+    for (const s of [1, -1]) {
+      const rr = r - f[0] - s * pp[0], cc = c - f[1] - s * pp[1];
+      if (valid(rr, cc)) { const x = board[id(rr, cc)]; if (x && x.p === q && x.t === 'P') return true; }
+    }
+    return false;
+  }
+  // ¿Algún rival vivo de "defender" ataca (r,c)? Las piezas grises (eliminadas) no atacan.
+  // teams (opcional): en el modo 2 contra 2, el compañero no ataca.
+  function isAttacked(board, alive, r, c, defender, teams) {
+    for (let q = 0; q < 4; q++) {
+      if (q === defender || !alive[q] || (teams && teams[q] === teams[defender])) continue;
+      if (attackedBy(board, r, c, q)) return true;
+    }
+    return false;
+  }
+  function kingPos(board, p) {
+    for (let i = 0; i < N * N; i++) { const x = board[i]; if (x && x.p === p && x.t === 'K') return [Math.floor(i / N), i % N]; }
+    return null;
+  }
+  function inCheck(state, p) {
+    const k = kingPos(state.board, p);
+    return !!k && isAttacked(state.board, state.alive, k[0], k[1], p, state.teams);
+  }
+
+  // Jugadas sin verificar el jaque propio.
+  function pseudoMoves(state, r, c) {
+    const board = state.board, pc = board[id(r, c)];
+    if (!pc) return [];
+    const p = pc.p, out = [];
+    const foe = x => x.p !== p && !(state.teams && state.teams[x.p] === state.teams[p]); // al compañero no se lo captura
+    const canLand = (rr, cc) => valid(rr, cc) && (!board[id(rr, cc)] || foe(board[id(rr, cc)]));
+    const add = (rr, cc, extra) => out.push(Object.assign({ fr: r, fc: c, tr: rr, tc: cc, cap: !!board[id(rr, cc)] }, extra || {}));
+
+    if (pc.t === 'N' || pc.t === 'K') {
+      for (const [dr, dc] of (pc.t === 'N' ? KN : KG)) if (canLand(r + dr, c + dc)) add(r + dr, c + dc);
+    }
+    if ('RBQ'.includes(pc.t)) {
+      const dirs = pc.t === 'R' ? ORTH : pc.t === 'B' ? DIAG : ORTH.concat(DIAG);
+      for (const [dr, dc] of dirs) {
+        let rr = r + dr, cc = c + dc;
+        while (valid(rr, cc)) {
+          const x = board[id(rr, cc)];
+          if (!x) add(rr, cc);
+          else { if (foe(x)) add(rr, cc); break; }
+          rr += dr; cc += dc;
+        }
+      }
+    }
+    if (pc.t === 'P') {
+      const f = PLAYERS[p].fwd, pp = perp(p);
+      const promo = (rr, cc) => progress(p, rr, cc) >= PROMO_PROGRESS;
+      const r1 = r + f[0], c1 = c + f[1];
+      if (valid(r1, c1) && !board[id(r1, c1)]) {
+        add(r1, c1, { promo: promo(r1, c1) });
+        const r2 = r1 + f[0], c2 = c1 + f[1];
+        if (!pc.m && valid(r2, c2) && !board[id(r2, c2)]) add(r2, c2, { dbl: true, promo: promo(r2, c2) });
+      }
+      for (const s of [1, -1]) {
+        const rr = r1 + s * pp[0], cc = c1 + s * pp[1];
+        if (!valid(rr, cc)) continue;
+        const x = board[id(rr, cc)];
+        if (x && foe(x)) add(rr, cc, { promo: promo(rr, cc) });
+        else if (!x) {
+          for (let q = 0; q < 4; q++) {
+            const e = state.ep[q];
+            if (q === p || !e || e.r !== rr || e.c !== cc || (state.teams && state.teams[q] === state.teams[p])) continue;
+            const victim = board[id(e.pr, e.pc)];
+            if (victim && victim.p === q && victim.t === 'P') {
+              add(rr, cc, { ep: { r: e.pr, c: e.pc }, cap: true, promo: promo(rr, cc) });
+            }
+          }
+        }
+      }
+    }
+    return out;
+  }
+
+  // Tablero resultante de una jugada (copia superficial; no modifica el original).
+  function simulate(board, mv) {
+    const b = board.slice();
+    if (mv.castle) { // rey y torre salen y entran a la vez (en 960 pueden cruzarse o quedarse)
+      const k = b[id(mv.fr, mv.fc)], rook = b[id(mv.castle.fr, mv.castle.fc)];
+      const kt = mv.kto || [mv.tr, mv.tc];
+      b[id(mv.fr, mv.fc)] = null; b[id(mv.castle.fr, mv.castle.fc)] = null;
+      b[id(kt[0], kt[1])] = k; b[id(mv.castle.tr, mv.castle.tc)] = rook;
+      return b;
+    }
+    b[id(mv.tr, mv.tc)] = b[id(mv.fr, mv.fc)];
+    b[id(mv.fr, mv.fc)] = null;
+    if (mv.ep) b[id(mv.ep.r, mv.ep.c)] = null;
+    return b;
+  }
+
+  function legalMoves(state, r, c) {
+    const pc = state.board[id(r, c)];
+    if (!pc || !state.alive[pc.p]) return [];
+    const p = pc.p;
+    let moves = pseudoMoves(state, r, c);
+
+    // Enroque (regla general de Chess960, que en la posición clásica coincide con la de siempre): rey y torre sin
+    // mover; hacia el lado de índice alto el rey termina en el índice 6 y la torre en el 5, hacia el bajo en 2 y 3.
+    // Todas las casillas que recorren deben estar libres (salvo ellos dos) y el rey no puede pasar ni llegar a una
+    // casilla atacada. Con CASTLE_IN_CHECK se puede enrocar estando en jaque. En la posición clásica se marca la
+    // casilla de llegada del rey; en 960 se enroca tocando la propia torre.
+    if (pc.t === 'K' && !pc.m && progress(p, r, c) === 0 && (CASTLE_IN_CHECK || !isAttacked(state.board, state.alive, r, c, p, state.teams))) {
+      const ki = rankIdx(p, r, c), is960 = !!(state.opts && state.opts.c960);
+      for (let ri = 0; ri < 8; ri++) {
+        if (ri === ki) continue;
+        const [rr, rc] = home(p, ri, 0), x = state.board[id(rr, rc)];
+        if (!x || x.p !== p || x.t !== 'R' || x.m) continue;
+        const kd = ri > ki ? 6 : 2, rd = ri > ki ? 5 : 3;
+        const lo = Math.min(ki, ri, kd, rd), hi = Math.max(ki, ri, kd, rd);
+        let ok = true;
+        for (let j = lo; j <= hi && ok; j++) if (j !== ki && j !== ri && state.board[id(...home(p, j, 0))]) ok = false;
+        if (!ok) continue;
+        const b2 = state.board.slice(); b2[id(r, c)] = null; b2[id(rr, rc)] = null;
+        const path = [];
+        if (kd === ki) path.push(ki);
+        else for (let j = ki + Math.sign(kd - ki); ; j += Math.sign(kd - ki)) { path.push(j); if (j === kd) break; }
+        if (path.some(j => { const [a, b] = home(p, j, 0); return isAttacked(b2, state.alive, a, b, p, state.teams); })) continue;
+        const kto = home(p, kd, 0), rto = home(p, rd, 0);
+        const target = is960 ? [rr, rc] : kto;
+        moves.push({ fr: r, fc: c, tr: target[0], tc: target[1], cap: false, kto,
+                     castle: { fr: rr, fc: rc, tr: rto[0], tc: rto[1] } });
+      }
+    }
+    if (KING_CAPTURE) return moves;
+    return moves.filter(mv => {
+      const b = simulate(state.board, mv);
+      const k = kingPos(b, p);
+      return k && !isAttacked(b, state.alive, k[0], k[1], p, state.teams);
+    });
+  }
+
+  function allLegal(state, p) {
+    const res = [];
+    for (let i = 0; i < N * N; i++) {
+      const x = state.board[i];
+      if (x && x.p === p) res.push(...legalMoves(state, Math.floor(i / N), i % N));
+    }
+    return res;
+  }
+  const hasLegal = (state, p) => {
+    for (let i = 0; i < N * N; i++) {
+      const x = state.board[i];
+      if (x && x.p === p && legalMoves(state, Math.floor(i / N), i % N).length) return true;
+    }
+    return false;
+  };
+
+  // Registro de jugadas. by = jugador que la hizo (-1 = público); sirve para la niebla de guerra.
+  function addLog(state, text, by) {
+    state.log.push(text);
+    (state.logBy = state.logBy || []).length = state.log.length - 1;
+    state.logBy.push(by === undefined ? -1 : by);
+  }
+
+  function eliminate(state, q, reason) {
+    if (!state.alive[q]) return;
+    state.alive[q] = false;
+    state.out[q] = reason;
+    state.ep[q] = null;
+    (state.elimOrder = state.elimOrder || []).push(q);
+    addLog(state, `${nm(state, q)} queda eliminado (${reason}).`);
+  }
+
+  // ----- Modo 2 contra 2 -----
+  const partner = q => [0, 1, 2, 3].find(x => x !== q && TEAM_OF[x] === TEAM_OF[q]);
+  const isOver = state => state.winner !== null || !!state.over;
+  function removeArmy(state, q) {
+    for (let i = 0; i < N * N; i++) if (state.board[i] && state.board[i].p === q) state.board[i] = null;
+    state.alive[q] = false; state.ep[q] = null;
+  }
+  // Termina el duelo de "loser". how: 'jaque mate' | 'rey capturado' | 'ahogado'.
+  function resolveDuel(state, loser, how) {
+    const duel = state.duels.find(d => d.a === loser || d.b === loser);
+    if (!duel || duel.result !== null) return;
+    const w = duel.a === loser ? duel.b : duel.a;
+    const draw = how === 'ahogado';
+    duel.result = draw ? 'draw' : w;
+    duel.how = how;
+    addLog(state, draw ? `Duelo ${nm(state, duel.a)}–${nm(state, duel.b)}: empate por ahogado.`
+                        : `${nm(state, w)} gana su duelo contra ${nm(state, loser)} (${how}).`);
+    state.out[loser] = draw ? 'duelo empatado (ahogado)' : `perdió el duelo (${how})`;
+    state.out[w] = draw ? 'duelo empatado (ahogado)' : 'ganó su duelo';
+    (state.elimOrder = state.elimOrder || []).push(loser, w);
+    if (state.teamRule === 'bughouse' && !draw) {
+      state.over = true; state.winTeam = TEAM_OF[w];
+      addLog(state, `Gana el equipo de ${nm(state, w)} y ${nm(state, partner(w))}.`);
+      return;
+    }
+    removeArmy(state, loser); removeArmy(state, w);
+    const m = partner(w);
+    if (!draw && state.teamRule === 'refuerzo' && state.alive[m] && queenSquares(state, m).length) {
+      state.awaitQueen = m;
+      addLog(state, `${nm(state, m)} recibe una dama de refuerzo.`);
+    }
+    if (state.duels.every(d => d.result !== null)) finishTeams(state);
+  }
+  function finishTeams(state) {
+    const wins = [0, 0];
+    state.duels.forEach(d => { if (d.result !== 'draw' && d.result !== null) wins[TEAM_OF[d.result]]++; });
+    state.over = true;
+    if (wins[0] !== wins[1]) state.winTeam = wins[0] > wins[1] ? 0 : 1;
+    else state.winTeam = null; // SPLIT_RESULT === 'draw'
+    const tm = [0, 1, 2, 3].filter(q => TEAM_OF[q] === state.winTeam);
+    addLog(state, state.winTeam === null ? 'Empate.' : `Gana el equipo ${nm(state, tm[0])} y ${nm(state, tm[1])}.`);
+  }
+  // Casillas libres de la primera fila donde se puede poner la dama de refuerzo.
+  function queenSquares(state, q) {
+    const out = [];
+    for (let i = 0; i < 8; i++) { const [r, c] = home(q, i, 0); if (!state.board[id(r, c)]) out.push([r, c]); }
+    return out;
+  }
+  function placeQueen(prev, r, c) {
+    if (prev.awaitQueen === null || prev.awaitQueen === undefined) return null;
+    const q = prev.awaitQueen;
+    if (!queenSquares(prev, q).some(([rr, cc]) => rr === r && cc === c)) return null;
+    const state = JSON.parse(JSON.stringify(prev));
+    state.board[id(r, c)] = { p: q, t: 'Q', m: true };
+    state.awaitQueen = null;
+    state.passStreak = 0;
+    addLog(state, `${nm(state, q)} coloca la dama de refuerzo.`);
+    state.last = { fr: r, fc: c, tr: r, tc: c };
+    advanceTurn(state);
+    return state;
+  }
+
+  function advanceTurn(state) {
+    for (let guard = 0; guard < 12; guard++) {
+      if (isOver(state) || (state.awaitQueen !== null && state.awaitQueen !== undefined)) return;
+      const aliveList = [0, 1, 2, 3].filter(q => state.alive[q]);
+      if (!state.teams && aliveList.length <= 1) { state.winner = aliveList.length ? aliveList[0] : null; return; }
+      if (state.teams && !aliveList.length) { finishTeams(state); return; }
+      let n = state.turn;
+      do { n = (n + 1) % 4; } while (!state.alive[n]);
+      state.turn = n;
+      if (EP_WINDOW === 'round') state.ep[n] = null; // vuelve a mover: su peón ya no se puede tomar al paso
+      if (hasLegal(state, n)) return;
+      if (KING_CAPTURE) {
+        // Sin jugadas posibles: pasa el turno. Si nadie puede mover, la partida termina.
+        addLog(state, `${nm(state, n)} no tiene jugadas y pasa.`, -1);
+        state.passStreak = (state.passStreak || 0) + 1;
+        if (state.passStreak >= Math.min(STALL_PASSES, aliveList.length)) { endStall(state); return; }
+        continue;
+      }
+      if (state.teams) resolveDuel(state, n, inCheck(state, n) ? 'jaque mate' : 'ahogado');
+      else eliminate(state, n, inCheck(state, n) ? 'jaque mate' : 'ahogado');
+    }
+  }
+
+  // Pases seguidos (de dos jugadores consecutivos) que terminan la partida en empate.
+  // En 2 contra 2, los duelos que seguían quedan empatados.
+  const STALL_PASSES = 2;
+  function endStall(state) {
+    addLog(state, 'Dos pases seguidos: la partida termina.', -1);
+    if (state.teams) {
+      state.duels.forEach(d => { if (d.result === null) { d.result = 'draw'; d.how = 'nadie movió'; } });
+      finishTeams(state);
+    } else { state.over = true; addLog(state, 'Empate.', -1); }
+  }
+  const passLeft = (state, p) => {
+    const o = state.opts || {};
+    if (!o.allowPass) return 0;
+    return o.passLimit === 0 ? Infinity : Math.max(0, o.passLimit - ((state.passesUsed || [])[p] || 0));
+  };
+  // Nunca dos pases seguidos del mismo jugador: después de pasar, en su próximo turno tiene que mover.
+  const canPass = (state, p) => !isOver(state) && state.turn === p && state.alive[p] &&
+    (state.awaitQueen === null || state.awaitQueen === undefined) && passLeft(state, p) > 0 &&
+    !(state.justPassed && state.justPassed[p]);
+  // Pasar el turno a propósito (si quien creó la partida lo permite).
+  function passTurn(prev) {
+    const p = prev.turn;
+    if (!canPass(prev, p)) return null;
+    const state = JSON.parse(JSON.stringify(prev));
+    state.passesUsed = state.passesUsed || [0, 0, 0, 0];
+    state.passesUsed[p]++;
+    state.justPassed = state.justPassed || [false, false, false, false];
+    state.justPassed[p] = true;
+    addLog(state, `${nm(state, p)} pasa el turno.`, -1);
+    state.passStreak = (state.passStreak || 0) + 1;
+    const aliveCount = [0, 1, 2, 3].filter(q => state.alive[q]).length;
+    if (state.passStreak >= Math.min(STALL_PASSES, aliveCount)) { endStall(state); return state; }
+    advanceTurn(state);
+    return state;
+  }
+
+  // ----- Niebla de guerra (2 contra 2 en línea) -----
+  // Un equipo ve sus piezas y las casillas a las que esas piezas pueden moverse o atacar.
+  function visibleSquares(state, team) {
+    const vis = new Array(N * N).fill(0);
+    for (let i = 0; i < N * N; i++) {
+      const x = state.board[i];
+      if (!x || !state.alive[x.p] || TEAM_OF[x.p] !== team) continue;
+      const r = Math.floor(i / N), c = i % N;
+      vis[i] = 1;
+      for (const m of pseudoMoves(state, r, c)) vis[id(m.tr, m.tc)] = 1;
+      if (x.t === 'P') {
+        const f = PLAYERS[x.p].fwd, pp = perp(x.p);
+        for (const s of [1, -1]) { const rr = r + f[0] + s * pp[0], cc = c + f[1] + s * pp[1]; if (valid(rr, cc)) vis[id(rr, cc)] = 1; }
+      }
+    }
+    return vis;
+  }
+  // Lo que puede ver un equipo: tablero tapado, registro y última jugada filtrados, sin estadísticas hasta el final.
+  function fogView(state, team) {
+    if (!state.opts || !state.opts.fog || isOver(state)) return state;
+    const v = JSON.parse(JSON.stringify(state));
+    const vis = team === 0 || team === 1 ? visibleSquares(state, team) : new Array(N * N).fill(0);
+    v.board = v.board.map((x, i) => vis[i] ? x : null);
+    v.vis = vis.join('');
+    const by = state.logBy || [];
+    const keep = state.log.map((_, i) => by[i] === undefined || by[i] === -1 || TEAM_OF[by[i]] === team);
+    v.log = state.log.filter((_, i) => keep[i]);
+    v.logBy = by.filter((_, i) => keep[i]);
+    if (v.last && !vis[id(v.last.tr, v.last.tc)]) v.last = null;
+    v.ep = v.ep.map(e => e && vis[id(e.pr, e.pc)] ? e : null);
+    v.stats = null;
+    v.fogTeam = team;
+    return v;
+  }
+
+  // Aplica una jugada legal y devuelve el estado nuevo (no modifica el anterior).
+  function applyMove(prev, mv, promoType) {
+    const state = JSON.parse(JSON.stringify(prev));
+    const b = state.board, pc = b[id(mv.fr, mv.fc)], p = pc.p;
+    let captured = mv.castle ? null : b[id(mv.tr, mv.tc)];
+    if (mv.castle) {
+      const rook = b[id(mv.castle.fr, mv.castle.fc)], kt = mv.kto || [mv.tr, mv.tc];
+      b[id(mv.fr, mv.fc)] = null; b[id(mv.castle.fr, mv.castle.fc)] = null;
+      b[id(kt[0], kt[1])] = pc; b[id(mv.castle.tr, mv.castle.tc)] = rook; rook.m = true;
+    } else {
+      if (mv.ep) { captured = b[id(mv.ep.r, mv.ep.c)]; b[id(mv.ep.r, mv.ep.c)] = null; }
+      b[id(mv.tr, mv.tc)] = pc;
+      b[id(mv.fr, mv.fc)] = null;
+    }
+    pc.m = true;
+    if (mv.promo) b[id(mv.tr, mv.tc)] = { p, t: promoType || 'Q', m: true };
+
+    if (EP_WINDOW === 'next') state.ep = [null, null, null, null];
+    state.ep[p] = null;
+    if (mv.dbl) state.ep[p] = { r: (mv.fr + mv.tr) / 2, c: (mv.fc + mv.tc) / 2, pr: mv.tr, pc: mv.tc };
+
+    let txt = `${nm(state, p)}: ${NAMES[pc.t]}`;
+    if (mv.castle) txt = `${nm(state, p)}: enroque`;
+    if (captured) txt += ` captura ${NAMES[captured.t]} ${state.alive[captured.p] ? 'de ' + nm(state, captured.p) : 'gris'}`;
+    if (mv.ep) txt += ' al paso';
+    if (mv.promo) txt += `, corona ${NAMES[promoType || 'Q']}`;
+    addLog(state, txt + '.', p);
+
+    // Estadísticas
+    if (!state.stats) state.stats = blankStats();
+    const st = state.stats;
+    st[p].moves++;
+    if (mv.promo) st[p].promos++;
+    if (captured) {
+      st[p].caps++; st[p].capValue += VALUE[captured.t];
+      st[captured.p].lost++; st[captured.p].lostValue += VALUE[captured.t];
+      if (captured.t === 'K') st[p].kingsTaken++;
+    }
+
+    if (captured && captured.t === 'K' && state.alive[captured.p]) {
+      if (state.teams) resolveDuel(state, captured.p, 'rey capturado');
+      else eliminate(state, captured.p, 'rey capturado');
+    }
+
+    // Jaques que da quien movió (directos o descubiertos por su propia jugada)
+    for (let q = 0; q < 4; q++) {
+      if (q === p || !state.alive[q] || (state.teams && state.teams[q] === state.teams[p])) continue;
+      const k = kingPos(b, q);
+      if (k && attackedBy(b, k[0], k[1], p)) { st[p].checksGiven++; st[q].checksRecv++; }
+    }
+
+    const lt = mv.castle && mv.kto ? mv.kto : [mv.tr, mv.tc];
+    state.last = { fr: mv.fr, fc: mv.fc, tr: lt[0], tc: lt[1] };
+    state.moveNo++;
+    state.passStreak = 0;
+    if (state.justPassed) state.justPassed[p] = false;
+    advanceTurn(state);
+    return state;
+  }
+
+  // Puesto final de cada jugador: 1 = ganador, después en orden inverso de eliminación.
+  function standings(state) {
+    const order = (state.elimOrder || []).slice();
+    const place = [null, null, null, null];
+    if (state.winner !== null) place[state.winner] = 1;
+    order.forEach((q, i) => { place[q] = 4 - i; });
+    return place;
+  }
+
+  return { N, PLAYERS, setup960, valid960, ORDER, NAMES, PROMO_PROGRESS, KING_CAPTURE, nm, fogView, visibleSquares, passTurn, canPass, passLeft, VALUE, standings, isOver, placeQueen, queenSquares, partner, TEAM_OF, valid, id, homeZone, newGame, legalMoves, allLegal,
+           applyMove, inCheck, kingPos, isAttacked, advanceTurn };
+})();
+
+export default Engine;

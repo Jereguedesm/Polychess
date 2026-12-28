@@ -1,0 +1,83 @@
+// Prueba de la página con el servidor de salas real (wrangler dev local) y cuatro ventanas simuladas.
+// Uso: (en server/) npx wrangler dev --port 8787   y después
+//      JSDOM_PATH=... node tests/online_server_test.js index.html [http://127.0.0.1:8787]
+const fs = require('fs');
+const { JSDOM } = require(process.env.JSDOM_PATH || 'jsdom');
+const html = fs.readFileSync(process.argv[2], 'utf8');
+const SERVER = process.argv[3] || 'http://127.0.0.1:8787';
+let fails = 0;
+const ok = (c, m) => { console.log((c ? 'ok  : ' : 'FAIL: ') + m); if (!c) fails++; };
+const tick = (ms = 30) => new Promise(r => setTimeout(r, ms));
+async function until(pred, ms = 4000) { const t0 = Date.now(); while (Date.now() - t0 < ms) { if (pred()) return true; await tick(15); } return false; }
+
+function openWindow(name) {
+  const errors = [];
+  const dom = new JSDOM(html, { runScripts: 'dangerously', pretendToBeVisual: true, url: 'http://localhost/?servidor=' + encodeURIComponent(SERVER),
+    beforeParse(w) { w.Peer = function () { throw new Error('no debería usar P2P'); }; w.addEventListener('error', e => errors.push(e.message)); } });
+  const w = dom.window, d = w.document;
+  const click = el => el.dispatchEvent(new w.MouseEvent('click', { bubbles: true }));
+  return { name, w, d, errors, click, $: id => d.getElementById(id),
+    sq: (r, c) => d.querySelectorAll('#board .sq')[r * 14 + c],
+    visible: id => !d.getElementById(id).classList.contains('hidden'),
+    pc: () => w.__polychess,
+    move(fr, fc, tr, tc) { click(this.sq(fr, fc)); click(this.sq(tr, tc)); },
+    close() { try { w.__polychess.net.ws && w.__polychess.net.ws.close(); } catch (e) {} w.close(); } };
+}
+
+(async () => {
+  const [A, B, C, D] = ['A', 'B', 'C', 'D'].map(openWindow);
+  A.click(A.$('btnOnline'));
+  A.click(A.d.querySelector('#variantOnline [data-m="refuerzo"]'));
+  A.click(A.d.querySelector('#variantOnline [data-s="same"]'));
+  const fg = A.d.querySelector('#variantOnline .o-fog'); fg.checked = true; fg.dispatchEvent(new A.w.Event('change'));
+  A.$('nameInput').value = 'Ana'; A.click(A.$('btnCreate'));
+  ok(await until(() => A.visible('lobby') && A.$('lobbyCode').textContent.length === 5), 'sala creada en el servidor');
+  const code = A.$('lobbyCode').textContent;
+  ok(!A.$('btnLobbyStart').classList.contains('hidden') && A.pc().net.isAdmin && A.pc().mode === 'guest', 'quien crea la sala la administra (botón Empezar)');
+  ok(A.$('lobbyVariant').textContent.includes('Refuerzo') && A.$('lobbyVariant').textContent.includes('niebla') && A.$('lobbyVariant').textContent.includes('960'), 'la sala muestra modo, niebla y 960');
+  for (const [P, n] of [[B, 'Beto'], [C, 'Caro'], [D, 'Dani']]) {
+    P.click(P.$('btnOnline')); P.$('nameInput').value = n; P.$('codeInput').value = code.toLowerCase(); P.click(P.$('btnJoin'));
+  }
+  ok(await until(() => [B, C, D].every(P => P.visible('lobby') && P.$('lobbyCode').textContent === code)), 'los otros tres entran con el código');
+  ok([B, C, D].every(P => P.$('btnLobbyStart').classList.contains('hidden')), 'solo el administrador ve Empezar');
+  const claim = (P, q) => P.click(P.d.querySelector(`.seatbtn[data-q="${q}"][data-a="claim"]`));
+  for (const [P, q] of [[A, 0], [B, 1], [C, 2], [D, 3]]) { claim(P, q); await until(() => P.pc().net.seats[q]); }
+  ok(await until(() => !A.$('btnLobbyStart').disabled), 'con los cuatro lugares tomados se puede empezar');
+  // estilo desde la galería
+  B.click(B.d.querySelector('.seatstylepick[data-q="1"]')); B.click(B.d.querySelector('#styleList .styleopt[data-style="insignias"]'));
+  ok(await until(() => A.$('seats').textContent.includes('Insignias')), 'el estilo elegido en la galería llega a todos');
+  A.click(A.$('btnLobbyStart'));
+  ok(await until(() => [A, B, C, D].every(P => P.visible('game'))), 'la partida empieza en los cuatro dispositivos');
+  const st = A.pc().state;
+  ok(st.teams && st.opts.fog && st.opts.c960 === 'same' && st.vis, 'partida 2 contra 2, con niebla y 960');
+  ok(st.board.filter(Boolean).length < 64 && A.pc().state.fogTeam === 0 && B.pc().state.fogTeam === 1, 'cada equipo ve su propio tablero tapado');
+  // jugada de Blanco por la interfaz
+  A.move(12, 7, 10, 7);
+  ok(await until(() => [A, B, C, D].every(P => P.pc().state.moveNo === 1)), 'la jugada de Blanco llega a todos');
+  ok(B.$('turnWho').textContent.includes('te toca'), 'Azul ve que le toca');
+  // Azul intenta mover una pieza ajena: no pasa nada
+  B.click(B.sq(12, 6)); ok(!B.sq(12, 6).classList.contains('sel'), 'no se puede tocar una pieza ajena');
+  // chat de equipo (Blanco y Rojo)
+  A.$('chatInput').value = 'secreto'; A.$('chatInput').dispatchEvent(new A.w.KeyboardEvent('keydown', { key: 'Enter', ctrlKey: true, bubbles: true }));
+  ok(await until(() => D.$('chatLog').textContent.includes('secreto')) && !B.$('chatLog').textContent.includes('secreto'), 'chat de equipo solo para el compañero');
+  // corte y reconexión automática de Caro
+  C.pc().net.ws.close();
+  ok(await until(() => A.$('banner').textContent.includes('se desconectó')), 'los demás ven a Negro desconectado');
+  ok(await until(() => C.pc().net.ws && C.pc().net.ws.readyState === 1 && !C.pc().net.hostLost, 6000), 'Caro se reconecta sola');
+  ok(await until(() => A.$('banner').classList.contains('hidden')), 'al volver, el aviso desaparece');
+  // Azul juega después de la reconexión
+  const bm = B.pc().state; const E = B.w.eval('Engine');
+  const mv = E.allLegal(bm, 1).find(m => !m.castle);
+  B.move(mv.fr, mv.fc, mv.tr, mv.tc);
+  ok(await until(() => [A, B, C, D].every(P => P.pc().state.moveNo === 2)), 'la partida sigue después de la reconexión');
+  // quien crea la sala se va: la partida sigue para los demás
+  A.close();
+  await tick(200);
+  const cm = C.pc().state, mvc = E.allLegal(cm, 2).find(m => !m.castle);
+  C.move(mvc.fr, mvc.fc, mvc.tr, mvc.tc);
+  ok(await until(() => [B, C, D].every(P => P.pc().state.moveNo === 3)), 'si se va quien creó la sala, la partida sigue (vive en el servidor)');
+  ok([B, C, D].every(P => P.errors.length === 0), 'sin errores de JavaScript ' + JSON.stringify([B, C, D].map(P => P.errors)));
+  [B, C, D].forEach(P => P.close());
+  console.log(fails ? `\n${fails} FALLAS` : '\nTodo OK');
+  process.exit(fails ? 1 : 0);
+})().catch(e => { console.error(e); process.exit(1); });

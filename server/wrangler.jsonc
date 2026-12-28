@@ -1,0 +1,12 @@
+// Configuración del servidor de salas de Polychess (Cloudflare Workers + Durable Objects, plan gratuito).
+{
+  "name": "polychess",
+  "main": "src/index.js",
+  "compatibility_date": "2025-11-01",
+  "durable_objects": {
+    "bindings": [{ "name": "ROOMS", "class_name": "Room" }]
+  },
+  // En el plan gratuito solo hay Durable Objects con almacenamiento SQLite.
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Room"] }],
+  "observability": { "enabled": true }
+}

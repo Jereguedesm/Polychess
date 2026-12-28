@@ -96,6 +96,7 @@ Las reglas configurables están al principio del bloque `Engine` en `index.html`
 - v6.3: parejas del 2 contra 2 más parejas: Blanco y Rojo contra Azul y Negro.
 - v6.4: arrastrar piezas con mouse o dedo (además de tocar y tocar); galería de estilos con las seis piezas de cada uno en el color del ejército; tres estilos nuevos dibujados en SVG (geométrico, insignias, píxel).
 - v7.0: menú por pasos (jugadores, modo de juego, posición inicial); ajedrez 960 con el mismo sorteo para todos o uno distinto por jugador, con enroque 960.
+- v7.1: servidor de salas propio (Cloudflare Workers + Durable Objects, carpeta `server/`): la partida vive en el servidor, que valida las jugadas y aplica la niebla; reconexión automática; quien crea la sala puede irse sin cortar la partida. La conexión directa (P2P) queda como respaldo hasta que el servidor esté desplegado.
 
 ## Decisiones
 
@@ -107,4 +108,9 @@ El registro de decisiones de diseño, con fecha y motivo, está en [DECISIONES.m
 node tests/engine_test.js index.html
 npm install jsdom && node tests/dom_test.js index.html
 node tests/online_test.js index.html
+# servidor (con `npx wrangler dev --port 8787` corriendo en server/):
+node tests/server_test.js
+node tests/online_server_test.js index.html
 ```
+
+El motor del servidor (`server/src/engine.js`) se genera desde `index.html` con `node tools/build-engine.js`; `tests/server_test.js` falla si quedó desactualizado.
