@@ -2,6 +2,7 @@
 // El Durable Object es la autoridad de la partida: valida cada jugada con el mismo motor que el navegador
 // (server/src/engine.js, copiado de index.html) y le manda a cada dispositivo solo lo que puede ver.
 // Usa la API de hibernación de WebSockets: mientras nadie mueve, la sala no consume cómputo.
+const SERVER_VERSION = '8.1'; // se informa en /health para saber qué versión está desplegada
 import { DurableObject } from 'cloudflare:workers';
 import E from './engine.js';
 
@@ -17,7 +18,7 @@ const json = (obj, status = 200) => new Response(JSON.stringify(obj), {
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
-    if (url.pathname === '/' || url.pathname === '/health') return json({ ok: true, service: 'polychess' });
+    if (url.pathname === '/' || url.pathname === '/health') return json({ ok: true, service: 'polychess', version: SERVER_VERSION });
     const m = url.pathname.match(/^\/ws\/([A-Za-z0-9]+)$/);
     if (m) {
       if (request.headers.get('Upgrade') !== 'websocket') return json({ error: 'Se esperaba un WebSocket.' }, 426);

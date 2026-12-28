@@ -21,7 +21,7 @@
 <body>
 <main>
   <h1>Prueba automática de pantallas</h1>
-  <p>Abre el juego en ventanas del tamaño de PC, tableta y teléfono comunes, y comprueba que el inicio entra sin barra de desplazamiento y que los tableros de 2, 3 y 4 jugadores y codo a codo se ven completos. Tarda unos segundos. No usa datos tuyos.</p>
+  <p>Abre el juego en ventanas del tamaño de PC, tableta y teléfono comunes, y comprueba que el inicio entra sin barra de desplazamiento y que los tableros de 2, 3 y 4 jugadores y codo a codo se ven completos, también con el chat y los botones de una sala en línea. Desde la v8.1 además mide el tamaño: en vertical el tablero va arriba y ocupa al menos el 92% del ancho; acostado, al menos el 85% del espacio que le deja el panel; el escudo con Inicio se ve y las coordenadas miden al menos 8 px. Tarda unos segundos. No usa datos tuyos.</p>
   <button id="go">Probar</button><button class="sec" id="copy">Copiar resultado</button>
   <div id="sum"></div>
   <div id="out"></div>
@@ -42,6 +42,23 @@
   });
   // ¿El documento entra sin desplazamiento?
   const fits = (win) => { const de = win.document.documentElement; return de.scrollHeight <= win.innerHeight + 1 && de.scrollWidth <= win.innerWidth + 1; };
+  // Medidas (v8.1): en vertical el tablero va primero y ocupa casi todo el ancho; acostado ocupa casi todo el alto
+  // o el ancho que le deja el panel. El escudo con Inicio queda a la vista y las coordenadas se pueden leer.
+  const measure = (win) => {
+    const d = win.document, W = win.innerWidth, H = win.innerHeight, b = d.getElementById('board').getBoundingClientRect(), p = d.getElementById('panel').getBoundingClientRect();
+    const home = d.querySelector('#panel .homebadge').getBoundingClientRect(), bad = [];
+    if (W <= H) {
+      if (b.width < .92 * W) bad.push(`el tablero ocupa ${Math.round(100 * b.width / W)}% del ancho (mínimo 92%)`);
+      if (b.top > p.top) bad.push('el panel está arriba del tablero');
+    } else {
+      const fr = Math.max(b.height / H, b.width / Math.max(1, W - p.width - 40));
+      if (fr < .85) bad.push(`el tablero ocupa ${Math.round(100 * fr)}% del espacio que tiene (mínimo 85%)`);
+    }
+    if (!(home.height > 0 && home.top >= -1 && home.bottom <= H + 1)) bad.push('el escudo con Inicio no se ve');
+    const co = d.querySelector('#board .co b, #board .tco');
+    if (co) { const fs = parseFloat(win.getComputedStyle(co).fontSize); if (fs < 8) bad.push(`coordenadas de ${fs}px (mínimo 8)`); }
+    return bad;
+  };
   const boardIn = (win) => { const r = win.document.getElementById('board').getBoundingClientRect(); return r.width > 0 && r.top >= -1 && r.left >= -1 && r.bottom <= win.innerHeight + 1 && r.right <= win.innerWidth + 1 ? null : `tablero ${Math.round(r.left)},${Math.round(r.top)} a ${Math.round(r.right)},${Math.round(r.bottom)}`; };
   $('go').onclick = async () => {
     $('out').textContent = ''; lines = []; fails = 0; $('sum').textContent = 'Probando…'; $('go').disabled = true;
@@ -58,12 +75,20 @@
           ['4 jugadores', () => { d.getElementById('btnWizard').click(); d.getElementById('mode4').click(); d.querySelector('#teamMenu [data-t="ffa"]').click(); d.getElementById('btnStart').click(); }],
           ['codo a codo', () => { d.getElementById('btnWizard').click(); d.getElementById('mode4').click(); d.querySelector('#teamMenu [data-t="codo"]').click(); d.getElementById('btnStart').click(); }],
         ];
-        for (const [g, start] of games) {
+        for (const [g, start] of games) for (const room of [false, true]) {
           d.getElementById('menu').classList.contains('hidden') && d.getElementById('btnMenu').click();
           start(); await wait(250);
-          const bad = boardIn(win);
-          ok(!bad && fits(win), `${name} (${w}×${h}): ${g}, tablero completo y sin desplazamiento${bad ? ' (' + bad + ')' : ''}`);
+          if (room) { // como en una sala en línea: con chat y con los botones de la partida a la vista
+            d.getElementById('chat').classList.remove('hidden');
+            ['btnResign', 'btnDrawOffer', 'btnViewL', 'btnView180', 'btnViewR', 'btnRotate'].forEach(id => d.getElementById(id).classList.remove('hidden'));
+            win.dispatchEvent(new win.Event('resize')); await wait(120);
+          }
+          const bad = boardIn(win), m = measure(win), what = `${name} (${w}×${h}): ${g}${room ? ' con chat y botones de sala' : ''}`;
+          ok(!bad && fits(win), `${what}, tablero completo y sin desplazamiento${bad ? ' (' + bad + ')' : ''}`);
+          ok(!m.length, `${what}, tamaño del tablero${m.length ? ': ' + m.join('; ') : ' OK'}`);
+          if (room) d.getElementById('chat').classList.add('hidden');
           d.getElementById('btnMenu').click(); await wait(50);
+          const cf = d.getElementById('confirmOverlay'); if (cf && !cf.classList.contains('hidden')) { const y = cf.querySelector('.btn.primary, button'); y && y.click(); await wait(30); }
         }
         f.remove();
       }

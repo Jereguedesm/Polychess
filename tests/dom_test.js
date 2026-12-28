@@ -358,5 +358,11 @@ ok(d.documentElement.style.getPropertyValue('--dark') === '#8ca2ad' && JSON.pars
 }
 click(th.find(b => b.dataset.theme === 'verde'));
 ok(/const SERVER_URL = 'https:\/\/polychess\.jereguedesm\.workers\.dev'/.test(html), 'la página usa el servidor de salas desplegado por defecto');
+{ // teléfono vertical: el tablero manda el ancho (el panel va abajo y se desplaza solo)
+  const pc = w.__polychess; Object.defineProperty(w, 'innerWidth', { value: 412, configurable: true }); Object.defineProperty(w, 'innerHeight', { value: 915, configurable: true });
+  w.dispatchEvent(new w.Event('resize'));
+  const cell = parseFloat(d.documentElement.style.getPropertyValue('--cell')), Wd = pc.state.layout === 'tri' || pc.state.layout === 'codo' ? 16 : pc.state.layout === 'duo' ? 8 : 14;
+  ok(cell * Wd >= .92 * 412, `teléfono 412×915: el tablero ocupa ${Math.round(100 * cell * Wd / 412)}% del ancho (${pc.state.layout}, casilla ${cell} px)`);
+  ok(/#boardWrap\{order:0\}/.test(html) && /#panel\{order:1;flex:1 1 auto;min-height:0/.test(html), 'en vertical el tablero va primero y el panel se desplaza por dentro'); }
 ok(errors.length === 0, 'sin errores de JavaScript ' + JSON.stringify(errors));
 console.log(fails ? fails + ' FALLAS' : 'Todo OK'); process.exit(fails ? 1 : 0);

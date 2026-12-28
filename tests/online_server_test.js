@@ -100,6 +100,28 @@ function openWindow(name) {
   A4.click(A4.d.querySelectorAll('#board .sq')[12 * 16 + 4]); A4.click(A4.d.querySelectorAll('#board .sq')[10 * 16 + 4]);
   ok(await until(() => [A4, B4, C4, D4].every(P => P.pc().state.moveNo === 1)), 'la primera jugada llega a todos');
   ok([A4, B4, C4, D4].every(P => P.errors.length === 0), 'sin errores de JavaScript en codo a codo');
+  // Dos dispositivos con dos lugares cada uno, como en la prueba de Jere del 28/12: cada uno mueve solo en sus turnos, por la interfaz
+  { const [P1, P2] = ['P1', 'P2'].map(openWindow);
+    P1.click(P1.$('btnWizard')); P1.click(P1.d.querySelector('#teamMenu [data-t="codo"]'));
+    P1.click(P1.$('btnWizOnline')); P1.$('nameInput').value = 'Jereguedesm'; P1.click(P1.$('btnCreate'));
+    await until(() => P1.visible('lobby') && P1.$('lobbyCode').textContent.length === 5);
+    P2.click(P2.$('btnOnline')); P2.$('codeInput').value = P1.$('lobbyCode').textContent; P2.click(P2.$('btnJoin'));
+    await until(() => P2.visible('lobby'));
+    for (const [P, q] of [[P1, 0], [P1, 1], [P2, 2], [P2, 3]]) { P.click(P.d.querySelector(`.seatbtn[data-q="${q}"][data-a="claim"]`)); await until(() => P.pc().net.seats[q]); }
+    await until(() => !P1.$('btnLobbyStart').disabled); P1.click(P1.$('btnLobbyStart'));
+    await until(() => P1.visible('game') && P2.visible('game'));
+    const cells = P => P.d.querySelectorAll('#board .sq');
+    let mine = 0, blocked = 0;
+    for (let k = 0; k < 8; k++) {
+      const st = P1.pc().state, t = st.turn, owner = t < 2 ? P1 : P2, other = owner === P1 ? P2 : P1;
+      const mv = owner.pc().E.allLegal(owner.pc().state, t).filter(m => !m.cap && !m.castle)[k];
+      other.click(cells(other)[mv.fr * 16 + mv.fc]); if (!cells(other)[mv.fr * 16 + mv.fc].classList.contains('sel')) blocked++;
+      owner.click(cells(owner)[mv.fr * 16 + mv.fc]); owner.click(cells(owner)[mv.tr * 16 + mv.tc]);
+      if (await until(() => [P1, P2].every(X => X.pc().state.moveNo === st.moveNo + 1))) mine++;
+    }
+    ok(mine === 8 && blocked === 8, `dos dispositivos con dos lugares cada uno: cada uno mueve en sus turnos y no puede tocar las piezas del otro (${mine}/8, ${blocked}/8)`);
+    ok(P2.$('board').style.transform.includes('rotate(180deg)'), 'el que tiene Negro y Rojo ve su lado abajo');
+    P1.close(); P2.close(); }
   [A4, B4, C4, D4].forEach(P => P.close());
   // Sala de 1 contra 1 (partida rápida clásica, en línea)
   const [A5, B5] = ['A5', 'B5'].map(openWindow);

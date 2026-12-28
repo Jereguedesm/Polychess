@@ -177,11 +177,12 @@
   .sq{width:var(--cell);height:var(--cell);position:relative;display:flex;align-items:center;justify-content:center;
     user-select:none}
   .sq.void{background:transparent}
-  .co{position:absolute;inset:0;pointer-events:none;z-index:3;font:700 calc(var(--cell)*.21)/1 system-ui,-apple-system,"Segoe UI",sans-serif}
+  .appver{font-size:11px;color:var(--muted);opacity:.7;margin-top:2px}
+  .co{position:absolute;inset:0;pointer-events:none;z-index:3;font:700 clamp(8px,calc(var(--cell)*.24),14px)/1 system-ui,-apple-system,"Segoe UI",sans-serif}
   .co b{position:absolute;font-weight:700}
   .co .cb{right:.2em;bottom:.15em}
   .co .cl{left:.2em;top:.15em}
-  .tco{position:absolute;pointer-events:none;z-index:3;font:700 calc(var(--cell)*.2)/1 system-ui,-apple-system,"Segoe UI",sans-serif}
+  .tco{position:absolute;pointer-events:none;z-index:3;font:700 clamp(8px,calc(var(--cell)*.22),14px)/1 system-ui,-apple-system,"Segoe UI",sans-serif}
   .sq.light .co,.sq.light .tco{color:var(--dark)}
   .sq.dark .co,.sq.dark .tco{color:var(--light)}
   body.nocoords .co,body.nocoords .tco{display:none}
@@ -347,16 +348,30 @@
   .actions .iconbtn{flex:0 0 auto;width:52px;display:flex;align-items:center;justify-content:center;color:#7d8490}
   .actions .iconbtn.on{color:var(--accent);background:#3b3a33}
 
-  /* Celular: panel arriba, tablero abajo */
+  /* Celular vertical: tablero arriba a todo el ancho; debajo, un panel compacto que se desplaza solo */
   @media (max-aspect-ratio: 1/1){
-    #game{flex-direction:column;justify-content:flex-start;gap:8px;padding:6px}
-    #panel{flex:0 0 auto;max-width:none;width:100%;order:-1}
-    .players{display:flex;flex-wrap:wrap;padding:4px}
-    .pl{flex:1 1 45%;padding:6px 8px;font-size:14px}
-    .turn{padding:8px 12px;display:flex;align-items:center;justify-content:space-between}
-    .turn .who{font-size:20px;margin-top:0}
+    #game{flex-direction:column;justify-content:flex-start;gap:6px;padding:6px}
+    #boardWrap{order:0}
+    #panel{order:1;flex:1 1 auto;min-height:0;max-width:none;width:100%;gap:6px;overflow:auto}
+    #panel .homebadge{padding:0 8px 0 0;margin:0}
+    #panel .homebadge img{width:24px;height:24px}
+    #panel .homebadge b{font-size:13px;letter-spacing:1.5px}
+    #panel .homebadge small{font-size:11px}
+    .players{display:flex;flex-wrap:wrap;padding:3px;gap:2px}
+    .pl{flex:1 1 45%;min-width:0;padding:4px 6px;font-size:13px;gap:6px}
+    .pl .name{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+    .pl .name .team{display:none}
+    .pl .st{font-size:11px;white-space:nowrap}
+    .pl .dot{width:12px;height:12px}
+    .turn{padding:6px 10px;display:flex;align-items:center;justify-content:space-between}
+    .turn .lbl{font-size:11px}
+    .turn .who{font-size:16px;margin-top:0;gap:8px}
     .log{display:none}
-    .actions .btn{padding:9px;font-size:14px}
+    .chat{padding:4px 10px}
+    .actions{gap:6px}
+    .actions .btn{padding:7px 6px;font-size:13px}
+    .actions.view .vbtn{padding:5px 8px;font-size:12px}
+    .drawbox{padding:6px 10px;font-size:13px}
   }
 
   /* Celular acostado o pantallas bajas: panel compacto al costado */
@@ -401,6 +416,7 @@
       <div>
         <h1 class="wordmark">Poly<span>chess</span></h1>
         <div class="sub">Ajedrez sin límites.</div>
+        <div class="appver" id="appVersion">v8.1</div>
       </div>
     </header>
 
@@ -2592,9 +2608,8 @@ const Engine = (() => {
     const bw = GEO.layout === 'tri' ? 16 : GEO.W, bh = GEO.layout === 'tri' ? 14 : GEO.H; // en codo a codo solo se gira 180°; el hexágono girado 120° ocupa el mismo lugar
     const narrow = window.innerWidth <= window.innerHeight;
     let size;
-    if (narrow) {
-      const panelH = $('panel').getBoundingClientRect().height || 150;
-      size = Math.min((window.innerWidth - 16) / bw, (window.innerHeight - panelH - 32) / bh);
+    if (narrow) { // el tablero va arriba y manda el ancho; al panel le quedan al menos ~170 px y se desplaza por dentro
+      size = Math.min((window.innerWidth - 12) / bw, (window.innerHeight - 170) / bh);
     } else {
       const panelW = ($('panel').getBoundingClientRect().width || 280) + 40;
       size = Math.min((window.innerWidth - panelW) / bw, (window.innerHeight - 28) / bh); // 8 px de margen arriba y abajo, y un poco de aire

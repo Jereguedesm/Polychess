@@ -31,7 +31,8 @@ let sent = 0; // mensajes entrantes al servidor (los que cobra Cloudflare a raz�
   
   const tag = Math.random().toString(36).slice(2, 6); // tokens únicos por corrida
   const h = await (await fetch(BASE + '/health')).json();
-  ok(h.ok === true, 'el servidor responde /health');
+  ok(h.ok === true, `el servidor responde /health (versión ${h.version || 'anterior a la 8.1'})`);
+  ok(h.version === '8.1', 'el servidor desplegado tiene la última versión del código (8.1); si falla, Cloudflare no tomó el último cambio del repositorio');
   ok((await fetch(BASE + '/ws/AB')).status === 426, 'sin WebSocket responde 426');
 
   // Sala inexistente
@@ -159,6 +160,29 @@ let sent = 0; // mensajes entrantes al servidor (los que cobra Cloudflare a raz�
   for (const c of T3) c.ws.close();
 
 
+  // ---------- Dos dispositivos con dos lugares cada uno (como la prueba de Jere del 28/12): solo mueve el dueño del turno ----------
+  {
+    const CD = code(), P1 = await client(CD, 'tP1'+tag, 'Creador'), P2 = await client(CD, 'tP2'+tag, 'Telefono');
+    P1.send({ type: 'create', token: P1.token, name: P1.name, opts: { variant: 'teams', teamRule: 'refuerzo', layout: 'codo' } });
+    await P1.wait(m => m.type === 'lobby'); P2.send({ type: 'hello', token: P2.token, name: P2.name }); await P2.wait(m => m.type === 'lobby');
+    P1.send({ type: 'claim', seat: 0 }); P1.send({ type: 'claim', seat: 1 }); P2.send({ type: 'claim', seat: 2 }); P2.send({ type: 'claim', seat: 3 });
+    await until(() => P1.last && P1.last.seats && P1.last.seats.every(Boolean));
+    P1.send({ type: 'start' });
+    await until(() => P1.lastState && P2.lastState);
+    let good = 0, rejected = 0, wrongAccepted = 0;
+    for (let k = 0; k < 8; k++) {
+      const st = P1.lastState.state, t = st.turn, owner = t < 2 ? P1 : P2, other = owner === P1 ? P2 : P1;
+      const mv = E.allLegal(st, t).find(m => !m.cap && !m.castle && !m.promo);
+      other.clear(); other.send({ type: 'move', mv: { fr: mv.fr, fc: mv.fc, tr: mv.tr, tc: mv.tc } });
+      if (await other.wait(m => m.type === 'error' && m.msg.includes('turno'), 3000)) rejected++;
+      if (P1.lastState.state.moveNo !== st.moveNo) wrongAccepted++;
+      owner.send({ type: 'move', mv: { fr: mv.fr, fc: mv.fc, tr: mv.tr, tc: mv.tc } });
+      if (await until(() => P1.lastState.state.moveNo === st.moveNo + 1 && P2.lastState.state.moveNo === st.moveNo + 1)) good++;
+    }
+    ok(good === 8 && rejected === 8 && wrongAccepted === 0, `dos dispositivos con dos lugares cada uno: cada uno mueve solo en sus turnos (${good}/8 jugadas del dueño, ${rejected}/8 intentos ajenos rechazados)`);
+    ok(P1.lastState.seats.filter(x => x && x.token === P1.token).length === 2 && P2.lastState.seats.filter(x => x && x.token === P2.token).length === 2, 'cada dispositivo se reconoce dueño de sus dos lugares');
+    P1.ws.close(); P2.ws.close();
+  }
   return { fails, latency: lat };
 }
 if (typeof module !== 'undefined' && module.exports) module.exports = { runSuite };
