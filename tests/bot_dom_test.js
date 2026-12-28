@@ -89,10 +89,15 @@ const until = async (f, ms = 20000) => { const t = Date.now(); while (Date.now()
   ok(A.$('anaSum').textContent.includes('Errores graves') && /Precisión/.test(A.$('anaSum').textContent), 'resumen por jugador con errores y precisión');
   ok(A.d.querySelectorAll('#evalGraph path').length === 1 && A.d.querySelectorAll('#evalGraph circle').length >= 1, 'gráfico de evaluación con el error grave marcado');
   A.click(moves[2]);
-  ok(A.$('anaInfo').textContent.includes('Error grave') && A.$('anaInfo').textContent.includes('Mejor era'), `explicación de la jugada: ${A.$('anaInfo').textContent.slice(0, 120)}`);
+  ok(/^[+−](\d+\.\d|M\d+)$/.test(A.$('anaInfo').textContent.trim()), `debajo solo la evaluación, sin texto (Jere): "${A.$('anaInfo').textContent.trim()}"`);
   ok(A.d.querySelectorAll('#miniBoard .sq').length === 64 && A.d.querySelectorAll('#miniBoard .pc').length === 32 && A.d.querySelectorAll('#miniArrow line').length === 1, 'tablero chico de la posición con la flecha de la mejor jugada');
   A.click(A.$('btnAnaPrev')); A.click(A.$('btnAnaPrev'));
   ok(A.d.querySelector('#moveList .cur') === null || A.d.querySelector('#moveList .cur').dataset.ply === '1', 'flechas para recorrer la partida');
+  const key = k => A.d.dispatchEvent(new A.w.KeyboardEvent('keydown', { key: k, bubbles: true }));
+  key('End'); ok(A.d.querySelector('#moveList .cur').dataset.ply === '4' && A.$('btnAnaNext').disabled, 'teclado: Fin va a la última posición y desactiva ▶');
+  key('ArrowLeft'); ok(A.d.querySelector('#moveList .cur').dataset.ply === '3', 'teclado: ← retrocede una jugada');
+  A.click(A.$('btnAnaFirst')); ok(A.d.querySelector('#moveList .cur') === null && A.$('btnAnaPrev').disabled, '⏮ vuelve a la posición inicial');
+  ok(!A.d.querySelector('#anaOverlay .btn') && A.d.querySelectorAll('#anaOverlay .navbtn').length === 4, 'botones chicos: ⏮ ◀ ▶ ⏭ y ✕ para cerrar');
   A.click(A.$('btnAnaClose'));
   ok(A.$('anaOverlay').classList.contains('hidden') && !A.$('winOverlay').classList.contains('hidden'), 'cerrar el análisis vuelve al resultado');
   ok(A.errors.length === 0 && Q.errors.length === 0, 'sin errores de JavaScript en el análisis');

@@ -32,7 +32,7 @@ let sent = 0; // mensajes entrantes al servidor (los que cobra Cloudflare a raz�
   const tag = Math.random().toString(36).slice(2, 6); // tokens únicos por corrida
   const h = await (await fetch(BASE + '/health')).json();
   ok(h.ok === true, `el servidor responde /health (versión ${h.version || 'anterior a la 8.1'})`);
-  ok(h.version === '8.1', 'el servidor desplegado tiene la última versión del código (8.1); si falla, Cloudflare no tomó el último cambio del repositorio');
+  ok(h.version === '8.2', 'el servidor desplegado tiene la última versión del código (8.2); si falla, Cloudflare no tomó el último cambio del repositorio');
   ok((await fetch(BASE + '/ws/AB')).status === 426, 'sin WebSocket responde 426');
 
   // Sala inexistente
@@ -103,7 +103,7 @@ let sent = 0; // mensajes entrantes al servidor (los que cobra Cloudflare a raz�
     await P[0].wait(m => m.type === 'lobby');
     for (let q = 1; q < 4; q++) P[q].send({ type: 'hello', token: 'g' + q + label + tag, name: 'J' + q });
     await until(() => P.every(c => c.last && c.last.type === 'lobby'));
-    const need = opts.layout === 'duo' ? [0, 2] : opts.layout === 'tri' ? [0, 1, 2] : [0, 1, 2, 3];
+    const need = E.geo(opts.layout || 'cross').players;
     P.forEach((c, q) => c.send({ type: 'claim', seat: q })); await until(() => need.every(q => P[0].last.seats[q]));
     if (opts.layout === 'tri') { await settle(); ok(!P[0].last.seats[3], `${label}: de a 3 no se puede tomar un cuarto lugar`); }
     if (opts.layout === 'duo') { await settle(); ok(!P[0].last.seats[1] && !P[0].last.seats[3], `${label}: en 1 contra 1 solo se pueden tomar los lugares de abajo y arriba`); }
@@ -111,14 +111,14 @@ let sent = 0; // mensajes entrantes al servidor (los que cobra Cloudflare a raz�
     await until(() => P.every(c => c.lastState));
     let seed = seedStart; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
     let plies = 0, st = P[0].lastState.state;
-    const sizeOk = st.board.length === (opts.layout === 'codo' ? 224 : opts.layout === 'duo' ? 64 : opts.layout === 'tri' ? 96 : 196);
+    const sizeOk = st.board.length === E.geo(opts.layout || 'cross').size;
     while (!E.isOver(st) && plies < 800) {
       const awaiting = st.awaitQueen !== null && st.awaitQueen !== undefined;
       const q = awaiting ? st.awaitQueen : st.turn;
       const n0 = st.moveNo, log0 = st.log.length;
       if (awaiting) { const [r, c] = E.queenSquares(st, q)[0]; P[q].send({ type: 'queen', r, c }); }
       else {
-        const W = st.board.length === 224 ? 16 : st.board.length === 64 || st.board.length === 96 ? 8 : 14;
+        const W = E.geo(st).W;
         const ms = E.allLegal(st, q);
         const kc = ms.filter(m => m.cap && st.board[m.tr * W + m.tc] && st.board[m.tr * W + m.tc].t === 'K');
         const caps = ms.filter(m => m.cap);
@@ -158,6 +158,12 @@ let sent = 0; // mensajes entrantes al servidor (los que cobra Cloudflare a raz�
   const T3 = await fullGame('de a 3 en el hexágono', { variant: 'ffa', layout: 'tri' }, 19);
   ok(T3[0].lastState.state.layout === 'tri' && T3[0].lastState.state.players.length === 3, 'de a 3: la sala usa el hexágono con tres jugadores');
   for (const c of T3) c.ws.close();
+  for (const [n, sd] of [[2, 23], [3, 29], [4, 31]]) {
+    const C = await fullGame(`circular de ${n}`, { variant: 'teams', layout: 'circ' + n, rules: 'classic' }, sd);
+    const s1 = C[0].lastState.state;
+    ok(s1.layout === 'circ' + n && s1.players.length === n && s1.variant === 'ffa' && s1.opts.rules === 'polychess', `circular de ${n}: la sala usa el tablero circular, todos contra todos y reglas de Polychess (aunque se pidan otras)`);
+    for (const c of C) c.ws.close();
+  }
 
 
   // ---------- Dos dispositivos con dos lugares cada uno (como la prueba de Jere del 28/12): solo mueve el dueño del turno ----------

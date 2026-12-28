@@ -243,12 +243,12 @@ click(d.getElementById('btnMenu')); click(d.getElementById('btnWizard')); click(
 ok(vbtn('[data-rules="polychess"]').classList.contains('selected'), 'en 4 jugadores las reglas por defecto son las de Polychess');
 // 3 jugadores en el hexágono (asistente)
 click(d.getElementById('btnMenu')); click(d.getElementById('btnWizard')); click(d.getElementById('mode3'));
-ok(d.getElementById('mode3').classList.contains('selected') && d.getElementById('teamMenu').textContent.includes('Cada uno por su cuenta'), '3 jugadores: equipos = cada uno por su cuenta');
+ok(d.getElementById('mode3').classList.contains('selected') && d.getElementById('teamMenu').textContent.includes('Hexágono') && d.getElementById('teamMenu').textContent.includes('Tablero circular'), '3 jugadores: hexágono o tablero circular');
 ok(vbtn('[data-rules="polychess"]').classList.contains('selected'), '3 jugadores: reglas de Polychess por defecto');
 ok(d.querySelector('#gameOptsMenu .o-check') && vbtn('[data-s="same"]').textContent.includes('los tres') && !d.getElementById('optRotateRow').classList.contains('hidden'), '3 jugadores: opciones de Polychess, "los tres" y giro disponible');
 ok(d.querySelectorAll('#colorRows .crow').length === 3 && d.getElementById('colorRows').textContent.includes('Arriba a la izquierda'), 'ejércitos: los tres que juegan');
 click(d.querySelector('#wizSteps [data-step="5"]'));
-ok(d.getElementById('wizSummary').textContent.includes('3 jugadores') && d.getElementById('paneTeams').classList.contains('hidden'), 'resumen de la partida de 3; de a 3 no aparece la sección de modo');
+ok(d.getElementById('wizSummary').textContent.includes('3 jugadores') && d.querySelector('#teamMenu [data-t="tri"]').classList.contains('selected'), 'resumen de la partida de 3; el hexágono viene elegido');
 click(d.getElementById('btnStart'));
 const st3 = () => w.__polychess.state;
 const sqs3 = [...d.querySelectorAll('#board .sq')];
@@ -358,6 +358,32 @@ ok(d.documentElement.style.getPropertyValue('--dark') === '#8ca2ad' && JSON.pars
 }
 click(th.find(b => b.dataset.theme === 'verde'));
 ok(/const SERVER_URL = 'https:\/\/polychess\.jereguedesm\.workers\.dev'/.test(html), 'la página usa el servidor de salas desplegado por defecto');
+{ // tablero circular de 4 (Jere, 28/12)
+  click(d.getElementById('btnMenu')); const cf = d.getElementById('confirmOverlay'); if (cf && !cf.classList.contains('hidden')) click(cf.querySelector('.btn.primary'));
+  click(d.getElementById('btnWizard')); click(d.getElementById('mode4'));
+  const cb = d.querySelector('#teamMenu [data-b="circ"]');
+  ok(!!cb, '4 jugadores: la opción de tablero circular está');
+  click(cb);
+  ok(cb && d.querySelector('#teamMenu [data-b="circ"]').classList.contains('selected') && d.getElementById('wizSummary').textContent.includes('tablero circular'), 'elegir el circular se ve en el resumen');
+  ok(d.querySelector('#variantMenu [data-rules="classic"]').disabled, 'en el circular solo hay reglas de Polychess');
+  click(d.getElementById('btnStart'));
+  const P = w.__polychess, bd = d.getElementById('board'), cells4 = [...d.querySelectorAll('#board .sq')];
+  ok(P.state.layout === 'circ4' && bd.classList.contains('circ') && cells4.length === 44 * 8 && d.querySelectorAll('#board .sq .pc').length === 80 && d.querySelector('#board .island'), 'circular de 4: 352 casillas, 80 piezas e isla en el medio');
+  ok(cells4.every(x => /clip-path:\s*polygon\(/.test(x.getAttribute('style') || '')), 'cada casilla se dibuja como un sector de anillo');
+  ok(d.querySelectorAll('#board .tco').length === 44 + 8, 'coordenadas: números de columna en la pared y letras de anillo en la columna 1');
+  const mv = P.E.allLegal(P.state, P.state.turn).find(m => !m.dbl);
+  click(cells4[mv.fr * 44 + mv.fc]); click(cells4[mv.tr * 44 + mv.tc]);
+  ok(P.state.moveNo === 1 && P.state.turn === 1, 'circular: jugada con la interfaz y el turno pasa al siguiente');
+  click(d.getElementById('btnMenu')); click(d.getElementById('btnWizard')); click(d.getElementById('mode3'));
+  click(d.querySelector('#teamMenu [data-b="circ"]')); click(d.getElementById('btnStart'));
+  ok(P.state.layout === 'circ3' && d.querySelectorAll('#board .sq').length === 36 * 8 && P.state.players.length === 3, 'circular de 3: 288 casillas y tres jugadores');
+  click(d.getElementById('btnMenu')); click(d.getElementById('btnWizard')); click(d.getElementById('mode2'));
+  click(d.querySelector('#teamMenu [data-b="circ"]')); click(d.getElementById('btnStart'));
+  ok(P.state.layout === 'circ2' && d.querySelectorAll('#board .sq').length === 32 * 8 && P.state.players.join() === '0,2', 'circular de 2: 256 casillas, abajo contra arriba');
+  click(d.getElementById('btnMenu')); click(d.getElementById('btnWizard')); click(d.getElementById('mode2')); click(d.querySelector('#teamMenu [data-o="human"]'));
+  ok(!d.querySelector('#teamMenu [data-b="circ"]').classList.contains('selected'), 'elegir otro tablero quita el circular');
+  click(d.getElementById('btnStart'));
+}
 { // teléfono vertical: el tablero manda el ancho (el panel va abajo y se desplaza solo)
   const pc = w.__polychess; Object.defineProperty(w, 'innerWidth', { value: 412, configurable: true }); Object.defineProperty(w, 'innerHeight', { value: 915, configurable: true });
   w.dispatchEvent(new w.Event('resize'));

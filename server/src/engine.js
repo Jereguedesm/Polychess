@@ -63,11 +63,34 @@ const Engine = (() => {
     rankIdx: (p, r, c) => c,
     homeZone: (r, c) => r % 4 <= 1 ? Math.floor(r / 4) : -1,
   };
+  // 'circ2', 'circ3', 'circ4' = tablero circular (Jere, 28/12): 8 anillos alrededor de una isla central vacía, con 32, 36 o 40
+  // casillas por anillo para 2, 3 o 4 jugadores (44 con 4, Jere). Casilla (r, c): r = anillo desde la pared (0) hasta la isla
+  // (7), c = columna (sector) de 0 a S − 1 en sentido horario empezando abajo. Cada columna llega entera hasta la isla.
+  // Cada ejército ocupa 10 columnas pegado a la pared: las 8 piezas en el anillo 0 con 8 peones delante, y una columna de
+  // peones a cada costado (dos peones por costado), para que quede envuelto en peones (Jere): así las torres vecinas no se
+  // ven por la pared. Los ejércitos quedan repartidos con la máxima separación. Los peones avanzan hacia la isla y coronan
+  // en el anillo 7, la última casilla antes de la isla. La isla no se pisa ni se atraviesa.
+  const CIRC = { 2: { S: 32, R0: 1.75 }, 3: { S: 36, R0: 2 }, 4: { S: 44, R0: 2.5 } };
+  for (const n of [2, 3, 4]) {
+    const { S, R0 } = CIRC[n], players = n === 2 ? [0, 2] : n === 3 ? [0, 1, 2] : [0, 1, 2, 3];
+    const base = p => n === 3 ? p * S / 3 : p * S / 4; // el ejército p queda centrado en el borde de esta columna
+    const idx = (p, c) => (((base(p) + 4 - c) % S) + S) % S; // columna del ejército p vista por él: 0 = costado izquierdo, 9 = derecho
+    LAYOUTS['circ' + n] = {
+      layout: 'circ' + n, circ: true, W: S, H: 8, S, R0, players, base,
+      valid: (r, c) => r >= 0 && r < 8 && c >= 0 && c < S,
+      fwd: [[1, 0], [1, 0], [1, 0], [1, 0]], // no se usa: el peón avanza hacia la isla (ver circTargets)
+      home: (p, i, d) => [d, (((base(p) + 3 - i) % S) + S) % S], // i = 0..7: las 8 piezas, de izquierda a derecha
+      sidePawns: p => [[0, 0], [1, 0], [0, 9], [1, 9]].map(([d, j]) => [d, (((base(p) + 4 - j) % S) + S) % S]),
+      progress: (p, r, c) => r,
+      rankIdx: (p, r, c) => idx(p, c) - 1,
+      homeZone: (r, c) => { if (r > 1) return -1; for (const p of players) if (idx(p, c) < 10) return p; return -1; },
+    };
+  }
   for (const g of Object.values(LAYOUTS)) g.size = g.W * g.H;
   let G = LAYOUTS.cross;
   // Toma la geometría de un estado, un tablero o un nombre de tablero.
   const layoutOf = x => typeof x === 'string' ? (LAYOUTS[x] ? x : 'cross')
-    : Array.isArray(x) ? (x.length === LAYOUTS.codo.size ? 'codo' : x.length === LAYOUTS.duo.size ? 'duo' : x.length === LAYOUTS.tri.size ? 'tri' : 'cross')
+    : Array.isArray(x) ? (Object.values(LAYOUTS).find(g => g.size === x.length) || LAYOUTS.cross).layout
     : x && x.board ? layoutOf(x.board) : 'cross';
   const use = x => (G = LAYOUTS[layoutOf(x)]);
 
@@ -142,7 +165,8 @@ const Engine = (() => {
   // opts: { variant: 'ffa' | 'teams', teamRule: 'refuerzo' | 'bughouse', c960: null | 'same' | 'mixed', setup: [4 órdenes] }
   function newGame(names, opts) {
     opts = opts || {};
-    use(opts.layout === 'codo' || opts.layout === 'duo' || opts.layout === 'tri' ? opts.layout : 'cross');
+    use(LAYOUTS[opts.layout] ? opts.layout : 'cross');
+    if (G.circ) { opts = { ...opts, variant: 'ffa', fog: false, rules: 'polychess' }; } // formatos raros: siempre Polychess (Jere)
     const board = new Array(G.size).fill(null);
     const c960 = opts.c960 === 'same' || opts.c960 === 'mixed' ? opts.c960 : null;
     let setup;
@@ -157,6 +181,7 @@ const Engine = (() => {
         const [pr, pc] = home(p, i, 1);
         board[id(pr, pc)] = { p, t: 'P', m: false };
       }
+      if (G.sidePawns) for (const [r, c] of G.sidePawns(p)) board[id(r, c)] = { p, t: 'P', m: false };
     }
     const st = { layout: G.layout, players: G.players.slice(), board, turn: 0, alive: [0, 1, 2, 3].map(q => G.players.includes(q)), out: [null, null, null, null],
              ep: [null, null, null, null], last: null, winner: null, log: [], moveNo: 0,
@@ -173,7 +198,7 @@ const Engine = (() => {
              setup,
              passesUsed: [0, 0, 0, 0], passStreak: 0 };
     if (st.opts.rules === 'classic') st.opts.allowPass = false; // los pases son una regla de Polychess
-    if (st.layout === 'tri') st.turn = st.players[Math.floor((opts.rand || Math.random)() * 3) % 3]; // de 3: empieza uno al azar (Jere)
+    if (st.layout === 'tri' || st.layout === 'circ3') st.turn = st.players[Math.floor((opts.rand || Math.random)() * 3) % 3]; // de 3: empieza uno al azar (Jere)
     st.reps = { [positionKey(st)]: 1 }; // la posición inicial cuenta para la triple repetición (todos los modos)
     if (analyzable(st)) { st.fens = [toFen(st)]; st.ucis = []; st.sans = []; }
     return st;
@@ -210,6 +235,37 @@ const Engine = (() => {
   }
   // Casilla central del hexágono: las 6 que tocan el punto del medio (fila 3, columnas 3 y 4 de cada zona).
   function triRing(r, c) { return r % 4 === 3 && (c === 3 || c === 4); }
+  // ----- Tablero circular -----
+  // Destinos de una pieza: los anillos van de la pared (0) a la isla (7) y las columnas dan la vuelta (c módulo S).
+  // Torre: por su columna hasta la pared o la isla, y por su anillo dando la vuelta completa. Alfil: en espiral
+  // (un anillo y una columna por paso). Caballo y rey como siempre, dando la vuelta. Peón: hacia la isla.
+  function circTargets(board, r, c, pc, attack) {
+    const S = G.W, out = [], seen = new Set(), wrap = x => ((x % S) + S) % S;
+    const push = (rr, cc, extra) => { const k = rr * S + cc; if (k === r * S + c || seen.has(k)) return; seen.add(k); out.push(Object.assign({ tr: rr, tc: cc }, extra || {})); };
+    const ray = (dr, dc) => { let rr = r, cc = c; for (let k = 0; k < S; k++) { rr += dr; cc = wrap(cc + dc); if (rr < 0 || rr > 7 || (rr === r && cc === c)) return; push(rr, cc); if (board[rr * S + cc]) return; } };
+    if ('RQ'.includes(pc.t)) for (const [dr, dc] of ORTH) ray(dr, dc);
+    if ('BQ'.includes(pc.t)) for (const [dr, dc] of DIAG) ray(dr, dc);
+    if (pc.t === 'K') for (const [dr, dc] of KG) { const rr = r + dr; if (rr >= 0 && rr <= 7) push(rr, wrap(c + dc)); }
+    if (pc.t === 'N') for (const [dr, dc] of KN) { const rr = r + dr; if (rr >= 0 && rr <= 7) push(rr, wrap(c + dc)); }
+    if (pc.t === 'P' && r < 7) {
+      for (const s of [1, -1]) push(r + 1, wrap(c + s), { diag: true });
+      if (!attack) {
+        push(r + 1, c, { fwd: true });
+        if (!pc.m && r === 1) push(r + 2, c, { fwd: true, dbl: true, mid: [r + 1, c] });
+      }
+    }
+    return out;
+  }
+  // Dibujo: vértices de la casilla (r, c) del tablero circular, con el centro en (0,0), y hacia abajo y el grosor de un
+  // anillo como unidad. La columna 0 empieza abajo y las columnas siguen en sentido horario.
+  function circShape(layout, r, c, n) {
+    const g = LAYOUTS[layout], S = g.S, ro = g.R0 + 8 - r, ri = ro - 1, pts = [];
+    n = n || 6;
+    const at = (rho, k) => { const th = 2 * Math.PI * k / S; return [-rho * Math.sin(th), rho * Math.cos(th)]; };
+    for (let j = 0; j <= n; j++) pts.push(at(ro, c + j / n));
+    for (let j = n; j >= 0; j--) pts.push(at(ri, c + j / n));
+    return pts;
+  }
   // Destinos de una pieza en el hexágono. attack = true: casillas que ataca (el peón solo en diagonal hacia adelante).
   // Cada destino: { tr, tc, dbl?, ep? } (sin filtrar por ocupación salvo en las líneas, que se cortan en la primera pieza).
   function triTargets(board, r, c, pc, attack) {
@@ -277,8 +333,9 @@ const Engine = (() => {
 
   // ¿El jugador q ataca la casilla (r,c) en este tablero?
   function attackedBy(board, r, c, q) {
-    if (G.layout === 'tri') {
-      for (let k = 0; k < 96; k++) { const x = board[k]; if (x && x.p === q && triTargets(board, Math.floor(k / 8), k % 8, x, true).some(t => t.tr === r && t.tc === c)) return true; }
+    if (G.layout === 'tri' || G.circ) {
+      const T = G.circ ? circTargets : triTargets;
+      for (let k = 0; k < G.size; k++) { const x = board[k]; if (x && x.p === q && T(board, Math.floor(k / G.W), k % G.W, x, true).some(t => t.tr === r && t.tc === c)) return true; }
       return false;
     }
     for (const [dr, dc] of KN) {
@@ -333,9 +390,9 @@ const Engine = (() => {
     const canLand = (rr, cc) => valid(rr, cc) && (!board[id(rr, cc)] || foe(board[id(rr, cc)]));
     const add = (rr, cc, extra) => out.push(Object.assign({ fr: r, fc: c, tr: rr, tc: cc, cap: !!board[id(rr, cc)] }, extra || {}));
 
-    if (G.layout === 'tri') {
+    if (G.layout === 'tri' || G.circ) {
       const promo = (rr, cc) => progress(p, rr, cc) >= 7;
-      for (const t of triTargets(board, r, c, pc, false)) {
+      for (const t of (G.circ ? circTargets : triTargets)(board, r, c, pc, false)) {
         const x = board[id(t.tr, t.tc)];
         if (pc.t !== 'P') { if (!x || foe(x)) add(t.tr, t.tc); continue; }
         if (t.fwd) { if (!x && (!t.dbl || !board[id(t.mid[0], t.mid[1])])) add(t.tr, t.tc, { promo: promo(t.tr, t.tc), dbl: !!t.dbl }); continue; }
@@ -479,7 +536,9 @@ const Engine = (() => {
     state.out[q] = reason;
     state.ep[q] = null;
     (state.elimOrder = state.elimOrder || []).push(q);
-    addLog(state, `${nm(state, q)} queda eliminado (${reason}).`);
+    // de a 2 no hay "eliminados": quien se rinde o pierde el rey pierde la partida (el registro ya lo dice)
+    if ((state.players || [0, 1, 2, 3]).length > 2) addLog(state, `${nm(state, q)} queda eliminado (${reason}).`);
+    else if (reason !== 'abandono') addLog(state, `${nm(state, q)} pierde (${reason}).`);
   }
 
   // ----- Modo 2 contra 2 -----
@@ -811,7 +870,7 @@ const Engine = (() => {
   // Geometría para la interfaz: dimensiones, casillas válidas, zonas de origen y borde de cada ejército.
   function geo(x) {
     const g = LAYOUTS[layoutOf(x)];
-    return { layout: g.layout, W: g.W, H: g.H, size: g.size, valid: g.valid, id: (r, c) => r * g.W + c, homeZone: g.homeZone,
+    return { layout: g.layout, circ: !!g.circ, S: g.S, R0: g.R0, base: g.base, W: g.W, H: g.H, size: g.size, valid: g.valid, id: (r, c) => r * g.W + c, homeZone: g.homeZone,
              home: g.home, progress: g.progress, fwd: g.fwd.map(f => f.slice()), players: g.players.slice(),
              // ¿(r,c) es una casilla del fondo del ejército p? (para la franja de turno)
              isBackRank: (p, r, c) => g.homeZone(r, c) === p && g.progress(p, r, c) === 0 };
@@ -859,6 +918,7 @@ const Engine = (() => {
     const l = state.layout || 'cross';
     if (l === 'duo') { const n = sqName(r, c); return { file: n[0], rank: n.slice(1) }; }
     if (l === 'tri') return { file: 'abcdefgh'[c], rank: String(r + 1) };
+    if (LAYOUTS[l] && LAYOUTS[l].circ) { const S = LAYOUTS[l].S; return { file: 'abcdefgh'[r], rank: String(((4 - c) % S + S) % S + 1) }; } // anillo a (pared) a h (isla); columna 1 = costado izquierdo de Blanco
     return { file: 'abcdefghijklmnop'[c], rank: String(14 - r) };
   }
   function sqLabel(state, r, c) { const o = coordOf(state, r, c); return o.file + o.rank; }
@@ -965,7 +1025,7 @@ const Engine = (() => {
     resign, offerDraw, answerDraw, drawNeeded };
   const wrapped = {};
   for (const [k, f] of Object.entries(pub)) wrapped[k] = function (a, ...rest) { if (a && (Array.isArray(a) || a.board)) use(a); return f(a, ...rest); };
-  return { ...wrapped, tri: { step: triStep, next: triNext, shape: triShape }, fenBoard, analyzable, sqName, coordOf, sqLabel, ANALYSIS, setup960, valid960, N: 14, PLAYERS, ORDER, NAMES, PROMO_PROGRESS, KING_CAPTURE, VALUE, TEAM_OF, partner, newGame, geo,
+  return { ...wrapped, tri: { step: triStep, next: triNext, shape: triShape }, circ: { shape: circShape, layout: n => ({ ...LAYOUTS['circ' + n], valid: undefined, home: undefined, progress: undefined, rankIdx: undefined, homeZone: undefined }) }, fenBoard, analyzable, sqName, coordOf, sqLabel, ANALYSIS, setup960, valid960, N: 14, PLAYERS, ORDER, NAMES, PROMO_PROGRESS, KING_CAPTURE, VALUE, TEAM_OF, partner, newGame, geo,
            LAYOUTS: Object.keys(LAYOUTS),
            // compatibilidad: valid, id y homeZone del tablero en cruz
            valid: LAYOUTS.cross.valid, id: (r, c) => r * 14 + c, homeZone: LAYOUTS.cross.homeZone };

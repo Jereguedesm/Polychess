@@ -96,7 +96,7 @@ function startSF() {
     const n = Math.floor(rnd() * 60);
     for (let i = 0; i < n && !E.isOver(st); i++) { const all = E.allLegal(st, st.turn); const mv = all[Math.floor(rnd() * all.length)]; st = E.applyMove(st, mv, mv.promo ? 'Q' : undefined); }
     if (E.isOver(st)) continue;
-    fens.push(E.toFen(st)); counts.push(E.allLegal(st, st.turn).length);
+    fens.push(E.toFen(st)); counts.push(E.allLegal(st, st.turn).reduce((a, m) => a + (m.promo ? 4 : 1), 0)); // Stockfish cuenta cada pieza de coronación por separado
     cmds.push(`setoption name UCI_Chess960 value ${k % 2 === 1}`, 'position fen ' + E.toFen(st), 'go perft 1');
   }
   cmds.push('isready');

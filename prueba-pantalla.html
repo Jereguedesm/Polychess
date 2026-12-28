@@ -21,7 +21,7 @@
 <body>
 <main>
   <h1>Prueba automática de pantallas</h1>
-  <p>Abre el juego en ventanas del tamaño de PC, tableta y teléfono comunes, y comprueba que el inicio entra sin barra de desplazamiento y que los tableros de 2, 3 y 4 jugadores y codo a codo se ven completos, también con el chat y los botones de una sala en línea. Desde la v8.1 además mide el tamaño: en vertical el tablero va arriba y ocupa al menos el 92% del ancho; acostado, al menos el 85% del espacio que le deja el panel; el escudo con Inicio se ve y las coordenadas miden al menos 8 px. Tarda unos segundos. No usa datos tuyos.</p>
+  <p>Abre el juego en ventanas del tamaño de PC, tableta y teléfono comunes, y comprueba que el inicio entra sin barra de desplazamiento y que los tableros de 2, 3 y 4 jugadores, codo a codo y los circulares se ven completos, también con el chat y los botones de una sala en línea. Desde la v8.1 además mide el tamaño: en vertical el tablero va arriba y ocupa al menos el 92% del ancho; acostado, al menos el 85% del espacio que le deja el panel; el escudo con Inicio se ve y las coordenadas miden al menos 8 px. Desde la v8.2 abre también el análisis con Stockfish y comprueba que entra sin desplazamiento y que, acostado, queda horizontal. Tarda unos segundos. No usa datos tuyos.</p>
   <button id="go">Probar</button><button class="sec" id="copy">Copiar resultado</button>
   <div id="sum"></div>
   <div id="out"></div>
@@ -71,9 +71,10 @@
         ok(fits(win), `${name} (${w}×${h}): el inicio entra sin desplazamiento`);
         const games = [
           ['2 jugadores', () => d.getElementById('btnBot').click()],
-          ['3 jugadores', () => { d.getElementById('btnWizard').click(); d.getElementById('mode3').click(); d.getElementById('btnStart').click(); }],
+          ['3 jugadores', () => { d.getElementById('btnWizard').click(); d.getElementById('mode3').click(); d.querySelector('#teamMenu [data-t="tri"]').click(); d.getElementById('btnStart').click(); }],
           ['4 jugadores', () => { d.getElementById('btnWizard').click(); d.getElementById('mode4').click(); d.querySelector('#teamMenu [data-t="ffa"]').click(); d.getElementById('btnStart').click(); }],
           ['codo a codo', () => { d.getElementById('btnWizard').click(); d.getElementById('mode4').click(); d.querySelector('#teamMenu [data-t="codo"]').click(); d.getElementById('btnStart').click(); }],
+          ...[2, 3, 4].map(n => [`circular de ${n}`, () => { d.getElementById('btnWizard').click(); d.getElementById('mode' + n).click(); d.querySelector('#teamMenu [data-b="circ"]').click(); d.getElementById('btnStart').click(); }]),
         ];
         for (const [g, start] of games) for (const room of [false, true]) {
           d.getElementById('menu').classList.contains('hidden') && d.getElementById('btnMenu').click();
@@ -89,6 +90,23 @@
           if (room) d.getElementById('chat').classList.add('hidden');
           d.getElementById('btnMenu').click(); await wait(50);
           const cf = d.getElementById('confirmOverlay'); if (cf && !cf.classList.contains('hidden')) { const y = cf.querySelector('.btn.primary, button'); y && y.click(); await wait(30); }
+        }
+        // Análisis con Stockfish (v8.2): entra sin desplazamiento; acostado, tablero a la izquierda y lo demás a la derecha
+        { d.getElementById('menu').classList.contains('hidden') && d.getElementById('btnMenu').click();
+          d.getElementById('btnWizard').click(); d.getElementById('mode2').click();
+          const hum = d.querySelector('#teamMenu [data-o="human"]'); if (hum) hum.click();
+          const cl = d.querySelector('#variantMenu [data-rules="classic"]'); if (cl) cl.click();
+          d.getElementById('btnStart').click(); await wait(150);
+          const P = win.__polychess, E = P.E; let st = P.state;
+          for (const [fr, fc, tr, tc] of [[6, 5, 5, 5], [1, 4, 3, 4], [6, 6, 4, 6], [0, 3, 4, 7]]) st = E.applyMove(st, E.legalMoves(st, fr, fc).find(m => m.tr === tr && m.tc === tc));
+          P.load(st); await wait(100);
+          d.getElementById('btnAnalyze').click(); await wait(250);
+          const dlg = d.querySelector('#anaOverlay .anadlg'), mb = d.getElementById('miniBoard').getBoundingClientRect(), side = d.querySelector('.anaside').getBoundingClientRect(), bad = [];
+          if (dlg.scrollHeight > dlg.clientHeight + 1 || dlg.scrollWidth > dlg.clientWidth + 1) bad.push('la ventana tiene desplazamiento');
+          if (mb.bottom > h + 1 || mb.right > w + 1 || mb.width < 8 * 24) bad.push(`tablero ${Math.round(mb.width)} px`);
+          if (w > h && side.left < mb.right) bad.push('no queda horizontal');
+          ok(!bad.length, `${name} (${w}×${h}): análisis${bad.length ? ': ' + bad.join('; ') : ' horizontal y sin desplazamiento'}`);
+          d.getElementById('btnAnaClose').click(); await wait(30);
         }
         f.remove();
       }

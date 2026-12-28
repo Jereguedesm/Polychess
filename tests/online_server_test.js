@@ -172,6 +172,24 @@ function openWindow(name) {
   ok(await until(() => A6.pc().state.winner === 0 && !A6.$('winOverlay').classList.contains('hidden')), 'servidor: cuando se rinden dos, gana el tercero');
   ok([A6, B6, C6].every(P => P.errors.length === 0), 'sin errores de JavaScript en la sala de 3');
   [A6, B6, C6].forEach(P => P.close());
+  // Sala circular de 3
+  { const [A7, B7, C7] = ['A7', 'B7', 'C7'].map(openWindow);
+    A7.click(A7.$('btnWizard')); A7.click(A7.$('mode3')); A7.click(A7.d.querySelector('#teamMenu [data-b="circ"]'));
+    A7.click(A7.$('btnWizOnline')); A7.$('nameInput').value = 'Ana'; A7.click(A7.$('btnCreate'));
+    ok(await until(() => A7.visible('lobby') && A7.$('lobbyVariant').textContent.includes('circular')), 'sala circular de 3 creada');
+    const code7 = A7.$('lobbyCode').textContent;
+    for (const P of [B7, C7]) { P.click(P.$('btnOnline')); P.$('codeInput').value = code7; P.click(P.$('btnJoin')); }
+    ok(await until(() => B7.visible('lobby') && C7.visible('lobby')) && B7.d.querySelectorAll('.seat').length === 3, 'la sala circular de 3 muestra tres lugares');
+    for (const [P, q] of [[A7, 0], [B7, 1], [C7, 2]]) { P.click(P.d.querySelector(`.seatbtn[data-q="${q}"][data-a="claim"]`)); await until(() => A7.pc().net.seats[q]); }
+    await until(() => !A7.$('btnLobbyStart').disabled); A7.click(A7.$('btnLobbyStart'));
+    ok(await until(() => [A7, B7, C7].every(P => P.visible('game'))), 'empieza la partida circular de 3');
+    ok([A7, B7, C7].every(P => P.d.querySelectorAll('#board .sq').length === 288 && P.$('board').classList.contains('circ')) && B7.$('board').style.transform.includes('rotate(-120deg)') && C7.$('board').style.transform.includes('rotate(-240deg)'), 'tablero circular en los tres; cada uno ve su ejército abajo');
+    const who = A7.pc().state.turn, PP = [A7, B7, C7][who], mv = PP.pc().E.allLegal(PP.pc().state, who).find(m => !m.dbl);
+    const cl = (P, r, c) => P.d.querySelectorAll('#board .sq')[r * 36 + c];
+    PP.click(cl(PP, mv.fr, mv.fc)); PP.click(cl(PP, mv.tr, mv.tc));
+    ok(await until(() => [A7, B7, C7].every(P => P.pc().state.moveNo === 1 && P.pc().state.turn === (who + 1) % 3)), 'circular: la jugada llega a los tres y el turno sigue en sentido horario');
+    ok([A7, B7, C7].every(P => P.errors.length === 0), 'sin errores de JavaScript en la sala circular');
+    [A7, B7, C7].forEach(P => P.close()); }
   console.log(fails ? `\n${fails} FALLAS` : '\nTodo OK');
   process.exit(fails ? 1 : 0);
 })().catch(e => { console.error(e); process.exit(1); });

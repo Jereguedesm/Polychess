@@ -2,7 +2,7 @@
 // El Durable Object es la autoridad de la partida: valida cada jugada con el mismo motor que el navegador
 // (server/src/engine.js, copiado de index.html) y le manda a cada dispositivo solo lo que puede ver.
 // Usa la API de hibernación de WebSockets: mientras nadie mueve, la sala no consume cómputo.
-const SERVER_VERSION = '8.1'; // se informa en /health para saber qué versión está desplegada
+const SERVER_VERSION = '8.2'; // se informa en /health para saber qué versión está desplegada
 import { DurableObject } from 'cloudflare:workers';
 import E from './engine.js';
 
@@ -52,7 +52,7 @@ export class Room extends DurableObject {
   }
 
   // ----- utilidades -----
-  seatList() { const l = this.room && this.room.opts.layout; return l === 'duo' ? [0, 2] : l === 'tri' ? [0, 1, 2] : [0, 1, 2, 3]; } // lugares que juegan
+  seatList() { const l = this.room && this.room.opts.layout; return l === 'duo' || l === 'circ2' ? [0, 2] : l === 'tri' || l === 'circ3' ? [0, 1, 2] : [0, 1, 2, 3]; } // lugares que juegan
   sockets() { return this.ctx.getWebSockets(); }
   att(ws) { return ws.deserializeAttachment() || {}; }
   send(ws, msg) { try { ws.send(JSON.stringify(msg)); } catch (e) {} }
@@ -119,9 +119,10 @@ export class Room extends DurableObject {
           opts: { variant, teamRule: o.teamRule === 'bughouse' ? 'bughouse' : 'refuerzo', showCheck: o.showCheck !== false,
                   allowPass: !!o.allowPass, passLimit: Number.isInteger(o.passLimit) && o.passLimit >= 1 && o.passLimit <= 10 ? o.passLimit : 3,
                   fog: variant === 'teams' && !!o.fog, c960: o.c960 === 'same' || o.c960 === 'mixed' ? o.c960 : null,
-                  layout: o.layout === 'duo' || o.layout === 'tri' ? o.layout : variant === 'teams' && o.layout === 'codo' ? 'codo' : 'cross',
+                  layout: ['duo', 'tri', 'circ2', 'circ3', 'circ4'].includes(o.layout) ? o.layout : variant === 'teams' && o.layout === 'codo' ? 'codo' : 'cross',
                   rules: o.rules === 'classic' ? 'classic' : 'polychess' } };
-        if (this.room.opts.layout === 'duo' || this.room.opts.layout === 'tri') { this.room.opts.variant = 'ffa'; this.room.opts.fog = false; }
+        if (['duo', 'tri', 'circ2', 'circ3', 'circ4'].includes(this.room.opts.layout)) { this.room.opts.variant = 'ffa'; this.room.opts.fog = false; }
+        if (/^circ/.test(this.room.opts.layout)) this.room.opts.rules = 'polychess'; // formatos raros: siempre Polychess (Jere)
         await this.ctx.storage.setAlarm(Date.now() + ROOM_TTL_MS);
       } else if (!this.room) { this.send(ws, { type: 'nosuch' }); return; }
       // un mismo dispositivo (token) con una sola conexión: la anterior se cierra

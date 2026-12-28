@@ -226,14 +226,45 @@
   .vopt b{display:block;font-size:15px}
   .vopt span{display:block;font-size:12px;color:var(--muted);margin-top:3px;line-height:1.35}
   #board.tri{display:block;position:relative;width:calc(var(--cell)*16);height:calc(var(--cell)*13.86)}
-  #board.tri .sq{position:absolute}
+  #board.tri .sq,#board.circ .sq{position:absolute}
+  #board.circ{display:block;position:relative}
+  #board.circ .sq.turnrow{box-shadow:inset 0 0 0 100px rgba(224,178,90,.28)}
+  #board.circ .tpc{position:absolute;transform:translate(-50%,-50%);display:flex;align-items:center;justify-content:center;z-index:2;pointer-events:none}
+  #board.circ .pc{font-size:calc(var(--cell)*var(--k)*.9)}
+  #board.circ .pc.svgpc{width:94%;height:94%}
+  #board.circ .pc.tok{width:82%;height:82%}
+  #board.circ .island{position:absolute;border-radius:50%;background:radial-gradient(circle at 40% 35%,#3a3f49,#24272d);box-shadow:inset 0 0 0 2px rgba(0,0,0,.35);pointer-events:none}
   #board.tri .sq.turnrow{box-shadow:inset 0 0 0 100px rgba(224,178,90,.28)}
   #board.tri .tpc{position:absolute;transform:translate(-50%,-50%);width:calc(var(--cell)*1.05);height:calc(var(--cell)*1.05);display:flex;align-items:center;justify-content:center;z-index:2;pointer-events:none}
   #board.tri .pc{font-size:calc(var(--cell)*.9)}
   #board.tri .pc.svgpc{width:92%;height:92%}
   #board.tri .pc.tok{width:80%;height:80%}
-  .anadlg{max-width:760px;width:96vw;max-height:94vh;overflow:auto;text-align:left}
-  .anagrid{display:flex;gap:16px;flex-wrap:wrap;align-items:flex-start}
+  /* Análisis: horizontal en PC (tablero a la izquierda, gráfico, resumen y jugadas a la derecha); en teléfono, tablero arriba */
+  #anaOverlay{padding:10px}
+  .anadlg{max-width:1180px;width:100%;height:100%;max-height:100%;overflow:hidden;text-align:left;display:flex;flex-direction:column;padding:14px 16px;box-sizing:border-box}
+  .anahead{display:flex;align-items:center;gap:12px;flex:0 0 auto}
+  .anahead h2{margin:0;font-size:19px;white-space:nowrap}
+  .anastatus{font-size:13px;color:var(--muted);flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .anaclose{all:unset;cursor:pointer;width:32px;height:32px;border-radius:8px;display:flex;align-items:center;justify-content:center;color:var(--muted);font-size:17px}
+  .anaclose:hover{background:var(--panel2);color:var(--text)}
+  .anagrid{display:flex;gap:18px;align-items:stretch;flex:1 1 auto;min-height:0}
+  .analeft{flex:0 0 auto;display:flex;flex-direction:column;gap:8px}
+  .ananav{display:flex;gap:6px;justify-content:center}
+  .navbtn{all:unset;cursor:pointer;width:44px;height:32px;border-radius:8px;background:var(--panel2);display:flex;align-items:center;justify-content:center;font-size:14px;color:var(--text)}
+  .navbtn:hover{background:#3a3f49}
+  .navbtn:disabled{opacity:.35;cursor:default}
+  .anadlg .miniwrap{--cell:min(calc((100vh - 150px) / 8), calc((100vw - 460px) / 8), 76px)}
+  .anaside{flex:1 1 auto;min-width:260px;display:flex;flex-direction:column;min-height:0}
+  .anaside .movelist{flex:1 1 auto;max-height:none;min-height:60px}
+  @media (max-aspect-ratio: 1/1){
+    .anadlg{padding:10px}
+    .anagrid{flex-direction:column;gap:8px}
+    .analeft{align-items:center}
+    .anadlg .miniwrap{--cell:min(calc((100vw - 44px) / 8), calc((100vh - 330px) / 8), 56px)}
+    .anaside{min-width:0}
+    .evalgraph{height:64px}
+    .anasum{font-size:12px;margin:4px 0}
+  }
   .miniwrap{position:relative;--cell:38px;flex:0 0 auto}
   .miniboard{display:grid;grid-template-columns:repeat(8,var(--cell));grid-template-rows:repeat(8,var(--cell));border-radius:6px;overflow:hidden}
   .miniboard .sq{cursor:default}
@@ -249,7 +280,8 @@
   .movelist button{all:unset;cursor:pointer;padding:1px 4px;border-radius:4px}
   .movelist button.cur{background:var(--accent);color:#1d1f24}
   .k-inaccuracy{color:#e6c34a}.k-mistake{color:#e8893a}.k-blunder{color:#e0524a}
-  .anainfo{font-size:14px;margin:8px 0;min-height:40px}
+  .anainfo{font-size:13px;margin:6px 0;min-height:20px;flex:0 0 auto}
+  .evalnum{font-size:15px;font-variant-numeric:tabular-nums}
   .anaprog{height:6px;background:var(--panel2);border-radius:3px;overflow:hidden;margin:6px 0}
   .anaprog i{display:block;height:100%;background:var(--accent);width:0}
   .botopts{display:flex;gap:10px;flex-wrap:wrap;margin-top:10px;align-items:center}
@@ -416,7 +448,7 @@
       <div>
         <h1 class="wordmark">Poly<span>chess</span></h1>
         <div class="sub">Ajedrez sin límites.</div>
-        <div class="appver" id="appVersion">v8.1</div>
+        <div class="appver" id="appVersion">v8.2</div>
       </div>
     </header>
 
@@ -635,21 +667,26 @@
 </div>
 <div class="overlay hidden" id="anaOverlay">
   <div class="dialog anadlg">
-    <h2>Análisis de la partida</h2>
-    <div id="anaStatus" class="anainfo"></div>
+    <div class="anahead"><h2>Análisis de la partida</h2><span id="anaStatus" class="anastatus"></span>
+      <button class="anaclose" id="btnAnaClose" title="Cerrar el análisis" aria-label="Cerrar el análisis">✕</button></div>
     <div class="anaprog" id="anaProg"><i></i></div>
     <div class="anagrid">
-      <div class="miniwrap"><div class="miniboard" id="miniBoard"></div><svg class="arrowsvg" id="miniArrow" viewBox="0 0 8 8"></svg></div>
+      <div class="analeft">
+        <div class="miniwrap"><div class="miniboard" id="miniBoard"></div><svg class="arrowsvg" id="miniArrow" viewBox="0 0 8 8"></svg></div>
+        <div class="ananav">
+          <button class="navbtn" id="btnAnaFirst" title="Posición inicial (Inicio)" aria-label="Posición inicial">⏮</button>
+          <button class="navbtn" id="btnAnaPrev" title="Jugada anterior (←)" aria-label="Jugada anterior">◀</button>
+          <button class="navbtn" id="btnAnaNext" title="Jugada siguiente (→)" aria-label="Jugada siguiente">▶</button>
+          <button class="navbtn" id="btnAnaLast" title="Última posición (Fin)" aria-label="Última posición">⏭</button>
+        </div>
+      </div>
       <div class="anaside">
         <svg class="evalgraph" id="evalGraph" viewBox="0 0 100 40" preserveAspectRatio="none"></svg>
         <table class="anasum" id="anaSum"></table>
+        <div class="anainfo" id="anaInfo"></div>
         <div class="movelist" id="moveList"></div>
       </div>
     </div>
-    <div class="anainfo" id="anaInfo"></div>
-    <button class="btn secondary" id="btnAnaPrev">◀</button>
-    <button class="btn secondary" id="btnAnaNext">▶</button>
-    <button class="btn secondary" id="btnAnaClose">Cerrar</button>
   </div>
 </div>
 
@@ -719,11 +756,34 @@ const Engine = (() => {
     rankIdx: (p, r, c) => c,
     homeZone: (r, c) => r % 4 <= 1 ? Math.floor(r / 4) : -1,
   };
+  // 'circ2', 'circ3', 'circ4' = tablero circular (Jere, 28/12): 8 anillos alrededor de una isla central vacía, con 32, 36 o 40
+  // casillas por anillo para 2, 3 o 4 jugadores (44 con 4, Jere). Casilla (r, c): r = anillo desde la pared (0) hasta la isla
+  // (7), c = columna (sector) de 0 a S − 1 en sentido horario empezando abajo. Cada columna llega entera hasta la isla.
+  // Cada ejército ocupa 10 columnas pegado a la pared: las 8 piezas en el anillo 0 con 8 peones delante, y una columna de
+  // peones a cada costado (dos peones por costado), para que quede envuelto en peones (Jere): así las torres vecinas no se
+  // ven por la pared. Los ejércitos quedan repartidos con la máxima separación. Los peones avanzan hacia la isla y coronan
+  // en el anillo 7, la última casilla antes de la isla. La isla no se pisa ni se atraviesa.
+  const CIRC = { 2: { S: 32, R0: 1.75 }, 3: { S: 36, R0: 2 }, 4: { S: 44, R0: 2.5 } };
+  for (const n of [2, 3, 4]) {
+    const { S, R0 } = CIRC[n], players = n === 2 ? [0, 2] : n === 3 ? [0, 1, 2] : [0, 1, 2, 3];
+    const base = p => n === 3 ? p * S / 3 : p * S / 4; // el ejército p queda centrado en el borde de esta columna
+    const idx = (p, c) => (((base(p) + 4 - c) % S) + S) % S; // columna del ejército p vista por él: 0 = costado izquierdo, 9 = derecho
+    LAYOUTS['circ' + n] = {
+      layout: 'circ' + n, circ: true, W: S, H: 8, S, R0, players, base,
+      valid: (r, c) => r >= 0 && r < 8 && c >= 0 && c < S,
+      fwd: [[1, 0], [1, 0], [1, 0], [1, 0]], // no se usa: el peón avanza hacia la isla (ver circTargets)
+      home: (p, i, d) => [d, (((base(p) + 3 - i) % S) + S) % S], // i = 0..7: las 8 piezas, de izquierda a derecha
+      sidePawns: p => [[0, 0], [1, 0], [0, 9], [1, 9]].map(([d, j]) => [d, (((base(p) + 4 - j) % S) + S) % S]),
+      progress: (p, r, c) => r,
+      rankIdx: (p, r, c) => idx(p, c) - 1,
+      homeZone: (r, c) => { if (r > 1) return -1; for (const p of players) if (idx(p, c) < 10) return p; return -1; },
+    };
+  }
   for (const g of Object.values(LAYOUTS)) g.size = g.W * g.H;
   let G = LAYOUTS.cross;
   // Toma la geometría de un estado, un tablero o un nombre de tablero.
   const layoutOf = x => typeof x === 'string' ? (LAYOUTS[x] ? x : 'cross')
-    : Array.isArray(x) ? (x.length === LAYOUTS.codo.size ? 'codo' : x.length === LAYOUTS.duo.size ? 'duo' : x.length === LAYOUTS.tri.size ? 'tri' : 'cross')
+    : Array.isArray(x) ? (Object.values(LAYOUTS).find(g => g.size === x.length) || LAYOUTS.cross).layout
     : x && x.board ? layoutOf(x.board) : 'cross';
   const use = x => (G = LAYOUTS[layoutOf(x)]);
 
@@ -798,7 +858,8 @@ const Engine = (() => {
   // opts: { variant: 'ffa' | 'teams', teamRule: 'refuerzo' | 'bughouse', c960: null | 'same' | 'mixed', setup: [4 órdenes] }
   function newGame(names, opts) {
     opts = opts || {};
-    use(opts.layout === 'codo' || opts.layout === 'duo' || opts.layout === 'tri' ? opts.layout : 'cross');
+    use(LAYOUTS[opts.layout] ? opts.layout : 'cross');
+    if (G.circ) { opts = { ...opts, variant: 'ffa', fog: false, rules: 'polychess' }; } // formatos raros: siempre Polychess (Jere)
     const board = new Array(G.size).fill(null);
     const c960 = opts.c960 === 'same' || opts.c960 === 'mixed' ? opts.c960 : null;
     let setup;
@@ -813,6 +874,7 @@ const Engine = (() => {
         const [pr, pc] = home(p, i, 1);
         board[id(pr, pc)] = { p, t: 'P', m: false };
       }
+      if (G.sidePawns) for (const [r, c] of G.sidePawns(p)) board[id(r, c)] = { p, t: 'P', m: false };
     }
     const st = { layout: G.layout, players: G.players.slice(), board, turn: 0, alive: [0, 1, 2, 3].map(q => G.players.includes(q)), out: [null, null, null, null],
              ep: [null, null, null, null], last: null, winner: null, log: [], moveNo: 0,
@@ -829,7 +891,7 @@ const Engine = (() => {
              setup,
              passesUsed: [0, 0, 0, 0], passStreak: 0 };
     if (st.opts.rules === 'classic') st.opts.allowPass = false; // los pases son una regla de Polychess
-    if (st.layout === 'tri') st.turn = st.players[Math.floor((opts.rand || Math.random)() * 3) % 3]; // de 3: empieza uno al azar (Jere)
+    if (st.layout === 'tri' || st.layout === 'circ3') st.turn = st.players[Math.floor((opts.rand || Math.random)() * 3) % 3]; // de 3: empieza uno al azar (Jere)
     st.reps = { [positionKey(st)]: 1 }; // la posición inicial cuenta para la triple repetición (todos los modos)
     if (analyzable(st)) { st.fens = [toFen(st)]; st.ucis = []; st.sans = []; }
     return st;
@@ -866,6 +928,37 @@ const Engine = (() => {
   }
   // Casilla central del hexágono: las 6 que tocan el punto del medio (fila 3, columnas 3 y 4 de cada zona).
   function triRing(r, c) { return r % 4 === 3 && (c === 3 || c === 4); }
+  // ----- Tablero circular -----
+  // Destinos de una pieza: los anillos van de la pared (0) a la isla (7) y las columnas dan la vuelta (c módulo S).
+  // Torre: por su columna hasta la pared o la isla, y por su anillo dando la vuelta completa. Alfil: en espiral
+  // (un anillo y una columna por paso). Caballo y rey como siempre, dando la vuelta. Peón: hacia la isla.
+  function circTargets(board, r, c, pc, attack) {
+    const S = G.W, out = [], seen = new Set(), wrap = x => ((x % S) + S) % S;
+    const push = (rr, cc, extra) => { const k = rr * S + cc; if (k === r * S + c || seen.has(k)) return; seen.add(k); out.push(Object.assign({ tr: rr, tc: cc }, extra || {})); };
+    const ray = (dr, dc) => { let rr = r, cc = c; for (let k = 0; k < S; k++) { rr += dr; cc = wrap(cc + dc); if (rr < 0 || rr > 7 || (rr === r && cc === c)) return; push(rr, cc); if (board[rr * S + cc]) return; } };
+    if ('RQ'.includes(pc.t)) for (const [dr, dc] of ORTH) ray(dr, dc);
+    if ('BQ'.includes(pc.t)) for (const [dr, dc] of DIAG) ray(dr, dc);
+    if (pc.t === 'K') for (const [dr, dc] of KG) { const rr = r + dr; if (rr >= 0 && rr <= 7) push(rr, wrap(c + dc)); }
+    if (pc.t === 'N') for (const [dr, dc] of KN) { const rr = r + dr; if (rr >= 0 && rr <= 7) push(rr, wrap(c + dc)); }
+    if (pc.t === 'P' && r < 7) {
+      for (const s of [1, -1]) push(r + 1, wrap(c + s), { diag: true });
+      if (!attack) {
+        push(r + 1, c, { fwd: true });
+        if (!pc.m && r === 1) push(r + 2, c, { fwd: true, dbl: true, mid: [r + 1, c] });
+      }
+    }
+    return out;
+  }
+  // Dibujo: vértices de la casilla (r, c) del tablero circular, con el centro en (0,0), y hacia abajo y el grosor de un
+  // anillo como unidad. La columna 0 empieza abajo y las columnas siguen en sentido horario.
+  function circShape(layout, r, c, n) {
+    const g = LAYOUTS[layout], S = g.S, ro = g.R0 + 8 - r, ri = ro - 1, pts = [];
+    n = n || 6;
+    const at = (rho, k) => { const th = 2 * Math.PI * k / S; return [-rho * Math.sin(th), rho * Math.cos(th)]; };
+    for (let j = 0; j <= n; j++) pts.push(at(ro, c + j / n));
+    for (let j = n; j >= 0; j--) pts.push(at(ri, c + j / n));
+    return pts;
+  }
   // Destinos de una pieza en el hexágono. attack = true: casillas que ataca (el peón solo en diagonal hacia adelante).
   // Cada destino: { tr, tc, dbl?, ep? } (sin filtrar por ocupación salvo en las líneas, que se cortan en la primera pieza).
   function triTargets(board, r, c, pc, attack) {
@@ -933,8 +1026,9 @@ const Engine = (() => {
 
   // ¿El jugador q ataca la casilla (r,c) en este tablero?
   function attackedBy(board, r, c, q) {
-    if (G.layout === 'tri') {
-      for (let k = 0; k < 96; k++) { const x = board[k]; if (x && x.p === q && triTargets(board, Math.floor(k / 8), k % 8, x, true).some(t => t.tr === r && t.tc === c)) return true; }
+    if (G.layout === 'tri' || G.circ) {
+      const T = G.circ ? circTargets : triTargets;
+      for (let k = 0; k < G.size; k++) { const x = board[k]; if (x && x.p === q && T(board, Math.floor(k / G.W), k % G.W, x, true).some(t => t.tr === r && t.tc === c)) return true; }
       return false;
     }
     for (const [dr, dc] of KN) {
@@ -989,9 +1083,9 @@ const Engine = (() => {
     const canLand = (rr, cc) => valid(rr, cc) && (!board[id(rr, cc)] || foe(board[id(rr, cc)]));
     const add = (rr, cc, extra) => out.push(Object.assign({ fr: r, fc: c, tr: rr, tc: cc, cap: !!board[id(rr, cc)] }, extra || {}));
 
-    if (G.layout === 'tri') {
+    if (G.layout === 'tri' || G.circ) {
       const promo = (rr, cc) => progress(p, rr, cc) >= 7;
-      for (const t of triTargets(board, r, c, pc, false)) {
+      for (const t of (G.circ ? circTargets : triTargets)(board, r, c, pc, false)) {
         const x = board[id(t.tr, t.tc)];
         if (pc.t !== 'P') { if (!x || foe(x)) add(t.tr, t.tc); continue; }
         if (t.fwd) { if (!x && (!t.dbl || !board[id(t.mid[0], t.mid[1])])) add(t.tr, t.tc, { promo: promo(t.tr, t.tc), dbl: !!t.dbl }); continue; }
@@ -1135,7 +1229,9 @@ const Engine = (() => {
     state.out[q] = reason;
     state.ep[q] = null;
     (state.elimOrder = state.elimOrder || []).push(q);
-    addLog(state, `${nm(state, q)} queda eliminado (${reason}).`);
+    // de a 2 no hay "eliminados": quien se rinde o pierde el rey pierde la partida (el registro ya lo dice)
+    if ((state.players || [0, 1, 2, 3]).length > 2) addLog(state, `${nm(state, q)} queda eliminado (${reason}).`);
+    else if (reason !== 'abandono') addLog(state, `${nm(state, q)} pierde (${reason}).`);
   }
 
   // ----- Modo 2 contra 2 -----
@@ -1467,7 +1563,7 @@ const Engine = (() => {
   // Geometría para la interfaz: dimensiones, casillas válidas, zonas de origen y borde de cada ejército.
   function geo(x) {
     const g = LAYOUTS[layoutOf(x)];
-    return { layout: g.layout, W: g.W, H: g.H, size: g.size, valid: g.valid, id: (r, c) => r * g.W + c, homeZone: g.homeZone,
+    return { layout: g.layout, circ: !!g.circ, S: g.S, R0: g.R0, base: g.base, W: g.W, H: g.H, size: g.size, valid: g.valid, id: (r, c) => r * g.W + c, homeZone: g.homeZone,
              home: g.home, progress: g.progress, fwd: g.fwd.map(f => f.slice()), players: g.players.slice(),
              // ¿(r,c) es una casilla del fondo del ejército p? (para la franja de turno)
              isBackRank: (p, r, c) => g.homeZone(r, c) === p && g.progress(p, r, c) === 0 };
@@ -1515,6 +1611,7 @@ const Engine = (() => {
     const l = state.layout || 'cross';
     if (l === 'duo') { const n = sqName(r, c); return { file: n[0], rank: n.slice(1) }; }
     if (l === 'tri') return { file: 'abcdefgh'[c], rank: String(r + 1) };
+    if (LAYOUTS[l] && LAYOUTS[l].circ) { const S = LAYOUTS[l].S; return { file: 'abcdefgh'[r], rank: String(((4 - c) % S + S) % S + 1) }; } // anillo a (pared) a h (isla); columna 1 = costado izquierdo de Blanco
     return { file: 'abcdefghijklmnop'[c], rank: String(14 - r) };
   }
   function sqLabel(state, r, c) { const o = coordOf(state, r, c); return o.file + o.rank; }
@@ -1621,7 +1718,7 @@ const Engine = (() => {
     resign, offerDraw, answerDraw, drawNeeded };
   const wrapped = {};
   for (const [k, f] of Object.entries(pub)) wrapped[k] = function (a, ...rest) { if (a && (Array.isArray(a) || a.board)) use(a); return f(a, ...rest); };
-  return { ...wrapped, tri: { step: triStep, next: triNext, shape: triShape }, fenBoard, analyzable, sqName, coordOf, sqLabel, ANALYSIS, setup960, valid960, N: 14, PLAYERS, ORDER, NAMES, PROMO_PROGRESS, KING_CAPTURE, VALUE, TEAM_OF, partner, newGame, geo,
+  return { ...wrapped, tri: { step: triStep, next: triNext, shape: triShape }, circ: { shape: circShape, layout: n => ({ ...LAYOUTS['circ' + n], valid: undefined, home: undefined, progress: undefined, rankIdx: undefined, homeZone: undefined }) }, fenBoard, analyzable, sqName, coordOf, sqLabel, ANALYSIS, setup960, valid960, N: 14, PLAYERS, ORDER, NAMES, PROMO_PROGRESS, KING_CAPTURE, VALUE, TEAM_OF, partner, newGame, geo,
            LAYOUTS: Object.keys(LAYOUTS),
            // compatibilidad: valid, id y homeZone del tablero en cruz
            valid: LAYOUTS.cross.valid, id: (r, c) => r * 14 + c, homeZone: LAYOUTS.cross.homeZone };
@@ -1634,14 +1731,15 @@ const Engine = (() => {
   const E = Engine;
   // Geometría del tablero de la partida en pantalla (cruz o codo a codo); se actualiza en buildBoard.
   let GEO = E.geo('cross');
-  const lightSq = (r, c) => GEO.layout === 'cross' ? (r + c) % 2 === 1 : GEO.layout === 'tri' ? (r % 4 + c) % 2 === 1 : (r + c) % 2 === 0; // a1 oscura en todos
+  const lightSq = (r, c) => GEO.layout === 'cross' ? (r + c) % 2 === 1 : GEO.layout === 'tri' ? (r % 4 + c) % 2 === 1 : (r + c) % 2 === 0; // a1 oscura (en el circular, la casilla de la torre izquierda)
+  const isCirc = l => /^circ[234]$/.test(l || '');
   // Ángulo de la vista para tener al ejército q abajo.
-  const playerAngle = (q, layout) => { const l = layout || GEO.layout; return l === 'codo' ? (q === 1 || q === 2 ? 180 : 0) : l === 'duo' ? (q === 2 ? 180 : 0) : l === 'tri' ? -120 * q : -90 * q; };
+  const playerAngle = (q, layout) => { const l = layout || GEO.layout; if (isCirc(l)) { const g = E.geo(l); return -g.base(q) * 360 / g.S; } return l === 'codo' ? (q === 1 || q === 2 ? 180 : 0) : l === 'duo' ? (q === 2 ? 180 : 0) : l === 'tri' ? -120 * q : -90 * q; };
   const EDGE_OF = f => f[0] === -1 ? 0 : f[1] === 1 ? 1 : f[0] === 1 ? 2 : 3; // borde de la franja de turno
   const POS_CODO = ['Abajo izquierda', 'Arriba derecha', 'Arriba izquierda', 'Abajo derecha'];
-  const posName = (q, layout) => layout === 'codo' ? POS_CODO[q] : layout === 'duo' ? (q === 0 ? 'Abajo' : 'Arriba') : layout === 'tri' ? ['Abajo', 'Arriba a la izquierda', 'Arriba a la derecha', ''][q] : POS[q];
+  const posName = (q, layout) => layout === 'codo' ? POS_CODO[q] : layout === 'duo' || layout === 'circ2' ? (q === 0 ? 'Abajo' : 'Arriba') : layout === 'tri' || layout === 'circ3' ? ['Abajo', 'Arriba a la izquierda', 'Arriba a la derecha', ''][q] : POS[q];
   // Lugares que juegan en una partida o sala (en 2 jugadores, solo abajo y arriba).
-  const seatsFor = layout => layout === 'duo' ? [0, 2] : layout === 'tri' ? [0, 1, 2] : [0, 1, 2, 3];
+  const seatsFor = layout => isCirc(layout) ? E.geo(layout).players : layout === 'duo' ? [0, 2] : layout === 'tri' ? [0, 1, 2] : [0, 1, 2, 3];
   const GLYPH = { K:'\u265A', Q:'\u265B', R:'\u265C', B:'\u265D', N:'\u265E', P:'\u265F' };
   const VS = '\uFE0E'; // fuerza el símbolo de texto, no el emoji
   const $ = s => document.getElementById(s);
@@ -1860,7 +1958,7 @@ const Engine = (() => {
         `<button class="sw ${colorSel[q] === k ? 'on' : ''}" data-q="${q}" data-k="${k}" title="${PALETTE[k].name}" aria-label="${PALETTE[k].name}" style="background:${PALETTE[k].fill}"></button>`).join('') +
       `</span><span class="stylecell"><span class="prev">${pieceHTML(q, 'N', true, 0, styleSel[q], PALETTE[colorSel[q]])}</span>` +
       styleButtonHTML(q, styleSel[q], 'stylepick') + `</span></div>`).join('') +
-      `<div class="chint">${lay === 'duo' ? 'Abajo juega contra arriba.' : lay === 'tri' ? 'Cada uno contra los otros dos.' : lay === 'codo' ? 'Cada uno juega contra el ejército de enfrente.' : 'Abajo juega contra arriba, izquierda contra derecha.'} Si elegís un color que ya usa otro, se intercambian.</div>`;
+      `<div class="chint">${lay === 'duo' || lay === 'circ2' ? 'Abajo juega contra arriba.' : lay === 'tri' || lay === 'circ3' ? 'Cada uno contra los otros dos.' : lay === 'circ4' ? 'Cada uno contra los otros tres.' : lay === 'codo' ? 'Cada uno juega contra el ejército de enfrente.' : 'Abajo juega contra arriba, izquierda contra derecha.'} Si elegís un color que ya usa otro, se intercambian.</div>`;
     $('colorRows').querySelectorAll('.sw').forEach(b => b.onclick = () => {
       const q = +b.dataset.q, k = b.dataset.k, other = colorSel.indexOf(k);
       if (other >= 0 && other !== q) colorSel[other] = colorSel[q];
@@ -1893,7 +1991,12 @@ const Engine = (() => {
   let quickCfg = null;
   // Reglas por defecto: clásicas en 2 jugadores, de Polychess en 4 (cada cantidad recuerda la suya).
   const rulesOf = n => { const r = (prefs.rules || {})[n]; return r === 'classic' || r === 'polychess' ? r : (n === 2 ? 'classic' : 'polychess'); };
-  const variantOpts = () => quickCfg ? { ...quickCfg } : ({ variant: prefs.variant === 'teams' && nPlayers() === 4 ? 'teams' : 'ffa', teamRule: prefs.teamRule === 'bughouse' ? 'bughouse' : 'refuerzo',
+  // Tablero circular elegido (para 2, 3 o 4; no contra Stockfish): siempre todos contra todos y reglas de Polychess.
+  const circOn = () => prefs.board === 'circ' && !(nPlayers() === 2 && prefs.opponent === 'bot');
+  const variantOpts = () => quickCfg ? { ...quickCfg } : circOn() ? ({ variant: 'ffa', teamRule: 'refuerzo', fog: false, showCheck: prefs.showCheck !== false,
+    allowPass: !!prefs.allowPass, passLimit: Number.isInteger(prefs.passLimit) && prefs.passLimit >= 1 && prefs.passLimit <= 10 ? prefs.passLimit : 3,
+    c960: prefs.c960 === 'same' || prefs.c960 === 'mixed' ? prefs.c960 : null, layout: 'circ' + nPlayers(), rules: 'polychess', bot: null })
+    : ({ variant: prefs.variant === 'teams' && nPlayers() === 4 ? 'teams' : 'ffa', teamRule: prefs.teamRule === 'bughouse' ? 'bughouse' : 'refuerzo',
     fog: !!prefs.fog, showCheck: prefs.showCheck !== false, allowPass: !!prefs.allowPass,
     passLimit: Number.isInteger(prefs.passLimit) && prefs.passLimit >= 1 && prefs.passLimit <= 10 ? prefs.passLimit : 3,
     c960: prefs.c960 === 'same' || prefs.c960 === 'mixed' ? prefs.c960 : null,
@@ -1936,6 +2039,7 @@ const Engine = (() => {
   const c960Text = c => c === 'same' ? ' Posición 960, el mismo sorteo para los cuatro.' : c === 'mixed' ? ' Posición 960, un sorteo distinto para cada jugador.' : '';
   function variantSummary(v, rule, colors, fog, c960, layout) {
     if (layout === 'duo') return '<b>1 contra 1, tablero de 8×8.</b>' + c960Text(c960).replace('los cuatro', 'los dos');
+    if (isCirc(layout)) { const n = +layout.slice(4), g = E.geo(layout); return `<b>${n} jugadores, todos contra todos, en el tablero circular.</b> ${g.S} casillas por anillo y 8 anillos alrededor de una isla vacía que no se pisa ni se atraviesa. Cada ejército arranca contra la pared, envuelto en peones. Los peones avanzan hacia la isla y coronan en la última casilla antes de ella. La torre recorre su columna y da la vuelta al anillo; el alfil avanza en espiral. Gana el último rey en pie.${n === 3 ? ' Turnos en sentido horario; empieza uno al azar.' : ''}` + c960Text(c960).replace('los cuatro', ['', '', 'los dos', 'los tres', 'los cuatro'][n]); }
     if (layout === 'tri') return '<b>3 jugadores, todos contra todos, en un hexágono.</b> Gana el último rey en pie. Turnos en sentido horario; empieza uno al azar. Los peones avanzan derecho por su carril: los cuatro de la izquierda coronan en el fondo del jugador de la izquierda y los cuatro de la derecha, en el del jugador de la derecha.' + c960Text(c960).replace('los cuatro', 'los tres');
     if (v !== 'teams') return '<b>Todos contra todos.</b> Gana el último rey en pie.' + c960Text(c960);
     return `<b>2 contra 2${layout === 'codo' ? ' codo a codo' : ''}, ${rule === 'bughouse' ? 'Bughouse' : 'Refuerzo'}${fog ? ', con niebla de guerra' : ''}.</b> ${teamsText(colors, layout)} Quien pierde el rey pierde su duelo. ${RULE_TEXT[rule]} Gana el equipo que gane más duelos; si quedan iguales, es empate.${fog ? ' Cada equipo ve solo sus piezas y las casillas a las que llegan.' : ''}` + c960Text(c960);
@@ -1982,30 +2086,36 @@ const Engine = (() => {
   });
   function drawTeams() {
     drawSummary();
-    const v = variantOpts(), cur = v.variant === 'teams' ? v.layout : 'ffa';
+    const v = variantOpts(), circ = isCirc(v.layout), cur = circ ? 'circ' : v.variant === 'teams' ? v.layout : 'ffa';
     const el = $('teamMenu');
-    $('paneTeams').classList.toggle('hidden', v.layout === 'tri'); // de a 3 no hay nada que elegir acá
-    if (v.layout === 'tri') {
-      el.innerHTML = `<div class="vopts"><button class="vopt selected" data-t="tri"><b>Cada uno por su cuenta</b><span>Tres ejércitos en un hexágono, en lados alternos. Gana el último rey en pie.</span></button></div>`;
+    $('paneTeams').classList.remove('hidden');
+    const circBtn = `<button class="vopt ${circ ? 'selected' : ''}" data-b="circ"><b>Tablero circular</b><span>Anillos alrededor de una isla vacía; cada ejército envuelto en peones, contra la pared. Todos contra todos.</span></button>`;
+    const bindCirc = () => { const b = el.querySelector('[data-b="circ"]'); if (b) b.onclick = () => { prefs.board = 'circ'; if (nPlayers() === 2) prefs.opponent = 'human'; savePrefs(); drawTeams(); drawVariant(); drawGameOpts(); drawColorRows(); drawWizOnline(); }; };
+    if (nPlayers() === 3) {
+      el.innerHTML = `<div class="vopts"><button class="vopt ${circ ? '' : 'selected'}" data-t="tri"><b>Hexágono</b><span>Tres ejércitos en un hexágono, en lados alternos. Gana el último rey en pie.</span></button>${circBtn}</div>`;
+      el.querySelector('[data-t="tri"]').onclick = () => { prefs.board = ''; savePrefs(); drawTeams(); drawVariant(); drawGameOpts(); drawColorRows(); };
+      bindCirc();
       return;
     }
-    if (v.layout === 'duo') {
+    if (nPlayers() === 2) {
       const bot = !!v.bot;
-      el.innerHTML = `<div class="vopts"><button class="vopt ${bot ? '' : 'selected'}" data-o="human"><b>Uno contra uno</b><span>Dos personas. Blancas abajo, negras arriba, como en el ajedrez de siempre.</span></button>` +
-        `<button class="vopt ${bot ? 'selected' : ''}" data-o="bot"><b>Contra Stockfish</b><span>El motor de ajedrez más fuerte, con 8 niveles. Solo en este dispositivo y con reglas clásicas.</span></button></div>` +
+      el.innerHTML = `<div class="vopts three"><button class="vopt ${bot || circ ? '' : 'selected'}" data-o="human"><b>Uno contra uno</b><span>Dos personas en el tablero de 8×8, como en el ajedrez de siempre.</span></button>` +
+        `<button class="vopt ${bot ? 'selected' : ''}" data-o="bot"><b>Contra Stockfish</b><span>El motor de ajedrez más fuerte, con 8 niveles. Solo en este dispositivo y con reglas clásicas.</span></button>${circBtn}</div>` +
         (bot ? `<div class="botopts"><label>Nivel <select class="pick o-level" aria-label="Nivel de Stockfish">${BOT_LEVELS.map((_, k) => `<option value="${k + 1}" ${k + 1 === v.bot.level ? 'selected' : ''}>${k + 1}</option>`).join('')}</select></label>` +
           `<label>Jugás con <select class="pick o-side" aria-label="Color propio"><option value="white" ${v.bot.side === 'white' ? 'selected' : ''}>blancas</option><option value="black" ${v.bot.side === 'black' ? 'selected' : ''}>negras</option><option value="random" ${v.bot.side === 'random' ? 'selected' : ''}>al azar</option></select></label></div>` +
           `<div class="vnote">Nivel 1: juega casi al azar. Nivel 8: mucho más fuerte que cualquier persona. La primera vez se descarga el motor (unos 1,9 MB).</div>` : '');
-      el.querySelectorAll('[data-o]').forEach(b => b.onclick = () => { prefs.opponent = b.dataset.o; savePrefs(); drawTeams(); drawVariant(); drawGameOpts(); drawWizOnline(); });
+      el.querySelectorAll('[data-o]').forEach(b => b.onclick = () => { prefs.opponent = b.dataset.o; prefs.board = ''; savePrefs(); drawTeams(); drawVariant(); drawGameOpts(); drawWizOnline(); drawColorRows(); });
+      bindCirc();
       const lv = el.querySelector('.o-level'); if (lv) lv.onchange = () => { prefs.botLevel = +lv.value; savePrefs(); drawSummary(); };
       const sd = el.querySelector('.o-side'); if (sd) sd.onchange = () => { prefs.botSide = sd.value; savePrefs(); drawSummary(); };
       return;
     }
-    el.innerHTML = `<div class="vopts three">${opt(TEAMS, cur, 't')}</div>` + (cur !== 'ffa' ? `<div class="vnote">${teamsText(colorSel, v.layout)}</div>` : '');
+    el.innerHTML = `<div class="vopts modelist">${opt(TEAMS, cur, 't')}${circBtn}</div>` + (cur !== 'ffa' && cur !== 'circ' ? `<div class="vnote">${teamsText(colorSel, v.layout)}</div>` : '');
+    bindCirc();
     el.querySelectorAll('[data-t]').forEach(b => b.onclick = () => {
       if (b.disabled) return;
       const t = b.dataset.t;
-      prefs.variant = t === 'ffa' ? 'ffa' : 'teams'; prefs.layout = t === 'codo' ? 'codo' : 'cross';
+      prefs.board = ''; prefs.variant = t === 'ffa' ? 'ffa' : 'teams'; prefs.layout = t === 'codo' ? 'codo' : 'cross';
       savePrefs(); drawTeams(); drawVariant(); drawColorRows();
     });
   }
@@ -2013,7 +2123,7 @@ const Engine = (() => {
     drawSummary();
     const v = variantOpts();
     const html =
-      `<div class="section-title sub3">Reglas</div><div class="vopts modelist">${opt(v.bot ? RULESETS.map(o => o.k === 'polychess' ? { ...o, soonText: 'No disponible contra Stockfish' } : o) : RULESETS, v.rules, 'rules')}</div>` +
+      `<div class="section-title sub3">Reglas</div><div class="vopts modelist">${opt(v.bot ? RULESETS.map(o => o.k === 'polychess' ? { ...o, soonText: 'No disponible contra Stockfish' } : o) : isCirc(v.layout) ? RULESETS.map(o => o.k === 'classic' ? { ...o, soonText: 'Solo Polychess en el circular' } : o) : RULESETS, v.rules, 'rules')}</div>` +
       (v.bot ? `<div class="vnote">Contra Stockfish se juega con reglas clásicas: el motor no conoce las de Polychess.</div>` : '') +
       (v.variant === 'teams' ? `<div class="section-title sub3">Regla de equipo</div><div class="vopts modelist">${opt(RULES, v.teamRule, 'm')}</div>` : '') +
       `<div class="section-title sub3">Posición inicial</div><div class="vopts three">${opt(START_POS.map(o => o.k === 'same' ? { ...o, desc: `Fondo sorteado, el mismo para ${['', '', 'los dos', 'los tres', 'los cuatro'][nPlayers()]}.` } : o), v.c960, 's')}</div>` +
@@ -2027,7 +2137,7 @@ const Engine = (() => {
     el.querySelectorAll('[data-m]').forEach(b => b.onclick = () => { prefs.teamRule = b.dataset.m; savePrefs(); drawVariant(); });
     el.querySelectorAll('[data-s]').forEach(b => b.onclick = () => { prefs.c960 = b.dataset.s === 'clasica' ? null : b.dataset.s; savePrefs(); drawVariant(); });
     el.querySelectorAll('[data-rules]').forEach(b => b.onclick = () => {
-      if (v.bot) return;
+      if (v.bot || isCirc(v.layout)) return;
       prefs.rules = { ...(prefs.rules || {}), [nPlayers()]: b.dataset.rules }; savePrefs(); drawVariant(); drawGameOpts();
     });
   }
@@ -2049,6 +2159,7 @@ const Engine = (() => {
   function shortSummary(v) {
     const parts = [];
     if (v.layout === 'duo') parts.push('1 contra 1' + (v.bot ? ` · Contra Stockfish, nivel ${v.bot.level}, ${{ white: 'con blancas', black: 'con negras', random: 'color al azar' }[v.bot.side]}` : ''));
+    else if (isCirc(v.layout)) parts.push(`${v.layout.slice(4)} jugadores en el tablero circular, todos contra todos`);
     else if (v.layout === 'tri') parts.push('3 jugadores, todos contra todos');
     else if (v.variant === 'teams') parts.push(`2 contra 2${v.layout === 'codo' ? ' codo a codo' : ''}, ${v.teamRule === 'bughouse' ? 'Bughouse' : 'Refuerzo'}`);
     else parts.push('4 jugadores, todos contra todos');
@@ -2108,7 +2219,7 @@ const Engine = (() => {
     render(); if (mode === 'local') save();
   };
   // Giro manual de la vista (no cambia el giro automático, que vuelve a mover la vista en el turno siguiente).
-  const turnView = d => { if (GEO.layout === 'tri') { if (Math.abs(d) === 180) return; d = d > 0 ? 120 : -120; } else if (GEO.layout !== 'cross' && Math.abs(d) === 90) return; angle += d; render(); };
+  const turnView = d => { if (GEO.circ) { const n = GEO.players.length; if (n === 2 && Math.abs(d) !== 180) return; angle += Math.abs(d) === 180 ? 180 : Math.sign(d) * 360 / n; render(); return; } if (GEO.layout === 'tri') { if (Math.abs(d) === 180) return; d = d > 0 ? 120 : -120; } else if (GEO.layout !== 'cross' && Math.abs(d) === 90) return; angle += d; render(); };
   $('btnViewL').onclick = () => turnView(-90);
   $('btnViewR').onclick = () => turnView(90);
   $('btnView180').onclick = () => turnView(180);
@@ -2236,27 +2347,6 @@ const Engine = (() => {
     drawAnalysis();
   }
   const fmtEval = cp => Math.abs(cp) >= 9000 ? (cp > 0 ? '+' : '−') + 'M' + (10000 - Math.abs(cp)) : (cp >= 0 ? '+' : '−') + (Math.abs(cp) / 100).toFixed(1);
-  function uciToSan(fen, uci) { // notación de la mejor jugada, desde la posición
-    try {
-      const st = E.newGame(['B', 'N'], { layout: 'duo', rules: 'classic', c960: ana.c960 ? 'same' : null });
-      st.board = E.fenBoard(fen).map(x => x && { ...x, m: true });
-      // derechos de enroque y captura al paso desde la FEN
-      const [, side, cast, ep] = fen.split(' ');
-      st.turn = side === 'w' ? 0 : 2;
-      for (const ch of cast === '-' ? '' : cast) {
-        const p = ch === ch.toUpperCase() ? 0 : 2, br = p === 0 ? 7 : 0;
-        const kc = st.board.findIndex((x, i) => x && x.p === p && x.t === 'K' && Math.floor(i / 8) === br) % 8;
-        const rc = 'KQkq'.includes(ch) ? (ch.toUpperCase() === 'K' ? 7 : 0) : 'abcdefgh'.indexOf(ch.toLowerCase());
-        let c = rc; if ('KQkq'.includes(ch)) { c = -1; for (let j = 0; j < 8; j++) { const x = st.board[br * 8 + j]; if (x && x.p === p && x.t === 'R' && (ch.toUpperCase() === 'K' ? j > kc : j < kc)) { c = j; if (ch.toUpperCase() === 'Q') break; } } }
-        if (c >= 0 && st.board[br * 8 + c]) st.board[br * 8 + c].m = false;
-        if (kc >= 0) st.board[br * 8 + kc].m = false;
-      }
-      st.ep = [null, null, null, null];
-      if (ep !== '-') { const c = 'abcdefgh'.indexOf(ep[0]), r = 8 - +ep[1], mover = st.turn === 0 ? 2 : 0; st.ep[mover] = { r, c, pr: mover === 0 ? r - 1 : r + 1, pc: c }; }
-      const x = E.fromUci(st, uci);
-      return x ? E.sanOf(st, x.mv, x.promo) : uci;
-    } catch (e) { return uci; }
-  }
   function drawAnalysis() {
     const a = ana; if (!a) return;
     const i = a.cur, fen = a.fens[i], board = E.fenBoard(fen);
@@ -2302,22 +2392,25 @@ const Engine = (() => {
     if (a.sans.length % 2) lh += '<span></span>';
     $('moveList').innerHTML = lh;
     $('moveList').querySelectorAll('[data-ply]').forEach(b => b.onclick = () => { ana.cur = +b.dataset.ply; drawAnalysis(); });
-    // texto de la jugada actual
-    let info = '';
-    if (i > 0) {
-      const m = a.review && a.review.moves[i - 1], cp = ev[i];
-      info = `${Math.ceil(i / 2)}${i % 2 ? '.' : '…'} ${esc(a.sans[i - 1])}`;
-      if (cp !== undefined) info += ` · evaluación ${fmtEval(cp)}`;
-      if (m && m.kind) info += ` · <b class="k-${m.kind}">${KIND_TXT[m.kind]}</b> (pierde ${m.loss.toFixed(0)} puntos de probabilidad de ganar). Mejor era ${esc(uciToSan(a.fens[i - 1], m.best))}.`;
-      else if (m && m.best === m.uci) info += ' · la mejor jugada según Stockfish.';
-    } else info = 'Posición inicial.';
-    if (best) info += ` <span style="color:var(--muted)">Flecha verde: lo que juega Stockfish acá (${esc(uciToSan(fen, best))}).</span>`;
-    $('anaInfo').innerHTML = info;
+    const curBtn = $('moveList').querySelector('.cur'); if (curBtn && curBtn.scrollIntoView) curBtn.scrollIntoView({ block: 'nearest' });
+    $('btnAnaFirst').disabled = $('btnAnaPrev').disabled = i === 0; $('btnAnaLast').disabled = $('btnAnaNext').disabled = i === n - 1;
+    // solo la evaluación de la posición (Jere: la flecha verde ya dice la mejor jugada)
+    const cpNow = ev[i];
+    $('anaInfo').innerHTML = cpNow === undefined ? '' : `<b class="evalnum">${fmtEval(cpNow)}</b>`;
   }
   $('btnAnalyze').onclick = openAnalysis;
   $('btnAnaClose').onclick = () => { ana = null; $('anaOverlay').classList.add('hidden'); if (state && E.isOver(state)) $('winOverlay').classList.remove('hidden'); };
-  $('btnAnaPrev').onclick = () => { if (ana && ana.cur > 0) { ana.cur--; drawAnalysis(); } };
-  $('btnAnaNext').onclick = () => { if (ana && ana.cur < ana.fens.length - 1) { ana.cur++; drawAnalysis(); } };
+  const anaGo = k => { if (!ana) return; ana.cur = Math.max(0, Math.min(ana.fens.length - 1, k)); drawAnalysis(); };
+  $('btnAnaPrev').onclick = () => ana && anaGo(ana.cur - 1);
+  $('btnAnaNext').onclick = () => ana && anaGo(ana.cur + 1);
+  $('btnAnaFirst').onclick = () => anaGo(0);
+  $('btnAnaLast').onclick = () => ana && anaGo(ana.fens.length - 1);
+  document.addEventListener('keydown', e => { // flechas del teclado en el análisis, como en lichess
+    if (!ana || $('anaOverlay').classList.contains('hidden') || /INPUT|TEXTAREA|SELECT/.test((e.target && e.target.tagName) || '')) return;
+    const k = { ArrowLeft: ana.cur - 1, ArrowRight: ana.cur + 1, Home: 0, End: ana.fens.length - 1, ArrowUp: 0, ArrowDown: ana.fens.length - 1 }[e.key];
+    if (k === undefined) { if (e.key === 'Escape') $('btnAnaClose').click(); return; }
+    e.preventDefault(); anaGo(k);
+  });
   $('evalGraph').onclick = e => {
     if (!ana) return;
     const r = $('evalGraph').getBoundingClientRect();
@@ -2479,9 +2572,9 @@ const Engine = (() => {
     $('btnUndo').classList.toggle('hidden', online());
     $('btnMenu').textContent = online() ? 'Salir' : 'Menú';
     buildBoard();
-    $('btnViewL').classList.toggle('hidden', GEO.layout !== 'cross' && GEO.layout !== 'tri');
-    $('btnViewR').classList.toggle('hidden', GEO.layout !== 'cross' && GEO.layout !== 'tri');
-    $('btnView180').classList.toggle('hidden', GEO.layout === 'tri');
+    $('btnViewL').classList.toggle('hidden', GEO.layout !== 'cross' && GEO.layout !== 'tri' && !(GEO.circ && GEO.players.length > 2));
+    $('btnViewR').classList.toggle('hidden', GEO.layout !== 'cross' && GEO.layout !== 'tri' && !(GEO.circ && GEO.players.length > 2));
+    $('btnView180').classList.toggle('hidden', GEO.layout === 'tri' || GEO.layout === 'circ3');
     render();
     layout();
     maybeBot();
@@ -2505,28 +2598,42 @@ const Engine = (() => {
     boardEl.innerHTML = '';
     cells.length = 0;
     GEO = E.geo(state);
-    const tri = GEO.layout === 'tri';
+    const tri = GEO.layout === 'tri', circ = GEO.circ, RR = circ ? GEO.R0 + 8 : 0;
     boardEl.classList.toggle('tri', tri);
-    boardEl.style.gridTemplateColumns = tri ? '' : `repeat(${GEO.W},var(--cell))`;
-    boardEl.style.gridTemplateRows = tri ? '' : `repeat(${GEO.H},var(--cell))`;
+    boardEl.classList.toggle('circ', circ);
+    boardEl.style.gridTemplateColumns = tri || circ ? '' : `repeat(${GEO.W},var(--cell))`;
+    boardEl.style.gridTemplateRows = tri || circ ? '' : `repeat(${GEO.H},var(--cell))`;
+    boardEl.style.width = circ ? `calc(var(--cell)*${2 * RR})` : '';
+    boardEl.style.height = circ ? `calc(var(--cell)*${2 * RR})` : '';
     for (let r = 0; r < GEO.H; r++) for (let c = 0; c < GEO.W; c++) {
       const d = document.createElement('div');
       d.className = 'sq';
-      if (tri) { // hexágono: cada casilla es un cuadrilátero recortado dentro de su rectángulo
-        const pts = E.tri.shape(r, c).map(([x, y]) => [x + 8, y + 6.93]);
+      if (tri || circ) { // hexágono o círculo: cada casilla es un polígono recortado dentro de su rectángulo
+        const pts = tri ? E.tri.shape(r, c).map(([x, y]) => [x + 8, y + 6.93]) : E.circ.shape(GEO.layout, r, c).map(([x, y]) => [x + RR, y + RR]);
         const xs = pts.map(p => p[0]), ys = pts.map(p => p[1]);
         const x0 = Math.min(...xs), y0 = Math.min(...ys), w = Math.max(...xs) - x0, h = Math.max(...ys) - y0;
         const f = n => n.toFixed(3);
         d.style.cssText = `left:calc(var(--cell)*${f(x0)});top:calc(var(--cell)*${f(y0)});width:calc(var(--cell)*${f(w)});height:calc(var(--cell)*${f(h)});` +
           `clip-path:polygon(${pts.map(([x, y]) => `${f((x - x0) / w * 100)}% ${f((y - y0) / h * 100)}%`).join(',')})`;
-        d.dataset.cx = f((xs.reduce((a, b) => a + b) / 4 - x0) / w * 100); d.dataset.cy = f((ys.reduce((a, b) => a + b) / 4 - y0) / h * 100);
-        // coordenadas: la letra en las casillas de la primera fila (cerca del borde), el número en las de los costados
-        const bil = (u, v) => [0, 1].map(k => pts[0][k] * (1 - u) * (1 - v) + pts[1][k] * u * (1 - v) + pts[2][k] * u * v + pts[3][k] * (1 - u) * v);
-        const pc = ([x, y]) => `left:${f((x - x0) / w * 100)}%;top:${f((y - y0) / h * 100)}%`;
-        const co = E.coordOf(state, r, c), lab = [];
-        if (r % 4 === 0) lab.push(`<b class="tco" data-p="${pc(bil(.5, .2))}">${co.file}</b>`);
-        if (c === 0 || c === 7) lab.push(`<b class="tco" data-p="${pc(bil(c === 0 ? .2 : .8, r % 4 === 0 ? .62 : .5))}">${co.rank}</b>`);
-        d.dataset.co = lab.join('');
+        if (circ) { // centro de la casilla en el punto medio del sector; tamaño de pieza según el ancho del sector
+          const rho = GEO.R0 + 7.5 - r, th = 2 * Math.PI * (c + .5) / GEO.S, cxp = -rho * Math.sin(th) + RR, cyp = rho * Math.cos(th) + RR;
+          d.dataset.cx = f((cxp - x0) / w * 100); d.dataset.cy = f((cyp - y0) / h * 100);
+          d.dataset.k = f(Math.min(1, 2 * Math.PI * rho / GEO.S) * .98);
+          const co = E.coordOf(state, r, c), lab = [], at = (rr, cc) => { const t2 = 2 * Math.PI * cc / GEO.S; return [-rr * Math.sin(t2) + RR, rr * Math.cos(t2) + RR]; };
+          const pc = ([x, y]) => `left:${f((x - x0) / w * 100)}%;top:${f((y - y0) / h * 100)}%`;
+          if (r === 0) lab.push(`<b class="tco" data-p="${pc(at(GEO.R0 + 7.8, c + .5))}">${co.rank}</b>`);
+          if (co.rank === '1') lab.push(`<b class="tco" data-p="${pc(at(GEO.R0 + 7.5 - r, c + .82))}">${co.file}</b>`);
+          d.dataset.co = lab.join('');
+        } else {
+          d.dataset.cx = f((xs.reduce((a, b) => a + b) / 4 - x0) / w * 100); d.dataset.cy = f((ys.reduce((a, b) => a + b) / 4 - y0) / h * 100);
+          // coordenadas: la letra en las casillas de la primera fila (cerca del borde), el número en las de los costados
+          const bil = (u, v) => [0, 1].map(k => pts[0][k] * (1 - u) * (1 - v) + pts[1][k] * u * (1 - v) + pts[2][k] * u * v + pts[3][k] * (1 - u) * v);
+          const pc = ([x, y]) => `left:${f((x - x0) / w * 100)}%;top:${f((y - y0) / h * 100)}%`;
+          const co = E.coordOf(state, r, c), lab = [];
+          if (r % 4 === 0) lab.push(`<b class="tco" data-p="${pc(bil(.5, .2))}">${co.file}</b>`);
+          if (c === 0 || c === 7) lab.push(`<b class="tco" data-p="${pc(bil(c === 0 ? .2 : .8, r % 4 === 0 ? .62 : .5))}">${co.rank}</b>`);
+          d.dataset.co = lab.join('');
+        }
       }
       if (!GEO.valid(r, c)) d.classList.add('void');
       else {
@@ -2538,6 +2645,7 @@ const Engine = (() => {
       boardEl.appendChild(d);
       cells.push(d);
     }
+    if (circ) { const isl = document.createElement('div'); isl.className = 'island'; isl.style.cssText = `left:calc(var(--cell)*${RR - GEO.R0});top:calc(var(--cell)*${RR - GEO.R0});width:calc(var(--cell)*${2 * GEO.R0});height:calc(var(--cell)*${2 * GEO.R0})`; boardEl.appendChild(isl); }
   }
 
   // Arrastrar piezas (mouse y dedo). Tocar y tocar sigue funcionando: un toque sin movimiento cae en el click.
@@ -2605,7 +2713,7 @@ const Engine = (() => {
   boardEl.addEventListener('pointercancel', dropDrag);
 
   function layout() {
-    const bw = GEO.layout === 'tri' ? 16 : GEO.W, bh = GEO.layout === 'tri' ? 14 : GEO.H; // en codo a codo solo se gira 180°; el hexágono girado 120° ocupa el mismo lugar
+    const bw = GEO.layout === 'tri' ? 16 : GEO.circ ? 2 * (GEO.R0 + 8) : GEO.W, bh = GEO.layout === 'tri' ? 14 : GEO.circ ? 2 * (GEO.R0 + 8) : GEO.H; // en codo a codo solo se gira 180°; el hexágono girado 120° ocupa el mismo lugar
     const narrow = window.innerWidth <= window.innerHeight;
     let size;
     if (narrow) { // el tablero va arriba y manda el ancho; al panel le quedan al menos ~170 px y se desplaza por dentro
@@ -2640,7 +2748,7 @@ const Engine = (() => {
     const kings = [0, 1, 2, 3].map(q => E.kingPos(state.board, q));
     const targets = new Map(moves.map(m => [GEO.id(m.tr, m.tc), m]));
     boardEl.style.transform = `rotate(${angle}deg)`;
-    const coords = GEO.layout === 'tri' ? null : edgeCoords(angle);
+    const coords = GEO.layout === 'tri' || GEO.circ ? null : edgeCoords(angle);
     const awaiting = state.awaitQueen !== null && state.awaitQueen !== undefined;
     const act = awaiting ? state.awaitQueen : state.turn;
     const t0 = !E.isOver(state) ? act : -1; // franja del color de quien juega, en su borde
@@ -2660,10 +2768,11 @@ const Engine = (() => {
       for (let q = 0; q < 4; q++) if (checked[q] && kings[q] && kings[q][0] === r && kings[q][1] === c) d.classList.add('check');
       const t = targets.get(i);
       if (t) d.classList.add(t.cap ? 'cap' : 'move');
-      if (GEO.layout === 'tri') { // la pieza va en el centro del cuadrilátero; la franja de turno se marca con el color de fondo
+      if (GEO.layout === 'tri' || GEO.circ) { // la pieza va en el centro de la casilla; la franja de turno se marca con el color de fondo
         d.classList.toggle('turnrow', t0 >= 0 && GEO.isBackRank(t0, r, c));
+        const k = GEO.circ ? d.dataset.k : null, sz = k ? `;--k:${k};width:calc(var(--cell)*${k});height:calc(var(--cell)*${k})` : '';
         d.innerHTML = (d.dataset.co || '').replace(/data-p="([^"]*)"/g, (m, st) => `style="${st};transform:translate(-50%,-50%) rotate(${-angle}deg)"`) +
-          (x ? `<span class="tpc" style="left:${d.dataset.cx}%;top:${d.dataset.cy}%">${pieceHTML(x.p, x.t, state.alive[x.p], -angle)}</span>` : '');
+          (x ? `<span class="tpc" style="left:${d.dataset.cx}%;top:${d.dataset.cy}%${sz}">${pieceHTML(x.p, x.t, state.alive[x.p], -angle)}</span>` : '');
         continue;
       }
       const edge = (t0 >= 0 && GEO.layout !== 'duo' && GEO.isBackRank(t0, r, c)) // en 1 contra 1 el turno se ve en el panel
@@ -2682,7 +2791,8 @@ const Engine = (() => {
     $('players').innerHTML = (state.players || [0, 1, 2, 3]).map(q => {
       const seat = net.seats[q];
       const off = online() && seat && !seat.connected;
-      const outText = state.teams ? (state.out[q] || 'Fuera') : `Eliminado (${state.out[q]})`;
+      const two = (state.players || [0, 1, 2, 3]).length === 2;
+      const outText = state.teams ? (state.out[q] || 'Fuera') : two ? (state.out[q] === 'abandono' ? 'Se rindió' : 'Perdió') : `Eliminado (${state.out[q]})`;
       const lim = state.opts && state.opts.allowPass && state.opts.passLimit > 0 && state.alive[q] ? ` · pases: ${E.passLeft(state, q)}` : '';
       const st = (!state.alive[q] ? outText : off ? 'Desconectado' : checked[q] ? 'Rey atacado' : (q === t ? 'Juega' : '')) + lim;
       return `<div class="pl ${q === t && state.alive[q] ? 'active' : ''} ${state.alive[q] ? '' : 'out'}">
@@ -3262,7 +3372,7 @@ const Engine = (() => {
       net.showCheck = msg.showCheck !== false; net.allowPass = !!msg.allowPass; net.passLimit = msg.passLimit; net.fog = !!msg.fog;
       net.c960 = msg.c960 === 'same' || msg.c960 === 'mixed' ? msg.c960 : null;
       net.isAdmin = !!msg.admin;
-      net.layout = ['codo', 'duo', 'tri'].includes(msg.layout) ? msg.layout : 'cross';
+      net.layout = ['codo', 'duo', 'tri', 'circ2', 'circ3', 'circ4'].includes(msg.layout) ? msg.layout : 'cross';
       net.rules = msg.rules === 'classic' ? 'classic' : 'polychess';
       renderChat();
     }
