@@ -183,6 +183,28 @@
   .vopt.selected{border-color:var(--accent)}
   .vopt b{display:block;font-size:15px}
   .vopt span{display:block;font-size:12px;color:var(--muted);margin-top:3px;line-height:1.35}
+  .anadlg{max-width:760px;width:96vw;max-height:94vh;overflow:auto;text-align:left}
+  .anagrid{display:flex;gap:16px;flex-wrap:wrap;align-items:flex-start}
+  .miniwrap{position:relative;--cell:38px;flex:0 0 auto}
+  .miniboard{display:grid;grid-template-columns:repeat(8,var(--cell));grid-template-rows:repeat(8,var(--cell));border-radius:6px;overflow:hidden}
+  .miniboard .sq{cursor:default}
+  .miniboard .sq.from,.miniboard .sq.to{box-shadow:inset 0 0 0 999px rgba(224,178,90,.35)}
+  .arrowsvg{position:absolute;inset:0;pointer-events:none}
+  .anaside{flex:1 1 260px;min-width:240px}
+  .evalgraph{width:100%;height:110px;display:block;background:var(--panel);border-radius:8px;cursor:pointer}
+  .anasum{width:100%;border-collapse:collapse;font-size:13px;margin:8px 0}
+  .anasum td,.anasum th{padding:3px 6px;text-align:center}
+  .anasum td:first-child,.anasum th:first-child{text-align:left}
+  .movelist{display:grid;grid-template-columns:28px 1fr 1fr;gap:2px 6px;font-size:14px;max-height:220px;overflow:auto;background:var(--panel);border-radius:8px;padding:6px}
+  .movelist .mn{color:var(--muted);text-align:right}
+  .movelist button{all:unset;cursor:pointer;padding:1px 4px;border-radius:4px}
+  .movelist button.cur{background:var(--accent);color:#1d1f24}
+  .k-inaccuracy{color:#e6c34a}.k-mistake{color:#e8893a}.k-blunder{color:#e0524a}
+  .anainfo{font-size:14px;margin:8px 0;min-height:40px}
+  .anaprog{height:6px;background:var(--panel2);border-radius:3px;overflow:hidden;margin:6px 0}
+  .anaprog i{display:block;height:100%;background:var(--accent);width:0}
+  .botopts{display:flex;gap:10px;flex-wrap:wrap;margin-top:10px;align-items:center}
+  @media (max-width:520px){ .miniwrap{--cell:34px} }
   .rulesum{margin:0 0 6px;padding-left:18px;font-size:13px;line-height:1.45;color:var(--text)}
   .rulesum li{margin-bottom:4px}
   @media (max-width:520px){ .rulesum{font-size:12px} }
@@ -330,7 +352,7 @@
           <li>Las piezas mueven como en el ajedrez de siempre, en tableros para 2, 4 jugadores o parejas.</li>
           <li>No hay restricción de jaque: podés dejar tu rey atacado, pero perdés cuando te lo comen.</li>
           <li>Se puede enrocar estando en jaque, siempre que el rey no pase ni llegue a una casilla atacada.</li>
-          <li>Todos contra todos: gana el último rey en pie. En 2 contra 2, el equipo que gane más duelos.</li>
+          <li>Todos contra todos: gana el último rey en pie. En 2 contra 2, el equipo que gane más duelos. La triple repetición y 50 jugadas de cada uno sin capturas ni peones son tablas.</li>
           <li>Opcionales: pasar el turno, posición 960 y niebla de guerra en línea. Las reglas clásicas también se pueden elegir.</li>
         </ul>
         <div class="section-title" style="margin-top:14px">Armar una partida</div>
@@ -354,6 +376,8 @@
         <li>El peón corona al llegar a la primera fila del ejército de enfrente.</li>
         <li>Cuando un rival le captura el rey, el jugador queda eliminado. Sus piezas quedan en gris, inmóviles y capturables.</li>
         <li>Gana el último rey en pie.</li>
+        <li>Tablas en todos los modos: la misma posición tres veces (con el mismo jugador por mover, los mismos jugadores en juego y los mismos pases usados), o 50 jugadas de cada jugador que sigue en juego sin capturas ni movimientos de peón (100 turnos entre 2, 150 entre 3, 200 entre 4; un pase cuenta como turno). En 2 contra 2, los duelos sin terminar quedan empatados: si un equipo ya había ganado el suyo, gana la partida.</li>
+        <li>2 jugadores: tablero de 8×8, contra otra persona o contra Stockfish (8 niveles). Al terminar una partida con reglas clásicas se puede analizar con Stockfish: evaluación de cada jugada, imprecisiones (?!), errores (?) y errores graves (??) con los mismos umbrales que lichess, y la mejor jugada en cada posición.</li>
         <li>2 contra 2 codo a codo: tablero de 16×14, una pareja abajo y otra arriba, cada ejército frente a su rival directo. Turnos: abajo a la izquierda, arriba a la derecha, arriba a la izquierda, abajo a la derecha. Cualquier pieza captura a cualquiera de los dos rivales. Se gana con las reglas de Refuerzo o Bughouse.</li>
       </ul>
     </details>
@@ -521,8 +545,28 @@
     <p>Fin de la partida.</p>
     <div class="statswrap"><table class="stats" id="statsTable"></table></div>
     <p class="hidden" id="winWait">Quien creó la sala puede empezar otra.</p>
+    <button class="btn primary hidden" id="btnAnalyze">Analizar la partida con Stockfish</button>
     <button class="btn primary" id="btnAgain">Jugar de nuevo</button>
     <button class="btn secondary" id="btnWinMenu">Volver al menú</button>
+  </div>
+</div>
+<div class="overlay hidden" id="anaOverlay">
+  <div class="dialog anadlg">
+    <h2>Análisis de la partida</h2>
+    <div id="anaStatus" class="anainfo"></div>
+    <div class="anaprog" id="anaProg"><i></i></div>
+    <div class="anagrid">
+      <div class="miniwrap"><div class="miniboard" id="miniBoard"></div><svg class="arrowsvg" id="miniArrow" viewBox="0 0 8 8"></svg></div>
+      <div class="anaside">
+        <svg class="evalgraph" id="evalGraph" viewBox="0 0 100 40" preserveAspectRatio="none"></svg>
+        <table class="anasum" id="anaSum"></table>
+        <div class="movelist" id="moveList"></div>
+      </div>
+    </div>
+    <div class="anainfo" id="anaInfo"></div>
+    <button class="btn secondary" id="btnAnaPrev">◀</button>
+    <button class="btn secondary" id="btnAnaNext">▶</button>
+    <button class="btn secondary" id="btnAnaClose">Cerrar</button>
   </div>
 </div>
 
@@ -688,7 +732,8 @@ const Engine = (() => {
              setup,
              passesUsed: [0, 0, 0, 0], passStreak: 0 };
     if (st.opts.rules === 'classic') st.opts.allowPass = false; // los pases son una regla de Polychess
-    if (st.opts.rules === 'classic' && st.players.length === 2) st.reps = { [positionKey(st)]: 1 }; // la posición inicial cuenta para la repetición
+    st.reps = { [positionKey(st)]: 1 }; // la posición inicial cuenta para la triple repetición (todos los modos)
+    if (analyzable(st)) { st.fens = [toFen(st)]; st.ucis = []; st.sans = []; }
     return st;
   }
 
@@ -1000,9 +1045,11 @@ const Engine = (() => {
     state.justPassed[p] = true;
     addLog(state, `${nm(state, p)} pasa el turno.`, -1);
     state.passStreak = (state.passStreak || 0) + 1;
+    state.halfmove = (state.halfmove || 0) + 1; // un pase cuenta como turno sin captura ni peón
     const aliveCount = [0, 1, 2, 3].filter(q => state.alive[q]).length;
     if (state.passStreak >= Math.min(STALL_PASSES, aliveCount)) { endStall(state); return state; }
     advanceTurn(state);
+    drawRules(state);
     return state;
   }
 
@@ -1043,6 +1090,8 @@ const Engine = (() => {
 
   // Aplica una jugada legal y devuelve el estado nuevo (no modifica el anterior).
   function applyMove(prev, mv, promoType) {
+    const rec = analyzable(prev) ? { uci: toUci(prev, mv, promoType), san: sanOf(prev, mv, promoType) } : null;
+    use(prev);
     const state = JSON.parse(JSON.stringify(prev));
     const b = state.board, pc = b[id(mv.fr, mv.fc)], p = pc.p;
     let captured = mv.castle ? null : b[id(mv.tr, mv.tc)];
@@ -1100,21 +1149,40 @@ const Engine = (() => {
     // reloj de 50 jugadas: se reinicia con cada movimiento de peón o captura
     state.halfmove = (pc.t === 'P' || captured) ? 0 : (state.halfmove || 0) + 1;
     advanceTurn(state);
-    if (classic(state) && !isOver(state) && (state.players || [0, 1, 2, 3]).length === 2) classicDraws(state);
+    if (!isOver(state)) drawRules(state);
+    if (rec) { // registro para el análisis posterior: posición tras cada jugada, jugada en UCI y en notación
+      state.fens = (state.fens || []).concat([toFen(state)]);
+      state.ucis = (state.ucis || []).concat([rec.uci]);
+      state.sans = (state.sans || []).concat([rec.san]);
+    }
     return state;
   }
 
   // Tablas del ajedrez clásico (solo 2 jugadores con reglas clásicas).
   function drawGame(state, reason) {
+    if (state.teams) { // 2 contra 2: los duelos sin resolver quedan empatados; si un equipo ya ganó un duelo, gana la partida
+      addLog(state, `Tablas en los duelos sin terminar: ${reason}.`, -1);
+      state.duels.forEach(d => { if (d.result === null) { d.result = 'draw'; d.how = reason; } });
+      finishTeams(state);
+      if (state.winTeam === null) state.drawReason = reason;
+      return;
+    }
     state.over = true; state.winner = null; state.drawReason = reason;
     addLog(state, `Tablas: ${reason}.`, -1);
   }
   // Clave de posición para la triple repetición: piezas, a quién le toca, derechos de enroque y captura al paso posible.
+  // Incluye quién sigue en juego, los pases usados y los duelos resueltos (cambian las jugadas posibles). Se guarda como un resumen de 53 bits.
   function positionKey(state) {
-    let k = state.turn + '|';
+    let k = state.turn + '|' + state.alive.map(Number).join('') + '|' + (state.passesUsed || []).join('') + '|' +
+      (state.duels ? state.duels.map(d => d.result === null ? '-' : d.result).join('') : '') + '|';
     for (let i = 0; i < G.size; i++) { const x = state.board[i]; if (x) k += i + x.p + x.t + ((x.t === 'K' || x.t === 'R') && !x.m ? '*' : '') + ','; }
     const ep = state.ep.map(e => e ? `${e.r}.${e.c}` : '').join('/'); // simplificación: toda captura al paso pendiente distingue la posición
-    return k + '|' + ep;
+    k += '|' + ep;
+    let h1 = 0xdeadbeef, h2 = 0x41c6ce57; // cyrb53
+    for (let i = 0; i < k.length; i++) { const ch = k.charCodeAt(i); h1 = Math.imul(h1 ^ ch, 2654435761); h2 = Math.imul(h2 ^ ch, 1597334677); }
+    h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909);
+    h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909);
+    return (4294967296 * (2097151 & h2) + (h1 >>> 0)).toString(36);
   }
   function insufficient(state) {
     const minor = [], other = state.board.filter(x => x && x.t !== 'K' && !(x.t === 'B' || x.t === 'N'));
@@ -1124,13 +1192,19 @@ const Engine = (() => {
     // solo alfiles, todos en casillas del mismo color
     return minor.every(m => m.t === 'B') && minor.every(m => m.light === minor[0].light);
   }
-  function classicDraws(state) {
+  // Tablas en todos los modos: triple repetición y 50 rondas sin capturas ni movimientos de peón
+  // (50 jugadas de cada jugador que sigue en juego: 100 turnos en 2 jugadores, 150 con 3 vivos, 200 con 4).
+  // Material insuficiente: solo en 2 jugadores con reglas clásicas.
+  function drawRules(state) {
+    if (isOver(state) || (state.awaitQueen !== null && state.awaitQueen !== undefined)) return;
+    if (!state.halfmove) state.reps = {}; // tras una captura o un movimiento de peón ninguna posición anterior puede repetirse
     state.reps = state.reps || {};
     const key = positionKey(state);
     state.reps[key] = (state.reps[key] || 0) + 1;
+    const alive = [0, 1, 2, 3].filter(q => state.alive[q]).length;
     if (state.reps[key] >= 3) return drawGame(state, 'triple repetición');
-    if ((state.halfmove || 0) >= 100) return drawGame(state, '50 jugadas sin capturas ni movimientos de peón');
-    if (insufficient(state)) return drawGame(state, 'material insuficiente');
+    if ((state.halfmove || 0) >= 50 * alive) return drawGame(state, '50 jugadas de cada uno sin capturas ni movimientos de peón');
+    if (classic(state) && (state.players || [0, 1, 2, 3]).length === 2 && insufficient(state)) return drawGame(state, 'material insuficiente');
   }
 
   // Puesto final de cada jugador: 1 = ganador, después en orden inverso de eliminación.
@@ -1151,12 +1225,135 @@ const Engine = (() => {
              // ¿(r,c) es una casilla del fondo del ejército p? (para la franja de turno)
              isBackRank: (p, r, c) => g.homeZone(r, c) === p && g.progress(p, r, c) === 0 };
   }
+
+  // ----- Ajedrez de 2 (8×8): notación FEN/UCI para Stockfish y notación algebraica en español -----
+  const FILES = 'abcdefgh';
+  const sqName = (r, c) => FILES[c] + (8 - r);
+  const sqParse = t => [8 - +t[1], FILES.indexOf(t[0])];
+  const analyzable = state => state && state.layout === 'duo' && classic(state);
+  // FEN de una partida de 8×8 (blancas = lugar 0 abajo, negras = lugar 2 arriba). En 960 usa letras de columna (Shredder-FEN).
+  function toFen(state) {
+    if (state.layout !== 'duo') return null;
+    use('duo');
+    const rows = [];
+    for (let r = 0; r < 8; r++) {
+      let row = '', empty = 0;
+      for (let c = 0; c < 8; c++) {
+        const x = state.board[r * 8 + c];
+        if (!x) { empty++; continue; }
+        if (empty) { row += empty; empty = 0; }
+        row += x.p === 0 ? x.t : x.t.toLowerCase();
+      }
+      rows.push(row + (empty || ''));
+    }
+    const c960 = !!(state.opts && state.opts.c960);
+    let cast = '';
+    for (const p of [0, 2]) {
+      const br = p === 0 ? 7 : 0, k = state.board.findIndex((x, i) => x && x.p === p && x.t === 'K' && Math.floor(i / 8) === br && !x.m);
+      if (k < 0) continue;
+      const kc = k % 8, rooks = [];
+      for (let c = 0; c < 8; c++) { const x = state.board[br * 8 + c]; if (x && x.p === p && x.t === 'R' && !x.m) rooks.push(c); }
+      const letters = rooks.sort((a, b) => b - a).map(c => c960 ? FILES[c].toUpperCase() : (c > kc ? 'K' : 'Q'));
+      cast += (p === 0 ? letters : letters.map(l => l.toLowerCase())).join('');
+    }
+    const mover = state.turn === 0 ? 2 : 0, e = state.ep[mover];
+    return `${rows.join('/')} ${state.turn === 0 ? 'w' : 'b'} ${cast || '-'} ${e ? sqName(e.r, e.c) : '-'} ${state.halfmove || 0} ${Math.floor((state.moveNo || 0) / 2) + 1}`;
+  }
+  // Tablero a partir de una FEN (solo para mostrar posiciones en el análisis).
+  function fenBoard(fen) {
+    const b = new Array(64).fill(null);
+    fen.split(' ')[0].split('/').forEach((row, r) => {
+      let c = 0;
+      for (const ch of row) { if (/\d/.test(ch)) c += +ch; else { b[r * 8 + c] = { p: ch === ch.toUpperCase() ? 0 : 2, t: ch.toUpperCase() }; c++; } }
+    });
+    return b;
+  }
+  // Jugada en UCI. En 960 el enroque se escribe "rey toma torre" (como pide Stockfish con UCI_Chess960).
+  function toUci(state, mv, promoType) {
+    const c960 = !!(state.opts && state.opts.c960);
+    const to = mv.castle ? (c960 ? [mv.castle.fr, mv.castle.fc] : mv.kto) : [mv.tr, mv.tc];
+    return sqName(mv.fr, mv.fc) + sqName(to[0], to[1]) + (mv.promo ? (promoType || 'Q').toLowerCase() : '');
+  }
+  // Jugada legal que corresponde a un texto UCI, o null.
+  function fromUci(state, uci) {
+    if (!/^[a-h][1-8][a-h][1-8][qrbn]?$/.test(uci || '')) return null;
+    use(state);
+    const [fr, fc] = sqParse(uci.slice(0, 2)), [tr, tc] = sqParse(uci.slice(2, 4));
+    const c960 = !!(state.opts && state.opts.c960);
+    for (const mv of legalMoves(state, fr, fc)) {
+      const to = mv.castle ? (c960 ? [mv.castle.fr, mv.castle.fc] : mv.kto) : [mv.tr, mv.tc];
+      if (to[0] === tr && to[1] === tc) return { mv, promo: mv.promo ? (uci[4] || 'q').toUpperCase() : undefined };
+    }
+    return null;
+  }
+  const SAN_LETTER = { K: 'R', Q: 'D', R: 'T', B: 'A', N: 'C', P: '' };
+  // Notación algebraica en español (R rey, D dama, T torre, A alfil, C caballo), con + y #.
+  function sanOf(state, mv, promoType) {
+    use(state);
+    const pc = state.board[mv.fr * 8 + mv.fc];
+    let t;
+    if (mv.castle) t = mv.castle.fc > mv.fc ? 'O-O' : 'O-O-O';
+    else {
+      const cap = !!(state.board[mv.tr * 8 + mv.tc] || mv.ep);
+      let dis = '';
+      if (pc.t === 'P') dis = cap ? FILES[mv.fc] : '';
+      else {
+        const others = allLegal(state, pc.p).filter(m => !m.castle && m.tr === mv.tr && m.tc === mv.tc && (m.fr !== mv.fr || m.fc !== mv.fc) && state.board[m.fr * 8 + m.fc].t === pc.t);
+        if (others.length) dis = others.some(m => m.fc === mv.fc) ? (others.some(m => m.fr === mv.fr) ? sqName(mv.fr, mv.fc) : String(8 - mv.fr)) : FILES[mv.fc];
+      }
+      t = SAN_LETTER[pc.t] + dis + (cap ? 'x' : '') + sqName(mv.tr, mv.tc) + (mv.promo ? '=' + SAN_LETTER[promoType || 'Q'] : '');
+    }
+    const after = applyMoveRaw(state, mv, promoType), q = pc.p === 0 ? 2 : 0;
+    if (inCheck(after, q)) t += allLegal(after, q).length ? '+' : '#';
+    return t;
+  }
+  // Tablero después de una jugada, sin registro ni turnos (para la notación).
+  function applyMoveRaw(prev, mv, promoType) {
+    const st = { ...prev, board: simulate(prev.board, mv) };
+    if (mv.promo) st.board[mv.tr * 8 + mv.tc] = { p: prev.board[mv.fr * 8 + mv.fc].p, t: promoType || 'Q', m: true };
+    return st;
+  }
+  // Análisis al estilo de lichess: porcentaje de victoria desde centipeones y clasificación por la caída de ese porcentaje.
+  const ANALYSIS = {
+    // lichess: winningChances = 2 / (1 + e^(-0.00368208·cp)) − 1, con cp limitado a ±1000; porcentaje = 50 + 50·winningChances.
+    winPct(cp) { const x = Math.max(-1000, Math.min(1000, cp)); return 50 + 50 * (2 / (1 + Math.exp(-0.00368208 * x)) - 1); },
+    // Evaluación {cp, mate} desde el punto de vista de quien mueve → centipeones para blancas.
+    whiteCp(score, whiteToMove) {
+      let cp = score.mate !== undefined && score.mate !== null ? (score.mate > 0 ? 10000 - score.mate : score.mate < 0 ? -10000 - score.mate : -10000) : score.cp;
+      return whiteToMove ? cp : -cp;
+    },
+    // lichess (modules/tree Advice.scala): caída de winningChances ≥ 0,1 / 0,2 / 0,3 = imprecisión / error / error grave, es decir 5 / 10 / 15 puntos de porcentaje.
+    classify(loss) { return loss >= 15 ? 'blunder' : loss >= 10 ? 'mistake' : loss >= 5 ? 'inaccuracy' : null; },
+    // lichess (modules/analyse AccuracyPercent.scala): precisión de una jugada según la caída del porcentaje de victoria.
+    accuracy(before, after) {
+      if (after >= before) return 100;
+      const raw = 103.1668100711649 * Math.exp(-0.04354415386753951 * (before - after)) - 3.166924740191411 + 1;
+      return Math.max(0, Math.min(100, raw));
+    },
+    // Recorre las evaluaciones (una por posición, en centipeones para blancas) y devuelve cada jugada clasificada y el resumen por jugador.
+    // Simplificación: la precisión de la partida es el promedio simple (lichess mezcla promedio ponderado por volatilidad y promedio armónico).
+    review(evals, ucis, bests) {
+      const moves = [], sum = { 0: { inaccuracy: 0, mistake: 0, blunder: 0, acc: [] }, 2: { inaccuracy: 0, mistake: 0, blunder: 0, acc: [] } };
+      for (let i = 0; i + 1 < evals.length; i++) {
+        const p = i % 2 === 0 ? 0 : 2, sign = p === 0 ? 1 : -1;
+        const before = ANALYSIS.winPct(sign * evals[i]), after = ANALYSIS.winPct(sign * evals[i + 1]);
+        const best = bests[i] && bests[i] === ucis[i];
+        const kind = best ? null : ANALYSIS.classify(before - after);
+        const acc = ANALYSIS.accuracy(before, after);
+        if (kind) sum[p][kind]++;
+        sum[p].acc.push(acc);
+        moves.push({ p, uci: ucis[i], best: bests[i], loss: before - after, kind, acc });
+      }
+      for (const p of [0, 2]) { const a = sum[p].acc; sum[p].accuracy = a.length ? a.reduce((x, y) => x + y, 0) / a.length : null; delete sum[p].acc; }
+      return { moves, sum };
+    },
+  };
   // Cada función pública toma la geometría del estado o tablero que recibe como primer argumento.
   const pub = { nm, fogView, visibleSquares, passTurn, canPass, passLeft, standings, isOver, placeQueen,
-    queenSquares, legalMoves, allLegal, applyMove, inCheck, kingPos, isAttacked, advanceTurn };
+    queenSquares, legalMoves, allLegal, applyMove, inCheck, kingPos, isAttacked, advanceTurn, toFen, toUci, fromUci, sanOf };
   const wrapped = {};
   for (const [k, f] of Object.entries(pub)) wrapped[k] = function (a, ...rest) { if (a && (Array.isArray(a) || a.board)) use(a); return f(a, ...rest); };
-  return { ...wrapped, setup960, valid960, N: 14, PLAYERS, ORDER, NAMES, PROMO_PROGRESS, KING_CAPTURE, VALUE, TEAM_OF, partner, newGame, geo,
+  return { ...wrapped, fenBoard, analyzable, sqName, ANALYSIS, setup960, valid960, N: 14, PLAYERS, ORDER, NAMES, PROMO_PROGRESS, KING_CAPTURE, VALUE, TEAM_OF, partner, newGame, geo,
            LAYOUTS: Object.keys(LAYOUTS),
            // compatibilidad: valid, id y homeZone del tablero en cruz
            valid: LAYOUTS.cross.valid, id: (r, c) => r * 14 + c, homeZone: LAYOUTS.cross.homeZone };
@@ -1371,7 +1568,7 @@ const Engine = (() => {
     return `<span class="${cls}" style="${col}${rotate}">${glyph}</span>`;
   }
   const dotHTML = (q, alive) => `<span class="dot" style="background:${alive ? colOf(q).fill : '#8d8d8d'}"></span>`;
-  const mySeats = () => mode === 'local' ? [0, 1, 2, 3] : [0, 1, 2, 3].filter(q => net.seats[q] && net.seats[q].token === myToken);
+  const mySeats = () => mode === 'local' ? [0, 1, 2, 3].filter(q => !(state && state.opts && state.opts.bot && state.opts.bot.seat === q)) : [0, 1, 2, 3].filter(q => net.seats[q] && net.seats[q].token === myToken);
   const online = () => mode !== 'local';
   // Ángulo equivalente a "target" más cercano al actual (para no dar vueltas de más).
   const nearest = target => target + 360 * Math.round((angle - target) / 360);
@@ -1432,7 +1629,9 @@ const Engine = (() => {
     passLimit: Number.isInteger(prefs.passLimit) && prefs.passLimit >= 1 && prefs.passLimit <= 10 ? prefs.passLimit : 3,
     c960: prefs.c960 === 'same' || prefs.c960 === 'mixed' ? prefs.c960 : null,
     layout: prefs.players === 2 ? 'duo' : prefs.variant === 'teams' && prefs.layout === 'codo' ? 'codo' : 'cross',
-    rules: rulesOf(prefs.players === 2 ? 2 : 4) });
+    rules: prefs.players === 2 && prefs.opponent === 'bot' ? 'classic' : rulesOf(prefs.players === 2 ? 2 : 4),
+    bot: prefs.players === 2 && prefs.opponent === 'bot' ? { level: botLevel(), side: ['white', 'black', 'random'].includes(prefs.botSide) ? prefs.botSide : 'white' } : null });
+  const botLevel = () => Number.isInteger(prefs.botLevel) && prefs.botLevel >= 1 && prefs.botLevel <= 8 ? prefs.botLevel : 3;
   // Opciones de la partida (las decide quien crea la partida o la sala).
   function drawGameOpts() {
     const v = variantOpts(), cl = v.rules === 'classic';
@@ -1477,7 +1676,7 @@ const Engine = (() => {
     { k: 'bughouse', title: 'Bughouse', desc: RULE_TEXT.bughouse },
   ];
   const RULESETS = [
-    { k: 'classic', title: 'Clásicas', desc: 'No se puede dejar el rey en jaque; gana el jaque mate. En 2 jugadores: ahogado, triple repetición, 50 jugadas y material insuficiente son tablas.' },
+    { k: 'classic', title: 'Clásicas', desc: 'No se puede dejar el rey en jaque; gana el jaque mate. En 2 jugadores, el ahogado y el material insuficiente también son tablas.' },
     { k: 'polychess', title: 'Polychess', desc: 'Sin restricción de jaque: se pierde cuando te comen el rey. Se puede enrocar estando en jaque y, si se permite, pasar el turno.' },
   ];
   const START_POS = [
@@ -1486,6 +1685,7 @@ const Engine = (() => {
     { k: 'mixed', title: '960 distinta', desc: 'Un sorteo distinto para cada jugador.' },
   ];
   const QUICK = [
+    { k: 'bot', title: 'Contra Stockfish', desc: 'Tablero de 8×8 con reglas clásicas, contra el motor.', local: true, cfg: { variant: 'ffa', teamRule: 'refuerzo', layout: 'duo', rules: 'classic', bot: null } },
     { k: 'duo', title: 'Clásica · 1 contra 1', desc: 'Tablero de 8×8 con reglas clásicas.', cfg: { variant: 'ffa', teamRule: 'refuerzo', layout: 'duo', rules: 'classic' } },
     { k: 'ffa', title: 'Todos contra todos', desc: 'Cuatro ejércitos, cada uno por su cuenta.', cfg: { variant: 'ffa', teamRule: 'refuerzo' } },
     { k: 'refuerzo', title: '2 contra 2 · Refuerzo', desc: RULE_TEXT.refuerzo, cfg: { variant: 'teams', teamRule: 'refuerzo' } },
@@ -1493,7 +1693,7 @@ const Engine = (() => {
   ];
   const QUICK_BASE = { fog: false, showCheck: true, allowPass: false, passLimit: 3, c960: null, layout: 'cross', rules: 'polychess' };
   const opt = (list, cur, attr) => list.map(o =>
-    `<button class="vopt ${o.k === cur ? 'selected' : ''}" data-${attr}="${o.k || 'clasica'}" ${o.soon ? 'disabled' : ''}>` +
+    `<button class="vopt ${o.k === cur ? 'selected' : ''}" data-${attr}="${o.k || 'clasica'}" ${o.soon || o.soonText ? 'disabled' : ''}>` +
     `<b>${o.title}${o.soon ? ' <span class="badge">Próximamente</span>' : ''}</b><span>${o.desc}</span></button>`).join('');
   function drawPlayers() {
     const n = prefs.players === 2 ? 2 : 4;
@@ -1501,13 +1701,21 @@ const Engine = (() => {
   }
   ['mode2', 'mode4'].forEach(idb => $(idb).onclick = () => {
     prefs.players = idb === 'mode2' ? 2 : 4; savePrefs();
-    drawPlayers(); drawTeams(); drawVariant(); drawGameOpts(); drawColorRows();
+    drawPlayers(); drawTeams(); drawVariant(); drawGameOpts(); drawColorRows(); drawWizOnline();
   });
   function drawTeams() {
     const v = variantOpts(), cur = v.variant === 'teams' ? v.layout : 'ffa';
     const el = $('teamMenu');
     if (v.layout === 'duo') {
-      el.innerHTML = `<div class="vopts"><button class="vopt selected" data-t="duo"><b>Uno contra uno</b><span>Blancas abajo, negras arriba, como en el ajedrez de siempre.</span></button></div>`;
+      const bot = !!v.bot;
+      el.innerHTML = `<div class="vopts"><button class="vopt ${bot ? '' : 'selected'}" data-o="human"><b>Uno contra uno</b><span>Dos personas. Blancas abajo, negras arriba, como en el ajedrez de siempre.</span></button>` +
+        `<button class="vopt ${bot ? 'selected' : ''}" data-o="bot"><b>Contra Stockfish</b><span>El motor de ajedrez más fuerte, con 8 niveles. Solo en este dispositivo y con reglas clásicas.</span></button></div>` +
+        (bot ? `<div class="botopts"><label>Nivel <select class="pick o-level" aria-label="Nivel de Stockfish">${BOT_LEVELS.map((_, k) => `<option value="${k + 1}" ${k + 1 === v.bot.level ? 'selected' : ''}>${k + 1}</option>`).join('')}</select></label>` +
+          `<label>Jugás con <select class="pick o-side" aria-label="Color propio"><option value="white" ${v.bot.side === 'white' ? 'selected' : ''}>blancas</option><option value="black" ${v.bot.side === 'black' ? 'selected' : ''}>negras</option><option value="random" ${v.bot.side === 'random' ? 'selected' : ''}>al azar</option></select></label></div>` +
+          `<div class="vnote">Nivel 1: juega casi al azar. Nivel 8: mucho más fuerte que cualquier persona. La primera vez se descarga el motor (unos 1,9 MB).</div>` : '');
+      el.querySelectorAll('[data-o]').forEach(b => b.onclick = () => { prefs.opponent = b.dataset.o; savePrefs(); drawTeams(); drawVariant(); drawGameOpts(); drawWizOnline(); });
+      const lv = el.querySelector('.o-level'); if (lv) lv.onchange = () => { prefs.botLevel = +lv.value; savePrefs(); };
+      const sd = el.querySelector('.o-side'); if (sd) sd.onchange = () => { prefs.botSide = sd.value; savePrefs(); };
       return;
     }
     el.innerHTML = `<div class="vopts three">${opt(TEAMS, cur, 't')}</div>` + (cur !== 'ffa' ? `<div class="vnote">${teamsText(colorSel, v.layout)}</div>` : '');
@@ -1521,7 +1729,8 @@ const Engine = (() => {
   function drawVariant() {
     const v = variantOpts();
     const html =
-      `<div class="section-title sub3">Reglas</div><div class="vopts modelist">${opt(RULESETS, v.rules, 'rules')}</div>` +
+      `<div class="section-title sub3">Reglas</div><div class="vopts modelist">${opt(v.bot ? RULESETS.map(o => o.k === 'polychess' ? { ...o, soonText: 1 } : o) : RULESETS, v.rules, 'rules')}</div>` +
+      (v.bot ? `<div class="vnote">Contra Stockfish se juega con reglas clásicas: el motor no conoce las de Polychess.</div>` : '') +
       (v.variant === 'teams' ? `<div class="section-title sub3">Regla de equipo</div><div class="vopts modelist">${opt(RULES, v.teamRule, 'm')}</div>` : '') +
       `<div class="section-title sub3">Posición inicial</div><div class="vopts three">${opt(START_POS, v.c960, 's')}</div>` +
       (v.c960 ? `<div class="vnote">Ajedrez 960: se sortea el orden de la primera fila con los alfiles en casillas de distinto color y el rey entre las torres. Para enrocar, tocá tu torre con el rey ya elegido: el rey y la torre terminan donde terminarían en un enroque normal.</div>` : '') +
@@ -1534,13 +1743,14 @@ const Engine = (() => {
     el.querySelectorAll('[data-m]').forEach(b => b.onclick = () => { prefs.teamRule = b.dataset.m; savePrefs(); drawVariant(); });
     el.querySelectorAll('[data-s]').forEach(b => b.onclick = () => { prefs.c960 = b.dataset.s === 'clasica' ? null : b.dataset.s; savePrefs(); drawVariant(); });
     el.querySelectorAll('[data-rules]').forEach(b => b.onclick = () => {
+      if (v.bot) return;
       prefs.rules = { ...(prefs.rules || {}), [prefs.players === 2 ? 2 : 4]: b.dataset.rules }; savePrefs(); drawVariant(); drawGameOpts();
     });
   }
   function drawQuick() {
     $('quickList').innerHTML = QUICK.map(m => `<div class="quick"><div class="qtxt"><b>${m.title}</b><span>${m.desc}</span></div>` +
-      `<button class="btn primary" data-ql="${m.k}">Jugar aquí</button><button class="btn secondary" data-qo="${m.k}">En línea</button></div>`).join('');
-    const cfgOf = k => ({ ...QUICK_BASE, ...QUICK.find(m => m.k === k).cfg });
+      `<button class="btn primary" data-ql="${m.k}">Jugar aquí</button>${m.local ? '' : `<button class="btn secondary" data-qo="${m.k}">En línea</button>`}</div>`).join('');
+    const cfgOf = k => { const c = { ...QUICK_BASE, ...QUICK.find(m => m.k === k).cfg }; if (k === 'bot') c.bot = { level: botLevel(), side: ['white', 'black', 'random'].includes(prefs.botSide) ? prefs.botSide : 'white' }; return c; };
     $('quickList').querySelectorAll('[data-ql]').forEach(b => b.onclick = () => { quickCfg = cfgOf(b.dataset.ql); startLocal(null); });
     $('quickList').querySelectorAll('[data-qo]').forEach(b => b.onclick = () => { quickCfg = cfgOf(b.dataset.qo); openOnline('', true); });
   }
@@ -1554,14 +1764,15 @@ const Engine = (() => {
     $('btnWizNext').classList.toggle('hidden', wizStep === 5);
     if (wizStep === 5) {
       const v = variantOpts();
-      $('wizSummary').innerHTML = variantSummary(v.variant, v.teamRule, colorSel, false, v.c960, v.layout) + '<br>' + esc(optsSummary(v)) +
+      $('wizSummary').innerHTML = variantSummary(v.variant, v.teamRule, colorSel, false, v.c960, v.layout) +
+        (v.bot ? ` Contra Stockfish, nivel ${v.bot.level}; jugás con ${{ white: 'blancas', black: 'negras', random: 'un color al azar' }[v.bot.side]}.` : '') + '<br>' + esc(optsSummary(v)) +
         (v.variant === 'teams' && v.fog ? '<br>Niebla de guerra: solo en la sala en línea.' : '');
     }
   }
   function openWizard() {
     quickCfg = null;
     show('wizard');
-    drawPlayers(); drawColorRows(); drawTeams(); drawVariant(); drawGameOpts();
+    drawPlayers(); drawColorRows(); drawTeams(); drawVariant(); drawGameOpts(); drawWizOnline();
     showStep(1);
   }
   $('btnWizard').onclick = openWizard;
@@ -1570,6 +1781,8 @@ const Engine = (() => {
   $('btnWizNext').onclick = () => showStep(wizStep + 1);
   document.querySelectorAll('#wizSteps [data-step]').forEach(b => b.onclick = () => showStep(+b.dataset.step));
   $('btnWizOnline').onclick = () => openOnline('', true);
+  // Contra Stockfish no hay sala en línea.
+  function drawWizOnline() { const b = !!variantOpts().bot; $('btnWizOnline').disabled = b; $('btnWizOnline').style.opacity = b ? .5 : 1; $('btnWizOnline').title = b ? 'Contra Stockfish se juega en este dispositivo' : ''; }
 
   const drawStyleRows = () => drawColorRows();
   function savePrefs() {
@@ -1617,6 +1830,201 @@ const Engine = (() => {
     drawGameOpts();
   }
 
+  // ===================== STOCKFISH =====================
+  // Stockfish 19 lite (un hilo, WASM, GPL-3.0) en un Worker. Se descarga recién cuando se usa (unos 1,9 MB).
+  const SF_PATH = 'vendor/stockfish/stockfish-19-lite-single.js';
+  const SF = (() => {
+    let w = null, ready = null, chain = Promise.resolve(), listener = null;
+    const stats = { loadMs: null };
+    function start() {
+      if (ready) return ready;
+      const t0 = performance.now();
+      ready = new Promise((res, rej) => {
+        try { w = new Worker(SF_PATH); } catch (e) { rej(e); return; }
+        const timer = setTimeout(() => rej(new Error('El motor tardó demasiado en cargar.')), 30000);
+        w.onmessage = ev => {
+          const l = String(ev.data);
+          if (listener) listener(l);
+          if (l === 'uciok') w.postMessage('isready');
+          if (l === 'readyok' && stats.loadMs === null) { stats.loadMs = Math.round(performance.now() - t0); clearTimeout(timer); res(); }
+        };
+        w.onerror = e => { clearTimeout(timer); rej(new Error(e.message || 'No se pudo cargar el motor.')); };
+        w.postMessage('uci');
+      });
+      ready.catch(() => { ready = null; w = null; });
+      return ready;
+    }
+    // Una búsqueda por vez. Devuelve { best, score: {cp}|{mate}|null }.
+    function search(fen, o) {
+      const job = chain.then(() => start()).then(() => new Promise(res => {
+        let score = null;
+        listener = l => {
+          const m = l.startsWith('info') && l.match(/ score (cp|mate) (-?\d+)/);
+          if (m && !/(lower|upper)bound/.test(l)) score = m[1] === 'cp' ? { cp: +m[2] } : { mate: +m[2] };
+          if (l.startsWith('bestmove')) { listener = null; res({ best: l.split(' ')[1], score }); }
+        };
+        w.postMessage(`setoption name UCI_Chess960 value ${!!o.c960}`);
+        w.postMessage(`setoption name Skill Level value ${o.skill === undefined ? 20 : o.skill}`);
+        w.postMessage('position fen ' + fen);
+        w.postMessage(`go depth ${o.depth}${o.movetime ? ' movetime ' + o.movetime : ''}`);
+      }));
+      chain = job.catch(() => {});
+      return job;
+    }
+    return { start, search, stats };
+  })();
+
+  // Niveles contra Stockfish (por defecto, a confirmar): nivel de habilidad del motor, profundidad y tiempo máximo por jugada.
+  const BOT_LEVELS = [
+    { skill: 0, depth: 1, ms: 50 }, { skill: 3, depth: 2, ms: 100 }, { skill: 6, depth: 3, ms: 150 }, { skill: 9, depth: 5, ms: 250 },
+    { skill: 12, depth: 7, ms: 350 }, { skill: 15, depth: 9, ms: 500 }, { skill: 18, depth: 12, ms: 800 }, { skill: 20, depth: 16, ms: 1200 },
+  ];
+  const botOf = () => state && state.opts && state.opts.bot && mode === 'local' ? state.opts.bot : null;
+  let botBusy = false;
+  function maybeBot() {
+    const b = botOf();
+    if (!b || botBusy || E.isOver(state) || state.turn !== b.seat) return;
+    botBusy = true;
+    const fen = E.toFen(state), at = state.moveNo, lv = BOT_LEVELS[b.level - 1] || BOT_LEVELS[3];
+    const wait = new Promise(r => setTimeout(r, 250)); // una pausa breve para que se vea la jugada anterior
+    Promise.all([SF.search(fen, { depth: lv.depth, movetime: lv.ms, skill: lv.skill, c960: !!state.opts.c960 }), wait]).then(([res]) => {
+      botBusy = false;
+      if (!botOf() || state.moveNo !== at || state.turn !== b.seat) { maybeBot(); return; } // se deshizo o cambió la partida
+      const x = E.fromUci(state, res.best);
+      if (!x) { showBanner('Stockfish propuso una jugada que el juego no acepta: ' + res.best); return; }
+      doMove(x.mv, x.promo);
+    }).catch(e => { botBusy = false; showBanner('No se pudo cargar Stockfish: ' + e.message + (location.protocol === 'file:' ? ' Abrí el juego desde la página web, no desde el archivo.' : '')); });
+  }
+  function showBanner(t) { $('banner').textContent = t; $('banner').classList.remove('hidden'); }
+
+  // ===================== ANÁLISIS =====================
+  const ANA_DEPTH = 13, ANA_MS = 600; // por posición (por defecto)
+  let ana = null; // { fens, ucis, sans, evals, bests, review, cur, colors, styles, c960, flip }
+  const KIND_TXT = { inaccuracy: 'Imprecisión', mistake: 'Error', blunder: 'Error grave' };
+  const KIND_SYM = { inaccuracy: '?!', mistake: '?', blunder: '??' };
+  function openAnalysis() {
+    const st = state;
+    if (!E.analyzable(st) || !st.fens || st.fens.length < 2) return;
+    const me = mode === 'local' ? (st.opts.bot ? (st.opts.bot.seat === 0 ? 2 : 0) : 0) : mySeats()[0];
+    ana = { fens: st.fens.slice(), ucis: st.ucis.slice(), sans: st.sans.slice(), evals: [], bests: [], review: null, cur: st.fens.length - 1,
+            colors: st.colors || net.colors || DEFAULT_COLORS, styles: st.styles || [], c960: !!st.opts.c960, flip: me === 2,
+            names: [0, 1, 2, 3].map(q => E.nm(st, q)), runId: Math.random() };
+    $('winOverlay').classList.add('hidden');
+    $('anaOverlay').classList.remove('hidden');
+    drawAnalysis();
+    runAnalysis(ana.runId);
+  }
+  async function runAnalysis(runId) {
+    const a = ana, n = a.fens.length, t0 = performance.now();
+    $('anaStatus').textContent = 'Cargando Stockfish…';
+    try { await SF.start(); } catch (e) { $('anaStatus').textContent = 'No se pudo cargar Stockfish: ' + e.message; return; }
+    for (let i = 0; i < n; i++) {
+      if (!ana || ana.runId !== runId) return;
+      $('anaStatus').textContent = `Analizando posición ${i + 1} de ${n}…`;
+      $('anaProg').firstChild.style.width = (100 * i / n) + '%';
+      const res = await SF.search(a.fens[i], { depth: ANA_DEPTH, movetime: ANA_MS, c960: a.c960 });
+      const wtm = a.fens[i].split(' ')[1] === 'w', none = res.best === '(none)';
+      // sin jugadas: mate (pierde quien mueve) o ahogado
+      const score = none ? (res.score && res.score.mate !== undefined ? { mate: 0 } : res.score && res.score.cp === 0 ? { cp: 0 } : { mate: 0 }) : (res.score || { cp: 0 });
+      a.evals.push(E.ANALYSIS.whiteCp(score, wtm));
+      a.bests.push(none ? null : res.best);
+      if (i % 4 === 3) drawAnalysis();
+    }
+    a.review = E.ANALYSIS.review(a.evals, a.ucis, a.bests);
+    a.ms = Math.round(performance.now() - t0);
+    $('anaProg').firstChild.style.width = '100%';
+    $('anaStatus').textContent = `Listo: ${n} posiciones analizadas en ${(a.ms / 1000).toFixed(1)} s (profundidad ${ANA_DEPTH}).`;
+    drawAnalysis();
+  }
+  const fmtEval = cp => Math.abs(cp) >= 9000 ? (cp > 0 ? '+' : '−') + 'M' + (10000 - Math.abs(cp)) : (cp >= 0 ? '+' : '−') + (Math.abs(cp) / 100).toFixed(1);
+  function uciToSan(fen, uci) { // notación de la mejor jugada, desde la posición
+    try {
+      const st = E.newGame(['B', 'N'], { layout: 'duo', rules: 'classic', c960: ana.c960 ? 'same' : null });
+      st.board = E.fenBoard(fen).map(x => x && { ...x, m: true });
+      // derechos de enroque y captura al paso desde la FEN
+      const [, side, cast, ep] = fen.split(' ');
+      st.turn = side === 'w' ? 0 : 2;
+      for (const ch of cast === '-' ? '' : cast) {
+        const p = ch === ch.toUpperCase() ? 0 : 2, br = p === 0 ? 7 : 0;
+        const kc = st.board.findIndex((x, i) => x && x.p === p && x.t === 'K' && Math.floor(i / 8) === br) % 8;
+        const rc = 'KQkq'.includes(ch) ? (ch.toUpperCase() === 'K' ? 7 : 0) : 'abcdefgh'.indexOf(ch.toLowerCase());
+        let c = rc; if ('KQkq'.includes(ch)) { c = -1; for (let j = 0; j < 8; j++) { const x = st.board[br * 8 + j]; if (x && x.p === p && x.t === 'R' && (ch.toUpperCase() === 'K' ? j > kc : j < kc)) { c = j; if (ch.toUpperCase() === 'Q') break; } } }
+        if (c >= 0 && st.board[br * 8 + c]) st.board[br * 8 + c].m = false;
+        if (kc >= 0) st.board[br * 8 + kc].m = false;
+      }
+      st.ep = [null, null, null, null];
+      if (ep !== '-') { const c = 'abcdefgh'.indexOf(ep[0]), r = 8 - +ep[1], mover = st.turn === 0 ? 2 : 0; st.ep[mover] = { r, c, pr: mover === 0 ? r - 1 : r + 1, pc: c }; }
+      const x = E.fromUci(st, uci);
+      return x ? E.sanOf(st, x.mv, x.promo) : uci;
+    } catch (e) { return uci; }
+  }
+  function drawAnalysis() {
+    const a = ana; if (!a) return;
+    const i = a.cur, fen = a.fens[i], board = E.fenBoard(fen);
+    // tablero chico
+    let h = '';
+    for (let k = 0; k < 64; k++) {
+      const r0 = Math.floor(k / 8), c0 = k % 8, r = a.flip ? 7 - r0 : r0, c = a.flip ? 7 - c0 : c0, x = board[r * 8 + c];
+      const u = i > 0 ? a.ucis[i - 1] : null, nm = E.sqName(r, c);
+      const cls = (r + c) % 2 === 0 ? 'light' : 'dark';
+      h += `<div class="sq ${cls}${u && u.slice(0, 2) === nm ? ' from' : ''}${u && u.slice(2, 4) === nm ? ' to' : ''}">${x ? pieceHTML(x.p, x.t, true, 0, a.styles[x.p] || 'clasico', PALETTE[a.colors[x.p]]) : ''}</div>`;
+    }
+    $('miniBoard').innerHTML = h;
+    // flecha: mejor jugada en esta posición
+    const best = a.bests[i];
+    if (best) {
+      const pt = t => { const r = 8 - +t[1], c = 'abcdefgh'.indexOf(t[0]); return a.flip ? [7.5 - c, 7.5 - r] : [c + .5, r + .5]; };
+      const [x1, y1] = pt(best.slice(0, 2)), [x2, y2] = pt(best.slice(2, 4));
+      $('miniArrow').innerHTML = `<defs><marker id="ah" markerWidth="3" markerHeight="3" refX="1.5" refY="1.5" orient="auto"><path d="M0,0 L3,1.5 L0,3 z" fill="rgba(40,150,90,.85)"/></marker></defs>` +
+        `<line x1="${x1}" y1="${y1}" x2="${x2 - (x2 - x1) * .18}" y2="${y2 - (y2 - y1) * .18}" stroke="rgba(40,150,90,.85)" stroke-width=".18" marker-end="url(#ah)"/>`;
+    } else $('miniArrow').innerHTML = '';
+    // gráfico de evaluación (ventaja blanca arriba)
+    const n = a.fens.length, ev = a.evals, X = k => n > 1 ? (100 * k / (n - 1)) : 0, Y = cp => 20 - 19 * (E.ANALYSIS.winPct(cp) - 50) / 50;
+    let g = `<rect x="0" y="0" width="100" height="40" fill="#2f3239"/>`;
+    if (ev.length) g += `<path d="M0,40 ${ev.map((cp, k) => `L${X(k).toFixed(2)},${Y(cp).toFixed(2)}`).join(' ')} L${X(ev.length - 1).toFixed(2)},40 Z" fill="#e9e4d8"/>`;
+    g += `<line x1="0" y1="20" x2="100" y2="20" stroke="#888" stroke-width=".3"/>`;
+    if (a.review) a.review.moves.forEach((m, k) => { if (m.kind) g += `<circle cx="${X(k + 1).toFixed(2)}" cy="${Y(ev[k + 1]).toFixed(2)}" r="1.1" class="k-${m.kind}" fill="currentColor"/>`; });
+    g += `<line x1="${X(i).toFixed(2)}" y1="0" x2="${X(i).toFixed(2)}" y2="40" stroke="#e0b25a" stroke-width=".6"/>`;
+    $('evalGraph').innerHTML = g;
+    // resumen por jugador
+    if (a.review) {
+      const S = a.review.sum, row = (lbl, f) => `<tr><td>${lbl}</td><td>${f(S[0])}</td><td>${f(S[2])}</td></tr>`;
+      $('anaSum').innerHTML = `<tr><th></th><th>${esc(a.names[0])}</th><th>${esc(a.names[2])}</th></tr>` +
+        row('<span class="k-inaccuracy">?! Imprecisiones</span>', s => s.inaccuracy) + row('<span class="k-mistake">? Errores</span>', s => s.mistake) +
+        row('<span class="k-blunder">?? Errores graves</span>', s => s.blunder) + row('Precisión', s => s.accuracy === null ? '–' : Math.round(s.accuracy) + '%');
+    } else $('anaSum').innerHTML = '';
+    // lista de jugadas
+    let lh = '';
+    for (let k = 0; k < a.sans.length; k++) {
+      if (k % 2 === 0) lh += `<span class="mn">${k / 2 + 1}.</span>`;
+      const m = a.review && a.review.moves[k];
+      lh += `<button data-ply="${k + 1}" class="${a.cur === k + 1 ? 'cur' : ''}${m && m.kind ? ' k-' + m.kind : ''}">${esc(a.sans[k])}${m && m.kind ? KIND_SYM[m.kind] : ''}</button>`;
+    }
+    if (a.sans.length % 2) lh += '<span></span>';
+    $('moveList').innerHTML = lh;
+    $('moveList').querySelectorAll('[data-ply]').forEach(b => b.onclick = () => { ana.cur = +b.dataset.ply; drawAnalysis(); });
+    // texto de la jugada actual
+    let info = '';
+    if (i > 0) {
+      const m = a.review && a.review.moves[i - 1], cp = ev[i];
+      info = `${Math.ceil(i / 2)}${i % 2 ? '.' : '…'} ${esc(a.sans[i - 1])}`;
+      if (cp !== undefined) info += ` · evaluación ${fmtEval(cp)}`;
+      if (m && m.kind) info += ` · <b class="k-${m.kind}">${KIND_TXT[m.kind]}</b> (pierde ${m.loss.toFixed(0)} puntos de probabilidad de ganar). Mejor era ${esc(uciToSan(a.fens[i - 1], m.best))}.`;
+      else if (m && m.best === m.uci) info += ' · la mejor jugada según Stockfish.';
+    } else info = 'Posición inicial.';
+    if (best) info += ` <span style="color:var(--muted)">Flecha verde: lo que juega Stockfish acá (${esc(uciToSan(fen, best))}).</span>`;
+    $('anaInfo').innerHTML = info;
+  }
+  $('btnAnalyze').onclick = openAnalysis;
+  $('btnAnaClose').onclick = () => { ana = null; $('anaOverlay').classList.add('hidden'); if (state && E.isOver(state)) $('winOverlay').classList.remove('hidden'); };
+  $('btnAnaPrev').onclick = () => { if (ana && ana.cur > 0) { ana.cur--; drawAnalysis(); } };
+  $('btnAnaNext').onclick = () => { if (ana && ana.cur < ana.fens.length - 1) { ana.cur++; drawAnalysis(); } };
+  $('evalGraph').onclick = e => {
+    if (!ana) return;
+    const r = $('evalGraph').getBoundingClientRect();
+    ana.cur = Math.max(0, Math.min(ana.fens.length - 1, Math.round((e.clientX - r.left) / (r.width || 1) * (ana.fens.length - 1)))); drawAnalysis();
+  };
+
   // ----- Partida local -----
   function startLocal(saved) {
     mode = 'local';
@@ -1628,6 +2036,14 @@ const Engine = (() => {
       state = E.newGame(colorSel.map(k => PALETTE[k].name), { ...variantOpts(), fog: false }); // la niebla es solo en línea
       state.colors = colorSel.slice();
       state.styles = styleSel.slice();
+      const vb = variantOpts().bot;
+      if (vb) {
+        const me = vb.side === 'black' ? 2 : vb.side === 'white' ? 0 : (Math.random() < .5 ? 0 : 2), seat = me === 0 ? 2 : 0;
+        state.opts.bot = { seat, level: vb.level };
+        state.names[seat] = `Stockfish (nivel ${vb.level})`;
+        rotateOpt = false;
+        SF.start().catch(() => {}); // empieza a descargar el motor mientras se mira el tablero
+      }
       history = [];
     }
     enterGame();
@@ -1646,11 +2062,13 @@ const Engine = (() => {
     $('btnViewR').classList.toggle('hidden', GEO.layout !== 'cross');
     render();
     layout();
+    maybeBot();
   }
 
   // Sin giro: en línea, cada dispositivo ve su propio ejército abajo.
   function baseAngle() {
     const s = mySeats();
+    if (botOf()) return playerAngle(botOf().seat === 0 ? 2 : 0); // contra Stockfish, tu ejército abajo
     return online() && s.length ? playerAngle(s[0]) : 0;
   }
 
@@ -1810,7 +2228,7 @@ const Engine = (() => {
       ? (state.winner !== null ? dotHTML(state.winner, true) : '') + esc(resultText())
       : awaiting
         ? `${dotHTML(t, true)}${esc(E.nm(state, t))} coloca la dama de refuerzo${canAct(t) ? ': tocá una casilla libre de tu primera fila' : ''}`
-        : `${dotHTML(t, true)}${esc(E.nm(state, t))}${mine ? ' · te toca' : ''}${checked[t] ? ' · rey atacado' : ''}`;
+        : `${dotHTML(t, true)}${esc(E.nm(state, t))}${mine ? ' · te toca' : ''}${botOf() && botOf().seat === t ? ' · pensando…' : ''}${checked[t] ? ' · rey atacado' : ''}`;
     $('players').innerHTML = (state.players || [0, 1, 2, 3]).map(q => {
       const seat = net.seats[q];
       const off = online() && seat && !seat.connected;
@@ -1838,6 +2256,7 @@ const Engine = (() => {
     renderBanner();
     if (E.isOver(state)) {
       $('winText').textContent = resultText();
+      $('btnAnalyze').classList.toggle('hidden', !(E.analyzable(state) && state.fens && state.fens.length > 1));
       renderStats();
       $('btnAgain').classList.toggle('hidden', mode === 'guest' && !net.isAdmin);
       $('winWait').classList.toggle('hidden', mode !== 'guest' || !!net.isAdmin);
@@ -1850,7 +2269,7 @@ const Engine = (() => {
   const canAct = q => mySeats().includes(q) && !(mode === 'guest' && net.hostLost);
   function resultText() {
     if (!state.teams) return state.winner !== null ? `Ganó ${E.nm(state, state.winner)}` : state.drawReason ? `Tablas: ${state.drawReason}` : 'Empate';
-    if (state.winTeam === null || state.winTeam === undefined) return 'Empate';
+    if (state.winTeam === null || state.winTeam === undefined) return state.drawReason ? `Tablas: ${state.drawReason}` : 'Empate';
     const qs = [0, 1, 2, 3].filter(q => E.TEAM_OF[q] === state.winTeam);
     return `Ganó el equipo ${E.nm(state, qs[0])} y ${E.nm(state, qs[1])}`;
   }
@@ -1933,6 +2352,7 @@ const Engine = (() => {
     selected = null; moves = [];
     if (rotateOpt) angle = nearest(playerAngle(state.turn));
     render();
+    maybeBot();
   }
 
   function doMove(mv, promoType) {
@@ -1980,6 +2400,7 @@ const Engine = (() => {
     if (online() || !history.length || pendingPromo) return;
     const before = state.turn;
     state = history.pop();
+    while (botOf() && state.turn === botOf().seat && history.length) state = history.pop(); // contra Stockfish se deshace hasta tu turno
     selected = null; moves = [];
     if (rotateOpt) angle = nearest(playerAngle(state.turn));
     render();
@@ -2488,7 +2909,7 @@ const Engine = (() => {
   if (salaParam) openOnline(cleanCode(salaParam));
 
   // Para las pruebas automáticas.
-  window.__polychess = { get state() { return state; }, get mode() { return mode; }, get net() { return net; },
+  window.__polychess = { get state() { return state; }, get mode() { return mode; }, get net() { return net; }, E, SF,
     load(st) { state = st; if (mode === 'host') hostBroadcast(); else render(); } };
 })();
 </script>

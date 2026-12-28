@@ -159,7 +159,8 @@ const Engine = (() => {
              setup,
              passesUsed: [0, 0, 0, 0], passStreak: 0 };
     if (st.opts.rules === 'classic') st.opts.allowPass = false; // los pases son una regla de Polychess
-    if (st.opts.rules === 'classic' && st.players.length === 2) st.reps = { [positionKey(st)]: 1 }; // la posición inicial cuenta para la repetición
+    st.reps = { [positionKey(st)]: 1 }; // la posición inicial cuenta para la triple repetición (todos los modos)
+    if (analyzable(st)) { st.fens = [toFen(st)]; st.ucis = []; st.sans = []; }
     return st;
   }
 
@@ -471,9 +472,11 @@ const Engine = (() => {
     state.justPassed[p] = true;
     addLog(state, `${nm(state, p)} pasa el turno.`, -1);
     state.passStreak = (state.passStreak || 0) + 1;
+    state.halfmove = (state.halfmove || 0) + 1; // un pase cuenta como turno sin captura ni peón
     const aliveCount = [0, 1, 2, 3].filter(q => state.alive[q]).length;
     if (state.passStreak >= Math.min(STALL_PASSES, aliveCount)) { endStall(state); return state; }
     advanceTurn(state);
+    drawRules(state);
     return state;
   }
 
@@ -514,6 +517,8 @@ const Engine = (() => {
 
   // Aplica una jugada legal y devuelve el estado nuevo (no modifica el anterior).
   function applyMove(prev, mv, promoType) {
+    const rec = analyzable(prev) ? { uci: toUci(prev, mv, promoType), san: sanOf(prev, mv, promoType) } : null;
+    use(prev);
     const state = JSON.parse(JSON.stringify(prev));
     const b = state.board, pc = b[id(mv.fr, mv.fc)], p = pc.p;
     let captured = mv.castle ? null : b[id(mv.tr, mv.tc)];
@@ -571,21 +576,40 @@ const Engine = (() => {
     // reloj de 50 jugadas: se reinicia con cada movimiento de peón o captura
     state.halfmove = (pc.t === 'P' || captured) ? 0 : (state.halfmove || 0) + 1;
     advanceTurn(state);
-    if (classic(state) && !isOver(state) && (state.players || [0, 1, 2, 3]).length === 2) classicDraws(state);
+    if (!isOver(state)) drawRules(state);
+    if (rec) { // registro para el análisis posterior: posición tras cada jugada, jugada en UCI y en notación
+      state.fens = (state.fens || []).concat([toFen(state)]);
+      state.ucis = (state.ucis || []).concat([rec.uci]);
+      state.sans = (state.sans || []).concat([rec.san]);
+    }
     return state;
   }
 
   // Tablas del ajedrez clásico (solo 2 jugadores con reglas clásicas).
   function drawGame(state, reason) {
+    if (state.teams) { // 2 contra 2: los duelos sin resolver quedan empatados; si un equipo ya ganó un duelo, gana la partida
+      addLog(state, `Tablas en los duelos sin terminar: ${reason}.`, -1);
+      state.duels.forEach(d => { if (d.result === null) { d.result = 'draw'; d.how = reason; } });
+      finishTeams(state);
+      if (state.winTeam === null) state.drawReason = reason;
+      return;
+    }
     state.over = true; state.winner = null; state.drawReason = reason;
     addLog(state, `Tablas: ${reason}.`, -1);
   }
   // Clave de posición para la triple repetición: piezas, a quién le toca, derechos de enroque y captura al paso posible.
+  // Incluye quién sigue en juego, los pases usados y los duelos resueltos (cambian las jugadas posibles). Se guarda como un resumen de 53 bits.
   function positionKey(state) {
-    let k = state.turn + '|';
+    let k = state.turn + '|' + state.alive.map(Number).join('') + '|' + (state.passesUsed || []).join('') + '|' +
+      (state.duels ? state.duels.map(d => d.result === null ? '-' : d.result).join('') : '') + '|';
     for (let i = 0; i < G.size; i++) { const x = state.board[i]; if (x) k += i + x.p + x.t + ((x.t === 'K' || x.t === 'R') && !x.m ? '*' : '') + ','; }
     const ep = state.ep.map(e => e ? `${e.r}.${e.c}` : '').join('/'); // simplificación: toda captura al paso pendiente distingue la posición
-    return k + '|' + ep;
+    k += '|' + ep;
+    let h1 = 0xdeadbeef, h2 = 0x41c6ce57; // cyrb53
+    for (let i = 0; i < k.length; i++) { const ch = k.charCodeAt(i); h1 = Math.imul(h1 ^ ch, 2654435761); h2 = Math.imul(h2 ^ ch, 1597334677); }
+    h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909);
+    h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909);
+    return (4294967296 * (2097151 & h2) + (h1 >>> 0)).toString(36);
   }
   function insufficient(state) {
     const minor = [], other = state.board.filter(x => x && x.t !== 'K' && !(x.t === 'B' || x.t === 'N'));
@@ -595,13 +619,19 @@ const Engine = (() => {
     // solo alfiles, todos en casillas del mismo color
     return minor.every(m => m.t === 'B') && minor.every(m => m.light === minor[0].light);
   }
-  function classicDraws(state) {
+  // Tablas en todos los modos: triple repetición y 50 rondas sin capturas ni movimientos de peón
+  // (50 jugadas de cada jugador que sigue en juego: 100 turnos en 2 jugadores, 150 con 3 vivos, 200 con 4).
+  // Material insuficiente: solo en 2 jugadores con reglas clásicas.
+  function drawRules(state) {
+    if (isOver(state) || (state.awaitQueen !== null && state.awaitQueen !== undefined)) return;
+    if (!state.halfmove) state.reps = {}; // tras una captura o un movimiento de peón ninguna posición anterior puede repetirse
     state.reps = state.reps || {};
     const key = positionKey(state);
     state.reps[key] = (state.reps[key] || 0) + 1;
+    const alive = [0, 1, 2, 3].filter(q => state.alive[q]).length;
     if (state.reps[key] >= 3) return drawGame(state, 'triple repetición');
-    if ((state.halfmove || 0) >= 100) return drawGame(state, '50 jugadas sin capturas ni movimientos de peón');
-    if (insufficient(state)) return drawGame(state, 'material insuficiente');
+    if ((state.halfmove || 0) >= 50 * alive) return drawGame(state, '50 jugadas de cada uno sin capturas ni movimientos de peón');
+    if (classic(state) && (state.players || [0, 1, 2, 3]).length === 2 && insufficient(state)) return drawGame(state, 'material insuficiente');
   }
 
   // Puesto final de cada jugador: 1 = ganador, después en orden inverso de eliminación.
@@ -622,12 +652,135 @@ const Engine = (() => {
              // ¿(r,c) es una casilla del fondo del ejército p? (para la franja de turno)
              isBackRank: (p, r, c) => g.homeZone(r, c) === p && g.progress(p, r, c) === 0 };
   }
+
+  // ----- Ajedrez de 2 (8×8): notación FEN/UCI para Stockfish y notación algebraica en español -----
+  const FILES = 'abcdefgh';
+  const sqName = (r, c) => FILES[c] + (8 - r);
+  const sqParse = t => [8 - +t[1], FILES.indexOf(t[0])];
+  const analyzable = state => state && state.layout === 'duo' && classic(state);
+  // FEN de una partida de 8×8 (blancas = lugar 0 abajo, negras = lugar 2 arriba). En 960 usa letras de columna (Shredder-FEN).
+  function toFen(state) {
+    if (state.layout !== 'duo') return null;
+    use('duo');
+    const rows = [];
+    for (let r = 0; r < 8; r++) {
+      let row = '', empty = 0;
+      for (let c = 0; c < 8; c++) {
+        const x = state.board[r * 8 + c];
+        if (!x) { empty++; continue; }
+        if (empty) { row += empty; empty = 0; }
+        row += x.p === 0 ? x.t : x.t.toLowerCase();
+      }
+      rows.push(row + (empty || ''));
+    }
+    const c960 = !!(state.opts && state.opts.c960);
+    let cast = '';
+    for (const p of [0, 2]) {
+      const br = p === 0 ? 7 : 0, k = state.board.findIndex((x, i) => x && x.p === p && x.t === 'K' && Math.floor(i / 8) === br && !x.m);
+      if (k < 0) continue;
+      const kc = k % 8, rooks = [];
+      for (let c = 0; c < 8; c++) { const x = state.board[br * 8 + c]; if (x && x.p === p && x.t === 'R' && !x.m) rooks.push(c); }
+      const letters = rooks.sort((a, b) => b - a).map(c => c960 ? FILES[c].toUpperCase() : (c > kc ? 'K' : 'Q'));
+      cast += (p === 0 ? letters : letters.map(l => l.toLowerCase())).join('');
+    }
+    const mover = state.turn === 0 ? 2 : 0, e = state.ep[mover];
+    return `${rows.join('/')} ${state.turn === 0 ? 'w' : 'b'} ${cast || '-'} ${e ? sqName(e.r, e.c) : '-'} ${state.halfmove || 0} ${Math.floor((state.moveNo || 0) / 2) + 1}`;
+  }
+  // Tablero a partir de una FEN (solo para mostrar posiciones en el análisis).
+  function fenBoard(fen) {
+    const b = new Array(64).fill(null);
+    fen.split(' ')[0].split('/').forEach((row, r) => {
+      let c = 0;
+      for (const ch of row) { if (/\d/.test(ch)) c += +ch; else { b[r * 8 + c] = { p: ch === ch.toUpperCase() ? 0 : 2, t: ch.toUpperCase() }; c++; } }
+    });
+    return b;
+  }
+  // Jugada en UCI. En 960 el enroque se escribe "rey toma torre" (como pide Stockfish con UCI_Chess960).
+  function toUci(state, mv, promoType) {
+    const c960 = !!(state.opts && state.opts.c960);
+    const to = mv.castle ? (c960 ? [mv.castle.fr, mv.castle.fc] : mv.kto) : [mv.tr, mv.tc];
+    return sqName(mv.fr, mv.fc) + sqName(to[0], to[1]) + (mv.promo ? (promoType || 'Q').toLowerCase() : '');
+  }
+  // Jugada legal que corresponde a un texto UCI, o null.
+  function fromUci(state, uci) {
+    if (!/^[a-h][1-8][a-h][1-8][qrbn]?$/.test(uci || '')) return null;
+    use(state);
+    const [fr, fc] = sqParse(uci.slice(0, 2)), [tr, tc] = sqParse(uci.slice(2, 4));
+    const c960 = !!(state.opts && state.opts.c960);
+    for (const mv of legalMoves(state, fr, fc)) {
+      const to = mv.castle ? (c960 ? [mv.castle.fr, mv.castle.fc] : mv.kto) : [mv.tr, mv.tc];
+      if (to[0] === tr && to[1] === tc) return { mv, promo: mv.promo ? (uci[4] || 'q').toUpperCase() : undefined };
+    }
+    return null;
+  }
+  const SAN_LETTER = { K: 'R', Q: 'D', R: 'T', B: 'A', N: 'C', P: '' };
+  // Notación algebraica en español (R rey, D dama, T torre, A alfil, C caballo), con + y #.
+  function sanOf(state, mv, promoType) {
+    use(state);
+    const pc = state.board[mv.fr * 8 + mv.fc];
+    let t;
+    if (mv.castle) t = mv.castle.fc > mv.fc ? 'O-O' : 'O-O-O';
+    else {
+      const cap = !!(state.board[mv.tr * 8 + mv.tc] || mv.ep);
+      let dis = '';
+      if (pc.t === 'P') dis = cap ? FILES[mv.fc] : '';
+      else {
+        const others = allLegal(state, pc.p).filter(m => !m.castle && m.tr === mv.tr && m.tc === mv.tc && (m.fr !== mv.fr || m.fc !== mv.fc) && state.board[m.fr * 8 + m.fc].t === pc.t);
+        if (others.length) dis = others.some(m => m.fc === mv.fc) ? (others.some(m => m.fr === mv.fr) ? sqName(mv.fr, mv.fc) : String(8 - mv.fr)) : FILES[mv.fc];
+      }
+      t = SAN_LETTER[pc.t] + dis + (cap ? 'x' : '') + sqName(mv.tr, mv.tc) + (mv.promo ? '=' + SAN_LETTER[promoType || 'Q'] : '');
+    }
+    const after = applyMoveRaw(state, mv, promoType), q = pc.p === 0 ? 2 : 0;
+    if (inCheck(after, q)) t += allLegal(after, q).length ? '+' : '#';
+    return t;
+  }
+  // Tablero después de una jugada, sin registro ni turnos (para la notación).
+  function applyMoveRaw(prev, mv, promoType) {
+    const st = { ...prev, board: simulate(prev.board, mv) };
+    if (mv.promo) st.board[mv.tr * 8 + mv.tc] = { p: prev.board[mv.fr * 8 + mv.fc].p, t: promoType || 'Q', m: true };
+    return st;
+  }
+  // Análisis al estilo de lichess: porcentaje de victoria desde centipeones y clasificación por la caída de ese porcentaje.
+  const ANALYSIS = {
+    // lichess: winningChances = 2 / (1 + e^(-0.00368208·cp)) − 1, con cp limitado a ±1000; porcentaje = 50 + 50·winningChances.
+    winPct(cp) { const x = Math.max(-1000, Math.min(1000, cp)); return 50 + 50 * (2 / (1 + Math.exp(-0.00368208 * x)) - 1); },
+    // Evaluación {cp, mate} desde el punto de vista de quien mueve → centipeones para blancas.
+    whiteCp(score, whiteToMove) {
+      let cp = score.mate !== undefined && score.mate !== null ? (score.mate > 0 ? 10000 - score.mate : score.mate < 0 ? -10000 - score.mate : -10000) : score.cp;
+      return whiteToMove ? cp : -cp;
+    },
+    // lichess (modules/tree Advice.scala): caída de winningChances ≥ 0,1 / 0,2 / 0,3 = imprecisión / error / error grave, es decir 5 / 10 / 15 puntos de porcentaje.
+    classify(loss) { return loss >= 15 ? 'blunder' : loss >= 10 ? 'mistake' : loss >= 5 ? 'inaccuracy' : null; },
+    // lichess (modules/analyse AccuracyPercent.scala): precisión de una jugada según la caída del porcentaje de victoria.
+    accuracy(before, after) {
+      if (after >= before) return 100;
+      const raw = 103.1668100711649 * Math.exp(-0.04354415386753951 * (before - after)) - 3.166924740191411 + 1;
+      return Math.max(0, Math.min(100, raw));
+    },
+    // Recorre las evaluaciones (una por posición, en centipeones para blancas) y devuelve cada jugada clasificada y el resumen por jugador.
+    // Simplificación: la precisión de la partida es el promedio simple (lichess mezcla promedio ponderado por volatilidad y promedio armónico).
+    review(evals, ucis, bests) {
+      const moves = [], sum = { 0: { inaccuracy: 0, mistake: 0, blunder: 0, acc: [] }, 2: { inaccuracy: 0, mistake: 0, blunder: 0, acc: [] } };
+      for (let i = 0; i + 1 < evals.length; i++) {
+        const p = i % 2 === 0 ? 0 : 2, sign = p === 0 ? 1 : -1;
+        const before = ANALYSIS.winPct(sign * evals[i]), after = ANALYSIS.winPct(sign * evals[i + 1]);
+        const best = bests[i] && bests[i] === ucis[i];
+        const kind = best ? null : ANALYSIS.classify(before - after);
+        const acc = ANALYSIS.accuracy(before, after);
+        if (kind) sum[p][kind]++;
+        sum[p].acc.push(acc);
+        moves.push({ p, uci: ucis[i], best: bests[i], loss: before - after, kind, acc });
+      }
+      for (const p of [0, 2]) { const a = sum[p].acc; sum[p].accuracy = a.length ? a.reduce((x, y) => x + y, 0) / a.length : null; delete sum[p].acc; }
+      return { moves, sum };
+    },
+  };
   // Cada función pública toma la geometría del estado o tablero que recibe como primer argumento.
   const pub = { nm, fogView, visibleSquares, passTurn, canPass, passLeft, standings, isOver, placeQueen,
-    queenSquares, legalMoves, allLegal, applyMove, inCheck, kingPos, isAttacked, advanceTurn };
+    queenSquares, legalMoves, allLegal, applyMove, inCheck, kingPos, isAttacked, advanceTurn, toFen, toUci, fromUci, sanOf };
   const wrapped = {};
   for (const [k, f] of Object.entries(pub)) wrapped[k] = function (a, ...rest) { if (a && (Array.isArray(a) || a.board)) use(a); return f(a, ...rest); };
-  return { ...wrapped, setup960, valid960, N: 14, PLAYERS, ORDER, NAMES, PROMO_PROGRESS, KING_CAPTURE, VALUE, TEAM_OF, partner, newGame, geo,
+  return { ...wrapped, fenBoard, analyzable, sqName, ANALYSIS, setup960, valid960, N: 14, PLAYERS, ORDER, NAMES, PROMO_PROGRESS, KING_CAPTURE, VALUE, TEAM_OF, partner, newGame, geo,
            LAYOUTS: Object.keys(LAYOUTS),
            // compatibilidad: valid, id y homeZone del tablero en cruz
            valid: LAYOUTS.cross.valid, id: (r, c) => r * 14 + c, homeZone: LAYOUTS.cross.homeZone };

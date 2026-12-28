@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Polychess · prueba de Stockfish</title>
+<style>
+  body{margin:0;background:#1d1f24;color:#e8e8e8;font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;padding:18px}
+  main{max-width:760px;margin:0 auto}
+  h1{font-size:22px;margin:0 0 6px}
+  p{color:#aab}
+  button{background:#e0b25a;color:#1d1f24;border:0;border-radius:10px;padding:10px 16px;font:inherit;font-weight:700;cursor:pointer;margin:10px 8px 10px 0}
+  button.sec{background:#2f333b;color:#eee}
+  #out{background:#14161a;border-radius:10px;padding:10px 12px;font:13px/1.5 ui-monospace,Consolas,monospace;white-space:pre-wrap;min-height:60px}
+  .ok{color:#8fd18f}.fail{color:#ff8f8f;font-weight:700}
+  #sum{font-size:18px;font-weight:700;margin:12px 0}
+</style>
+</head>
+<body>
+<main>
+  <h1>Prueba automática de Stockfish en este navegador</h1>
+  <p>Descarga el motor (unos 1,9 MB), mide cuánto tarda en cargar y en pensar en este dispositivo, comprueba que encuentra un mate en 1, que todas sus jugadas en dos partidas rápidas sean legales en el juego y que el análisis marque un error grave conocido. Tarda unos segundos. No usa datos tuyos.</p>
+  <button id="go">Probar</button><button class="sec" id="copy">Copiar resultado</button>
+  <div id="sum"></div>
+  <div id="out"></div>
+</main>
+<script>
+(async () => {
+  const $ = id => document.getElementById(id);
+  let lines = [], fails = 0;
+  const out = (text, cls) => { lines.push(text); const d = document.createElement('div'); if (cls) d.className = cls; d.textContent = text; $('out').appendChild(d); };
+  const ok = (c, m) => { if (!c) fails++; out((c ? 'ok  : ' : 'FALLA: ') + m, c ? 'ok' : 'fail'); };
+  $('copy').onclick = async () => { try { await navigator.clipboard.writeText(lines.join('\n')); $('copy').textContent = 'Copiado'; } catch (e) { $('copy').textContent = 'Seleccionalo a mano'; } };
+  $('go').onclick = async () => {
+    $('out').textContent = ''; lines = []; fails = 0; $('sum').textContent = 'Probando…'; $('go').disabled = true;
+    out(`Navegador: ${navigator.userAgent} · núcleos: ${navigator.hardwareConcurrency || '?'}`);
+    try {
+      const html = await (await fetch('index.html', { cache: 'no-store' })).text();
+      const E = new Function(html.split('// ===================== ENGINE START =====================')[1]
+        .split('// ===================== ENGINE END =====================')[0] + '; return Engine;')();
+      const path = (html.match(/const SF_PATH = '([^']+)'/) || [])[1];
+      ok(!!path, 'ruta del motor leída de index.html: ' + path);
+      const t0 = performance.now();
+      const w = new Worker(path + '?t=' + Date.now());
+      let listener = null;
+      w.onmessage = e => listener && listener(String(e.data));
+      const until = (pred, ms = 30000) => new Promise((res, rej) => { const tm = setTimeout(() => rej(new Error('sin respuesta del motor')), ms); listener = l => { if (pred(l)) { clearTimeout(tm); res(l); } }; });
+      w.postMessage('uci'); const id = await until(l => l === 'uciok' || l.startsWith('id name')); if (id !== 'uciok') await until(l => l === 'uciok');
+      w.postMessage('isready'); await until(l => l === 'readyok');
+      const load = Math.round(performance.now() - t0);
+      ok(load < 15000, `motor descargado e iniciado en ${load} ms`);
+      const go = async (fen, depth, c960) => {
+        let score = null, nps = null;
+        w.postMessage(`setoption name UCI_Chess960 value ${!!c960}`); w.postMessage('position fen ' + fen); w.postMessage('go depth ' + depth);
+        const l = await until(x => {
+          const m = x.match(/ score (cp|mate) (-?\d+)/); if (m && !/bound/.test(x)) score = m[1] === 'cp' ? { cp: +m[2] } : { mate: +m[2] };
+          const n = x.match(/ nps (\d+)/); if (n) nps = +n[1];
+          return x.startsWith('bestmove');
+        });
+        return { best: l.split(' ')[1], score, nps };
+      };
+      // velocidad
+      const t1 = performance.now(); const r0 = await go(E.toFen(E.newGame(['B', 'N'], { layout: 'duo', rules: 'classic' })), 14);
+      out(`Profundidad 14 desde la posición inicial: ${Math.round(performance.now() - t1)} ms, ${Math.round((r0.nps || 0) / 1000)} mil posiciones por segundo.`);
+      // mate en 1
+      let m = E.newGame(['B', 'N'], { layout: 'duo', rules: 'classic' });
+      for (const u of ['f2f3', 'e7e5', 'g2g4']) m = E.applyMove(m, E.fromUci(m, u).mv);
+      const r1 = await go(E.toFen(m), 6);
+      ok(r1.best === 'd8h4' && r1.score && r1.score.mate === 1, `encuentra el mate en 1 (${r1.best})`);
+      // dos partidas rápidas motor contra motor: toda jugada debe ser legal en el juego
+      let plies = 0, bad = 0;
+      for (const c960 of [null, 'mixed']) {
+        let st = E.newGame(['B', 'N'], { layout: 'duo', rules: 'classic', c960 });
+        while (!E.isOver(st) && st.moveNo < 200) {
+          const r = await go(E.toFen(st), 2, !!c960); const x = E.fromUci(st, r.best);
+          if (!x) { bad++; out('jugada no aceptada: ' + r.best + ' en ' + E.toFen(st), 'fail'); break; }
+          st = E.applyMove(st, x.mv, x.promo); plies++;
+        }
+      }
+      ok(bad === 0, `${plies} jugadas del motor en una partida clásica y una 960: todas legales en el juego`);
+      // análisis: mate pastor, Cf6 tiene que ser error grave
+      let a = E.newGame(['B', 'N'], { layout: 'duo', rules: 'classic' });
+      for (const u of ['e2e4', 'e7e5', 'd1h5', 'b8c6', 'f1c4', 'g8f6', 'h5f7']) a = E.applyMove(a, E.fromUci(a, u).mv);
+      const t2 = performance.now(), evals = [], bests = [];
+      for (const fen of a.fens) {
+        const r = await go(fen, 13), none = r.best === '(none)';
+        evals.push(E.ANALYSIS.whiteCp(none ? { mate: 0 } : (r.score || { cp: 0 }), fen.split(' ')[1] === 'w')); bests.push(none ? null : r.best);
+      }
+      const rev = E.ANALYSIS.review(evals, a.ucis, bests);
+      ok(rev.moves[5].kind === 'blunder', `análisis: Cf6 marcado como error grave (${a.fens.length} posiciones en ${Math.round(performance.now() - t2)} ms)`);
+      w.terminate();
+      $('sum').textContent = fails ? `${fails} fallas` : 'Todo OK'; $('sum').className = fails ? 'fail' : 'ok';
+    } catch (e) {
+      out('Error: ' + (e && e.message || e), 'fail');
+      $('sum').textContent = 'No se pudo completar la prueba'; $('sum').className = 'fail';
+    }
+    $('go').disabled = false;
+  };
+  $('go').click();
+})();
+</script>
+</body>
+</html>

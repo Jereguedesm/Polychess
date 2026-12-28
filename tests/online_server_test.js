@@ -117,6 +117,7 @@ function openWindow(name) {
   const s8 = (P, r, c) => P.d.querySelectorAll('#board .sq')[r * 8 + c];
   A5.click(s8(A5, 6, 4)); A5.click(s8(A5, 4, 4));
   ok(await until(() => B5.pc().state.moveNo === 1 && B5.$('turnWho').textContent.includes('te toca')), 'la jugada de blancas llega y les toca a las negras');
+  ok(B5.pc().state.fens && B5.pc().state.fens.length === 2 && B5.pc().state.sans[0] === 'e4', 'el servidor guarda la partida para el análisis (posiciones y notación)');
   ok([A5, B5].every(P => P.errors.length === 0), 'sin errores de JavaScript en 1 contra 1');
   [A5, B5].forEach(P => P.close());
   console.log(fails ? `\n${fails} FALLAS` : '\nTodo OK');

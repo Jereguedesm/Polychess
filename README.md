@@ -105,6 +105,7 @@ Las reglas configurables están al principio del bloque `Engine` en `index.html`
 - v7.3: modo 2 contra 2 codo a codo en tablero de 16×14 (local y en línea, con Refuerzo, Bughouse, 960 y niebla); el motor admite más de un tablero.
 - v7.4: la página usa el servidor desplegado (polychess.jereguedesm.workers.dev); `?servidor=` vacío vuelve a la conexión directa. Prueba automática del servidor en `prueba.html`.
 - v7.5: 2 jugadores en 8×8 (local y en línea, con 960); reglas a elegir en todos los modos: clásicas (jaque mate y tablas) o de Polychess (captura del rey); resumen de reglas en el inicio.
+- v7.6: Stockfish 19 en el navegador: partida contra el motor (8 niveles) y análisis posterior de partidas clásicas de 2 jugadores, como en lichess. Tablas por triple repetición y por 50 jugadas de cada uno en todos los modos. Licencia GPL-3.0.
 
 ## Decisiones
 
@@ -116,6 +117,10 @@ El registro de decisiones de diseño, con fecha y motivo, está en [DECISIONES.m
 node tests/engine_test.js index.html
 npm install jsdom && node tests/dom_test.js index.html
 node tests/online_test.js index.html
+# Stockfish real (vendor/stockfish):
+node tests/stockfish_test.js index.html
+node tests/bot_dom_test.js index.html
+node tests/prueba_motor_test.js .
 # servidor (con `npx wrangler dev --port 8787` corriendo en server/):
 node tests/server_test.js
 node tests/online_server_test.js index.html
@@ -123,4 +128,10 @@ node tests/online_server_test.js index.html
 
 **Prueba del servidor desplegado, desde cualquier navegador:** abrir `prueba.html?servidor=<dirección del servidor>` (en Pages: https://jereguedesm.github.io/Polychess/prueba.html). Simula cuatro dispositivos, juega tres partidas completas y mide la latencia; la misma batería (`tests/server_suite.js`) corre en Node con `node tests/server_test.js <dirección>`.
 
+**Prueba de Stockfish en un dispositivo:** abrir `prueba-motor.html` (en Pages: https://jereguedesm.github.io/Polychess/prueba-motor.html). Mide la carga y la velocidad del motor en ese navegador, y comprueba el mate en 1, la legalidad de sus jugadas y el análisis.
+
 El motor del servidor (`server/src/engine.js`) se genera desde `index.html` con `node tools/build-engine.js`; `tests/server_test.js` falla si quedó desactualizado.
+
+## Licencia
+
+GPL-3.0 (ver `LICENSE`). Incluye Stockfish 19 sin modificar, también GPL-3.0: ver `vendor/stockfish/README.md`.

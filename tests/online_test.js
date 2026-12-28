@@ -6,6 +6,7 @@ const html = fs.readFileSync(process.argv[2], 'utf8');
 let fails = 0;
 const ok = (c, m) => { console.log((c ? 'ok  : ' : 'FAIL: ') + m); if (!c) fails++; };
 const tick = (ms = 30) => new Promise(r => setTimeout(r, ms));
+const until = async (f, ms = 3000) => { const t = Date.now(); while (Date.now() - t < ms) { if (f()) return true; await tick(20); } return false; }; // espera por condición, no por tiempo fijo
 
 // ---------- Red falsa ----------
 const bus = new Map();
@@ -176,7 +177,7 @@ function openWindow(name, url = 'http://localhost/?servidor=') { // ?servidor= v
 
   // Código inexistente
   const X = openWindow('X');
-  X.click(X.$('btnOnline')); X.$('codeInput').value = 'ZZZZZ'; X.click(X.$('btnJoin')); await tick(60);
+  X.click(X.$('btnOnline')); X.$('codeInput').value = 'ZZZZZ'; X.click(X.$('btnJoin')); await until(() => X.$('onlineStatus').textContent.includes('No hay una sala') && X.$('diagText').textContent.includes('Motivo:'));
   ok(X.$('onlineStatus').textContent.includes('No hay una sala'), 'código inexistente: aviso claro');
 
   // Diagnóstico de conexión

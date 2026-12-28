@@ -211,7 +211,8 @@ click(d.getElementById('btnMenu')); click(d.getElementById('btnWizard')); click(
 ok(vbtn('[data-rules="polychess"]').classList.contains('selected'), 'en 4 jugadores las reglas por defecto son las de Polychess');
 // Partida rápida y navegación del asistente
 click(d.getElementById('btnMenu'));
-ok(d.querySelectorAll('#quickList .quick').length === 4 && d.getElementById('quickList').textContent.includes('Bughouse') && d.getElementById('quickList').textContent.includes('1 contra 1'), 'inicio con cuatro partidas rápidas (incluida la clásica de 2)');
+ok(d.querySelectorAll('#quickList .quick').length === 5 && d.getElementById('quickList').textContent.includes('Bughouse') && d.getElementById('quickList').textContent.includes('1 contra 1') && d.getElementById('quickList').textContent.includes('Contra Stockfish'), 'inicio con cinco partidas rápidas (incluidas la clásica de 2 y contra Stockfish)');
+ok(!d.querySelector('#quickList [data-qo="bot"]') && d.querySelector('#quickList [data-ql="bot"]'), 'contra Stockfish solo se juega en este dispositivo');
 ok(d.querySelectorAll('#rulesSummary li').length === 5 && d.getElementById('rulesSummary').textContent.includes('te lo comen'), 'resumen de las reglas de Polychess en el inicio');
 click(d.querySelector('#quickList [data-ql="bughouse"]'));
 const qs = w.__polychess.state;

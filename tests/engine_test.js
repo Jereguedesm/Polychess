@@ -464,13 +464,57 @@ ok(true, `${games} partidas aleatorias, ${plies} jugadas, ${ends} terminadas con
   put8(pk, 7, 4, 0, 'K'); put8(pk, 4, 4, 0, 'Q'); put8(pk, 0, 4, 2, 'K'); pk.turn = 0;
   pk = P8(pk, 4, 4, 0, 4);
   ok(E.isOver(pk) && pk.winner === 0, 'Polychess en 8×8: gana quien come el rey');
+  // Tablas en todos los modos (pedido de Jere del 28/12): triple repetición y 50 jugadas de cada uno
+  {
+    const knightDance = (st, rounds) => { // cada jugador saca un caballo y lo vuelve a poner, `rounds` veces
+      for (let k = 0; k < rounds && !E.isOver(st); k++) for (const back of [false, true]) for (const q of st.players) {
+        if (E.isOver(st)) return st;
+        const p = st.turn; const ms = E.allLegal(st, p).filter(m => st.board[E.geo(st).id(m.fr, m.fc)].t === 'N');
+        const mv = back ? ms.find(m => st.knightHome && m.tr === st.knightHome[p][0] && m.tc === st.knightHome[p][1]) : ms[0];
+        if (!back) { st.knightHome = st.knightHome || {}; st.knightHome[p] = [mv.fr, mv.fc]; }
+        const ks = st.knightHome; st = E.applyMove(st, mv); st.knightHome = ks;
+      }
+      return st;
+    };
+    let r4 = knightDance(E.newGame(null, {}), 1);
+    ok(!E.isOver(r4), 'todos contra todos: la posición inicial repetida 2 veces todavía no es tablas');
+    r4 = knightDance(r4, 1);
+    ok(E.isOver(r4) && r4.drawReason === 'triple repetición' && r4.winner === null, 'todos contra todos (4): triple repetición = tablas');
+    const rc = knightDance(E.newGame(null, { variant: 'teams', teamRule: 'refuerzo', layout: 'codo' }), 2);
+    ok(E.isOver(rc) && rc.winTeam === null && rc.drawReason === 'triple repetición' && rc.duels.every(d => d.result === 'draw'), 'codo a codo: triple repetición = empate general, duelos empatados');
+    const rx = knightDance(E.newGame(null, { variant: 'teams', teamRule: 'bughouse', rules: 'classic' }), 2);
+    ok(E.isOver(rx) && rx.drawReason === 'triple repetición', '2 contra 2 cruzado con reglas clásicas: triple repetición');
+    const rp = knightDance(E.newGame(null, { layout: 'duo' }), 2);
+    ok(E.isOver(rp) && rp.drawReason === 'triple repetición', '1 contra 1 con reglas de Polychess: triple repetición');
+    // si un equipo ya ganó su duelo, las tablas en el otro le dan la partida
+    let tw = E.newGame(null, { variant: 'teams', teamRule: 'refuerzo', layout: 'codo' });
+    tw.duels[0].result = 0; tw.reps = {}; tw = knightDance(tw, 3);
+    ok(E.isOver(tw) && tw.winTeam === E.TEAM_OF[0] && !tw.drawReason, 'equipos: un duelo ganado y el otro en tablas por repetición = gana ese equipo');
+    // 50 jugadas de cada uno: 200 turnos con 4 en juego, 150 con 3
+    let f4 = E.newGame(null, {}); f4.halfmove = 198;
+    f4 = knightDance(f4, 0); const m1 = E.allLegal(f4, f4.turn).find(m => f4.board[E.geo(f4).id(m.fr, m.fc)].t === 'N'); f4 = E.applyMove(f4, m1);
+    ok(!E.isOver(f4) && f4.halfmove === 199, '4 en juego: 199 turnos sin captura ni peón todavía no es tablas');
+    const m2 = E.allLegal(f4, f4.turn).find(m => f4.board[E.geo(f4).id(m.fr, m.fc)].t === 'N'); f4 = E.applyMove(f4, m2);
+    ok(E.isOver(f4) && f4.drawReason.startsWith('50 jugadas'), '4 en juego: 200 turnos (50 de cada uno) = tablas');
+    let f3 = E.newGame(null, {}); f3.alive[1] = false; f3.halfmove = 149; if (f3.turn === 1) f3.turn = 2;
+    const m3 = E.allLegal(f3, f3.turn).find(m => f3.board[E.geo(f3).id(m.fr, m.fc)].t === 'N'); f3 = E.applyMove(f3, m3);
+    ok(E.isOver(f3) && f3.drawReason.startsWith('50 jugadas'), '3 en juego: 150 turnos = tablas');
+    // un pase cuenta como turno sin captura ni peón
+    let ps = E.newGame(null, { allowPass: true, passLimit: 3 }); ps = E.passTurn(ps);
+    ok(ps.halfmove === 1 && !E.isOver(ps), 'un pase suma al conteo de las 50 jugadas');
+    // una captura o un movimiento de peón reinicia el conteo y el registro de posiciones
+    let pw = E.newGame(null, {}); pw.halfmove = 120;
+    const pm = E.allLegal(pw, pw.turn).find(m => pw.board[E.geo(pw).id(m.fr, m.fc)].t === 'P'); pw = E.applyMove(pw, pm);
+    ok(pw.halfmove === 0 && Object.keys(pw.reps).length === 1, 'un movimiento de peón reinicia el conteo y las posiciones guardadas');
+    ok(Object.keys(r4.reps).every(k => k.length <= 12), 'las posiciones se guardan como resúmenes cortos (12 caracteres como máximo)');
+  }
   // partidas aleatorias: 2 jugadores (clásicas y Polychess, con 960) y 4 jugadores con reglas clásicas
   let sd = 33; const rnd = () => (sd = (sd * 16807) % 2147483647) / 2147483647;
   const play = (opts, n) => {
     let fin = 0, draws = 0, plies3 = 0, elim = 0;
     for (let gi = 0; gi < n; gi++) {
       let st = E.newGame(null, { ...opts, c960: gi % 3 === 0 ? 'same' : null, rand: rnd });
-      for (let ply = 0; ply < 1500 && !E.isOver(st); ply++) {
+      for (let ply = 0; ply < 3000 && !E.isOver(st); ply++) {
         if (st.awaitQueen !== null && st.awaitQueen !== undefined) { const [r, c] = E.queenSquares(st, st.awaitQueen)[0]; st = E.placeQueen(st, r, c); continue; }
         const ms = E.allLegal(st, st.turn);
         if (!ms.length) throw new Error('jugador activo sin jugadas: ' + JSON.stringify(opts));
@@ -493,9 +537,11 @@ ok(true, `${games} partidas aleatorias, ${plies} jugadas, ${ends} terminadas con
   const p2 = play({ layout: 'duo' }, 30);
   ok(p2.fin === 30, `30 partidas aleatorias de 2 jugadores con reglas de Polychess terminan (${p2.plies3} jugadas)`);
   const c4 = play({ rules: 'classic' }, 15);
-  ok(c4.elim > 0, `15 partidas aleatorias de 4 jugadores con reglas clásicas sin errores (${c4.plies3} jugadas, ${c4.elim} eliminados por mate o ahogado, ${c4.fin} terminadas)`);
+  ok(c4.elim > 0 && c4.fin === 15, `15 partidas aleatorias de 4 jugadores con reglas clásicas terminan todas (${c4.plies3} jugadas, ${c4.elim} eliminados por mate o ahogado)`);
   const t4 = play({ rules: 'classic', variant: 'teams', teamRule: 'refuerzo', layout: 'codo' }, 10);
-  ok(t4.elim > 0, `10 partidas de codo a codo con reglas clásicas sin errores (${t4.plies3} jugadas, ${t4.elim} duelos resueltos, ${t4.fin} terminadas)`);
+  ok(t4.elim > 0 && t4.fin === 10, `10 partidas de codo a codo con reglas clásicas terminan todas (${t4.plies3} jugadas, ${t4.elim} duelos resueltos)`);
+  const pp4 = play({ allowPass: true, passLimit: 3 }, 10);
+  ok(pp4.fin === 10, `10 partidas aleatorias de 4 jugadores con reglas de Polychess y pases terminan (${pp4.plies3} jugadas)`);
 }
 console.log(fails ? `\n${fails} FALLAS` : '\nTodo OK');
 process.exit(fails ? 1 : 0);
