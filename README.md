@@ -115,4 +115,6 @@ node tests/server_test.js
 node tests/online_server_test.js index.html
 ```
 
+**Prueba del servidor desplegado, desde cualquier navegador:** abrir `prueba.html?servidor=<dirección del servidor>` (en Pages: https://jereguedesm.github.io/Polychess/prueba.html). Simula cuatro dispositivos, juega tres partidas completas y mide la latencia; la misma batería (`tests/server_suite.js`) corre en Node con `node tests/server_test.js <dirección>`.
+
 El motor del servidor (`server/src/engine.js`) se genera desde `index.html` con `node tools/build-engine.js`; `tests/server_test.js` falla si quedó desactualizado.

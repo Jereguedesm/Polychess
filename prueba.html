@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Polychess · prueba del servidor</title>
+<style>
+  body{margin:0;background:#1d1f24;color:#e8e8e8;font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;padding:18px}
+  main{max-width:760px;margin:0 auto}
+  h1{font-size:22px;margin:0 0 6px}
+  p{color:#aab}
+  input{width:100%;box-sizing:border-box;background:#2a2d33;border:2px solid #3a3e46;border-radius:10px;color:#eee;font:inherit;padding:10px}
+  button{background:#e0b25a;color:#1d1f24;border:0;border-radius:10px;padding:10px 16px;font:inherit;font-weight:700;cursor:pointer;margin:10px 8px 10px 0}
+  button.sec{background:#2f333b;color:#eee}
+  #out{background:#14161a;border-radius:10px;padding:10px 12px;font:13px/1.5 ui-monospace,Consolas,monospace;white-space:pre-wrap;min-height:60px}
+  .ok{color:#8fd18f}.fail{color:#ff8f8f;font-weight:700}
+  #sum{font-size:18px;font-weight:700;margin:12px 0}
+</style>
+</head>
+<body>
+<main>
+  <h1>Prueba automática del servidor de Polychess</h1>
+  <p>Simula cuatro dispositivos conectados al servidor de salas desde este navegador: crea salas, se reconecta, comprueba que la niebla no se pueda espiar y juega tres partidas completas (960, codo a codo con Refuerzo y codo a codo con Bughouse 960). Tarda alrededor de un minuto. No usa datos tuyos.</p>
+  <label>Dirección del servidor<br><input id="srv" placeholder="https://polychess.<subdominio>.workers.dev" autocomplete="off"></label>
+  <button id="go">Probar</button><button class="sec" id="copy">Copiar resultado</button>
+  <div id="sum"></div>
+  <div id="out"></div>
+</main>
+<script src="tests/server_suite.js"></script>
+<script>
+(async () => {
+  const $ = id => document.getElementById(id);
+  const q = new URLSearchParams(location.search).get('servidor');
+  let saved = ''; try { saved = (JSON.parse(localStorage.getItem('polychess_prefs') || '{}').server) || ''; } catch (e) {}
+  $('srv').value = (q || saved || '').trim();
+  let lines = [];
+  const out = (text, cls) => { lines.push(text); const d = document.createElement('div'); if (cls) d.className = cls; d.textContent = text; $('out').appendChild(d); };
+  $('copy').onclick = async () => { try { await navigator.clipboard.writeText(lines.join('\n')); $('copy').textContent = 'Copiado'; } catch (e) { $('copy').textContent = 'Seleccionalo a mano'; } };
+  $('go').onclick = async () => {
+    const BASE = $('srv').value.trim().replace(/\/+$/, '');
+    $('out').textContent = ''; lines = []; $('sum').textContent = 'Probando…'; $('go').disabled = true;
+    out(`Servidor: ${BASE || '(vacío)'} · navegador: ${navigator.userAgent}`);
+    try {
+      if (!/^https?:\/\//.test(BASE)) throw new Error('Falta la dirección del servidor (https://…).');
+      const html = await (await fetch('index.html', { cache: 'no-store' })).text();
+      const E = new Function(html.split('// ===================== ENGINE START =====================')[1]
+        .split('// ===================== ENGINE END =====================')[0] + '; return Engine;')();
+      const t0 = Date.now();
+      const r = await runSuite({ BASE, E, ok: (c, m) => out((c ? 'ok  : ' : 'FALLA: ') + m, c ? 'ok' : 'fail'), log: t => out(t) });
+      const l = r.latency.slice().sort((a, b) => a - b);
+      if (l.length) out(`Latencia por jugada (de enviar a que la reciben los cuatro): mediana ${l[l.length >> 1]} ms, p95 ${l[Math.floor(l.length * .95)]} ms, ${l.length} jugadas. Duración total: ${Math.round((Date.now() - t0) / 1000)} s.`);
+      $('sum').textContent = r.fails ? `${r.fails} fallas` : 'Todo OK';
+      $('sum').className = r.fails ? 'fail' : 'ok';
+    } catch (e) {
+      out('Error: ' + (e && e.message || e), 'fail');
+      $('sum').textContent = 'No se pudo completar la prueba'; $('sum').className = 'fail';
+    }
+    $('go').disabled = false;
+  };
+  if ($('srv').value) $('go').click();
+})();
+</script>
+</body>
+</html>
