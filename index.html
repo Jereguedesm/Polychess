@@ -183,6 +183,12 @@
   .vopt.selected{border-color:var(--accent)}
   .vopt b{display:block;font-size:15px}
   .vopt span{display:block;font-size:12px;color:var(--muted);margin-top:3px;line-height:1.35}
+  #board.tri{display:block;position:relative;width:calc(var(--cell)*16);height:calc(var(--cell)*13.86)}
+  #board.tri .sq{position:absolute}
+  #board.tri .sq.turnrow{box-shadow:inset 0 0 0 100px rgba(224,178,90,.28)}
+  #board.tri .tpc{position:absolute;transform:translate(-50%,-50%);width:calc(var(--cell)*.86);height:calc(var(--cell)*.86);display:flex;align-items:center;justify-content:center;z-index:2;pointer-events:none}
+  #board.tri .pc{font-size:calc(var(--cell)*.66)}
+  #board.tri .pc.tok{width:86%;height:86%}
   .anadlg{max-width:760px;width:96vw;max-height:94vh;overflow:auto;text-align:left}
   .anagrid{display:flex;gap:16px;flex-wrap:wrap;align-items:flex-start}
   .miniwrap{position:relative;--cell:38px;flex:0 0 auto}
@@ -352,7 +358,7 @@
           <li>Las piezas mueven como en el ajedrez de siempre, en tableros para 2, 4 jugadores o parejas.</li>
           <li>No hay restricción de jaque: podés dejar tu rey atacado, pero perdés cuando te lo comen.</li>
           <li>Se puede enrocar estando en jaque, siempre que el rey no pase ni llegue a una casilla atacada.</li>
-          <li>Todos contra todos: gana el último rey en pie. En 2 contra 2, el equipo que gane más duelos. La triple repetición y 50 jugadas de cada uno sin capturas ni peones son tablas.</li>
+          <li>Todos contra todos: gana el último rey en pie. En 2 contra 2, el equipo que gane más duelos. La triple repetición y 30 jugadas de cada uno sin capturas ni peones son tablas.</li>
           <li>Opcionales: pasar el turno, posición 960 y niebla de guerra en línea. Las reglas clásicas también se pueden elegir.</li>
         </ul>
         <div class="section-title" style="margin-top:14px">Armar una partida</div>
@@ -376,7 +382,8 @@
         <li>El peón corona al llegar a la primera fila del ejército de enfrente.</li>
         <li>Cuando un rival le captura el rey, el jugador queda eliminado. Sus piezas quedan en gris, inmóviles y capturables.</li>
         <li>Gana el último rey en pie.</li>
-        <li>Tablas en todos los modos: la misma posición tres veces (con el mismo jugador por mover, los mismos jugadores en juego y los mismos pases usados), o 50 jugadas de cada jugador que sigue en juego sin capturas ni movimientos de peón (100 turnos entre 2, 150 entre 3, 200 entre 4; un pase cuenta como turno). En 2 contra 2, los duelos sin terminar quedan empatados: si un equipo ya había ganado el suyo, gana la partida.</li>
+        <li>Tablas en todos los modos: la misma posición tres veces (con el mismo jugador por mover, los mismos jugadores en juego y los mismos pases usados), o 30 jugadas de cada jugador que sigue en juego sin capturas ni movimientos de peón (60 turnos entre 2, 90 entre 3, 120 entre 4; un pase cuenta como turno). Con reglas clásicas en 2 jugadores son 50, como en el ajedrez de siempre. En 2 contra 2, los duelos sin terminar quedan empatados: si un equipo ya había ganado el suyo, gana la partida.</li>
+        <li>3 jugadores: hexágono de 96 casillas, cada ejército en un lado y los lados de en medio libres. Turnos en sentido horario; empieza uno al azar. Cada peón avanza derecho por su carril: los cuatro de la izquierda coronan en el fondo del jugador de la izquierda y los cuatro de la derecha, en el del jugador de la derecha. Las piezas mueven como siempre, siguiendo las filas y columnas aunque se curven. Las torres pasan solo entre casillas que comparten un lado. En el centro se tocan seis casillas: la diagonal sigue por las dos del mismo color (el alfil nunca cambia de color), el rey llega a cuatro de las otras cinco, y el caballo cae en cualquier casilla a la que se llegue con dos pasos rectos y uno de costado.</li>
         <li>2 jugadores: tablero de 8×8, contra otra persona o contra Stockfish (8 niveles). Al terminar una partida con reglas clásicas se puede analizar con Stockfish: evaluación de cada jugada, imprecisiones (?!), errores (?) y errores graves (??) con los mismos umbrales que lichess, y la mejor jugada en cada posición.</li>
         <li>2 contra 2 codo a codo: tablero de 16×14, una pareja abajo y otra arriba, cada ejército frente a su rival directo. Turnos: abajo a la izquierda, arriba a la derecha, arriba a la izquierda, abajo a la derecha. Cualquier pieza captura a cualquiera de los dos rivales. Se gana con las reglas de Refuerzo o Bughouse.</li>
       </ul>
@@ -403,8 +410,7 @@
           <div class="big">2</div>
           <div class="desc">Tablero clásico de 8×8.</div>
         </button>
-        <button class="mode" id="mode3" disabled>
-          <span class="badge">Próximamente</span>
+        <button class="mode" id="mode3">
           <div class="big">3</div>
           <div class="desc">Tablero hexagonal.</div>
         </button>
@@ -622,11 +628,25 @@ const Engine = (() => {
     rankIdx: (p, r, c) => c,
     homeZone: (r, c) => r >= 6 ? 0 : r <= 1 ? 2 : -1,
   };
+  // 'tri' = hexágono de 3 jugadores (96 casillas): 6 cuadriláteros de 4×4, dos por jugador, jugadores en lados alternos.
+  // Casilla (p, i, f): p = dueño de la zona (0 abajo, 1 arriba a la izquierda, 2 arriba a la derecha), i = fila desde
+  // su borde (0 a 3, hacia el centro), f = columna de 0 a 7 de izquierda a derecha vista por p. Se guarda como r = 4p + i, c = f.
+  // Al cruzar el borde del centro (i = 3 → 4) se entra a la zona del vecino: la columna f pasa a 7 − f y las direcciones
+  // se invierten. Las columnas 0-3 llevan al vecino de la izquierda (el siguiente en sentido horario), las 4-7 al de la derecha.
+  LAYOUTS.tri = {
+    layout: 'tri', W: 8, H: 12, players: [0, 1, 2],
+    valid: (r, c) => r >= 0 && r < 12 && c >= 0 && c < 8,
+    fwd: [[1, 0], [1, 0], [1, 0], [1, 0]], // no se usa: los peones avanzan por su carril (ver triStep)
+    home: (p, i, d) => [4 * p + d, i],
+    progress: (p, r, c) => Math.floor(r / 4) === p ? r % 4 : 7 - r % 4, // 7 = fila de fondo del rival al final del carril
+    rankIdx: (p, r, c) => c,
+    homeZone: (r, c) => r % 4 <= 1 ? Math.floor(r / 4) : -1,
+  };
   for (const g of Object.values(LAYOUTS)) g.size = g.W * g.H;
   let G = LAYOUTS.cross;
   // Toma la geometría de un estado, un tablero o un nombre de tablero.
   const layoutOf = x => typeof x === 'string' ? (LAYOUTS[x] ? x : 'cross')
-    : Array.isArray(x) ? (x.length === LAYOUTS.codo.size ? 'codo' : x.length === LAYOUTS.duo.size ? 'duo' : 'cross')
+    : Array.isArray(x) ? (x.length === LAYOUTS.codo.size ? 'codo' : x.length === LAYOUTS.duo.size ? 'duo' : x.length === LAYOUTS.tri.size ? 'tri' : 'cross')
     : x && x.board ? layoutOf(x.board) : 'cross';
   const use = x => (G = LAYOUTS[layoutOf(x)]);
 
@@ -701,7 +721,7 @@ const Engine = (() => {
   // opts: { variant: 'ffa' | 'teams', teamRule: 'refuerzo' | 'bughouse', c960: null | 'same' | 'mixed', setup: [4 órdenes] }
   function newGame(names, opts) {
     opts = opts || {};
-    use(opts.layout === 'codo' || opts.layout === 'duo' ? opts.layout : 'cross');
+    use(opts.layout === 'codo' || opts.layout === 'duo' || opts.layout === 'tri' ? opts.layout : 'cross');
     const board = new Array(G.size).fill(null);
     const c960 = opts.c960 === 'same' || opts.c960 === 'mixed' ? opts.c960 : null;
     let setup;
@@ -732,6 +752,7 @@ const Engine = (() => {
              setup,
              passesUsed: [0, 0, 0, 0], passStreak: 0 };
     if (st.opts.rules === 'classic') st.opts.allowPass = false; // los pases son una regla de Polychess
+    if (st.layout === 'tri') st.turn = st.players[Math.floor((opts.rand || Math.random)() * 3) % 3]; // de 3: empieza uno al azar (Jere)
     st.reps = { [positionKey(st)]: 1 }; // la posición inicial cuenta para la triple repetición (todos los modos)
     if (analyzable(st)) { st.fens = [toFen(st)]; st.ucis = []; st.sans = []; }
     return st;
@@ -742,8 +763,92 @@ const Engine = (() => {
   const ORTH = [[1,0],[-1,0],[0,1],[0,-1]];
   const DIAG = [[1,1],[1,-1],[-1,1],[-1,-1]];
 
+  // ----- Hexágono de 3: pasos por la geometría del tablero -----
+  // Un paso ortogonal (di hacia el centro, df a lo ancho) desde (r,c). Devuelve [r, c, cruzó] o null fuera del tablero.
+  function triStep(r, c, di, df) {
+    const p = Math.floor(r / 4), i = r % 4;
+    if (!di) { const f = c + df; return f >= 0 && f < 8 ? [r, f, false] : null; }
+    const i2 = i + di;
+    if (i2 < 0) return null;
+    if (i2 <= 3) return [4 * p + i2, c, false];
+    const q = c < 4 ? (p + 1) % 3 : (p + 2) % 3; // al cruzar, entra a la zona del vecino por su fila 3
+    return [4 * q + 3, 7 - c, true];
+  }
+  // Siguiente casilla en la dirección (di, df), con la dirección expresada en la zona de llegada.
+  // Una diagonal son dos pasos rectos en cualquier orden; solo en el centro (6 casillas alrededor de un punto) los dos
+  // órdenes llevan a casillas distintas, y la diagonal sigue por las dos (ambas del mismo color).
+  function triNext(r, c, di, df) {
+    const one = (a, b) => { const s1 = triStep(r, c, a, b); return s1 ? [[s1[0], s1[1], s1[2] ? -di : di, s1[2] ? -df : df]] : []; };
+    if (!di || !df) return one(di, df);
+    const out = [];
+    const a1 = triStep(r, c, di, 0);
+    if (a1) { const ndi = a1[2] ? -di : di, ndf = a1[2] ? -df : df, a2 = triStep(a1[0], a1[1], 0, ndf); if (a2) out.push([a2[0], a2[1], ndi, ndf]); }
+    const b1 = triStep(r, c, 0, df);
+    if (b1) { const b2 = triStep(b1[0], b1[1], di, 0); if (b2) out.push([b2[0], b2[1], b2[2] ? -di : di, b2[2] ? -df : df]); }
+    return out.length === 2 && out[0][0] === out[1][0] && out[0][1] === out[1][1] ? [out[0]] : out;
+  }
+  // Destinos de una pieza en el hexágono. attack = true: casillas que ataca (el peón solo en diagonal hacia adelante).
+  // Cada destino: { tr, tc, dbl?, ep? } (sin filtrar por ocupación salvo en las líneas, que se cortan en la primera pieza).
+  function triTargets(board, r, c, pc, attack) {
+    const out = [], seen = new Set();
+    const push = (rr, cc, extra) => { const k = rr * 8 + cc; if (k === r * 8 + c || seen.has(k)) return; seen.add(k); out.push(Object.assign({ tr: rr, tc: cc }, extra || {})); };
+    const O4 = [[1, 0], [-1, 0], [0, 1], [0, -1]], D4 = [[1, 1], [1, -1], [-1, 1], [-1, -1]];
+    if ('RBQ'.includes(pc.t)) {
+      const dirs = pc.t === 'R' ? O4 : pc.t === 'B' ? D4 : O4.concat(D4);
+      for (const [di, df] of dirs) {
+        let front = [[r, c, di, df]];
+        const visited = new Set();
+        while (front.length) {
+          const nf = [];
+          for (const [cr, cc, a, b] of front) for (const [nr, nc, na, nb] of triNext(cr, cc, a, b)) {
+            const k = nr * 8 + nc; if (visited.has(k)) continue; visited.add(k);
+            push(nr, nc);
+            if (!board[k]) nf.push([nr, nc, na, nb]);
+          }
+          front = nf;
+        }
+      }
+    }
+    if (pc.t === 'K') for (const [di, df] of O4.concat(D4)) for (const [nr, nc] of triNext(r, c, di, df)) push(nr, nc);
+    if (pc.t === 'N') { // dos pasos rectos y uno de costado, en cualquier orden
+      for (const [di, df] of O4) for (const s of [1, -1]) {
+        const ei = df ? s : 0, ef = di ? s : 0; // perpendicular a (di, df)
+        const walk = seq => { let cur = [r, c], d = [[di, df], [ei, ef]]; for (const w of seq) { const st = triStep(cur[0], cur[1], d[w][0], d[w][1]); if (!st) return null; if (st[2]) d = d.map(v => [-v[0], -v[1]]); cur = [st[0], st[1]]; } return cur; };
+        for (const seq of [[0, 0, 1], [1, 0, 0], [0, 1, 0]]) { const t = walk(seq); if (t) push(t[0], t[1]); }
+      }
+    }
+    if (pc.t === 'P') {
+      const fw = Math.floor(r / 4) === pc.p ? 1 : -1; // en su zona avanza hacia el centro; en la del rival, hacia el fondo
+      for (const s of [1, -1]) for (const [nr, nc] of triNext(r, c, fw, s)) push(nr, nc, { diag: true });
+      if (!attack) {
+        const st = triStep(r, c, fw, 0);
+        if (st) {
+          push(st[0], st[1], { fwd: true });
+          if (!pc.m && Math.floor(r / 4) === pc.p && r % 4 === 1) { const s2 = triStep(st[0], st[1], 1, 0); if (s2) push(s2[0], s2[1], { fwd: true, dbl: true, mid: [st[0], st[1]] }); }
+        }
+      }
+    }
+    return out;
+  }
+
+  // Dibujo: los 4 vértices de la casilla (r,c) del hexágono, con el centro en (0,0), lado del hexágono 8 e y hacia abajo.
+  // Cada cuadrilátero de 4×4 se reparte en partes iguales (interpolación bilineal entre sus cuatro esquinas).
+  function triShape(r, c) {
+    const p = Math.floor(r / 4), i = r % 4, h = 4 * Math.sqrt(3);
+    const BL = [-4, h], BR = [4, h], Mb = [0, h], Mll = [-6, h / 2], Mlr = [6, h / 2], O = [0, 0];
+    const [A, B, C, D] = c < 4 ? [BL, Mb, O, Mll] : [Mb, BR, Mlr, O];
+    const bil = (u, v) => [0, 1].map(k => A[k] * (1 - u) * (1 - v) + B[k] * u * (1 - v) + C[k] * u * v + D[k] * (1 - u) * v);
+    const u0 = (c % 4) / 4, u1 = u0 + .25, v0 = i / 4, v1 = v0 + .25;
+    const a = p * 2 * Math.PI / 3, cs = Math.cos(a), sn = Math.sin(a); // cada jugador, 120° más en sentido horario
+    return [bil(u0, v0), bil(u1, v0), bil(u1, v1), bil(u0, v1)].map(([x, y]) => [x * cs - y * sn, x * sn + y * cs]);
+  }
+
   // ¿El jugador q ataca la casilla (r,c) en este tablero?
   function attackedBy(board, r, c, q) {
+    if (G.layout === 'tri') {
+      for (let k = 0; k < 96; k++) { const x = board[k]; if (x && x.p === q && triTargets(board, Math.floor(k / 8), k % 8, x, true).some(t => t.tr === r && t.tc === c)) return true; }
+      return false;
+    }
     for (const [dr, dc] of KN) {
       const rr = r + dr, cc = c + dc;
       if (valid(rr, cc)) { const x = board[id(rr, cc)]; if (x && x.p === q && x.t === 'N') return true; }
@@ -796,6 +901,22 @@ const Engine = (() => {
     const canLand = (rr, cc) => valid(rr, cc) && (!board[id(rr, cc)] || foe(board[id(rr, cc)]));
     const add = (rr, cc, extra) => out.push(Object.assign({ fr: r, fc: c, tr: rr, tc: cc, cap: !!board[id(rr, cc)] }, extra || {}));
 
+    if (G.layout === 'tri') {
+      const promo = (rr, cc) => progress(p, rr, cc) >= 7;
+      for (const t of triTargets(board, r, c, pc, false)) {
+        const x = board[id(t.tr, t.tc)];
+        if (pc.t !== 'P') { if (!x || foe(x)) add(t.tr, t.tc); continue; }
+        if (t.fwd) { if (!x && (!t.dbl || !board[id(t.mid[0], t.mid[1])])) add(t.tr, t.tc, { promo: promo(t.tr, t.tc), dbl: !!t.dbl }); continue; }
+        if (x) { if (foe(x)) add(t.tr, t.tc, { promo: promo(t.tr, t.tc) }); continue; }
+        for (let q = 0; q < 4; q++) { // captura al paso
+          const e = state.ep[q];
+          if (q === p || !e || e.r !== t.tr || e.c !== t.tc) continue;
+          const victim = board[id(e.pr, e.pc)];
+          if (victim && victim.p === q && victim.t === 'P') add(t.tr, t.tc, { ep: { r: e.pr, c: e.pc }, cap: true, promo: promo(t.tr, t.tc) });
+        }
+      }
+      return out;
+    }
     if (pc.t === 'N' || pc.t === 'K') {
       for (const [dr, dc] of (pc.t === 'N' ? KN : KG)) if (canLand(r + dr, c + dc)) add(r + dr, c + dc);
     }
@@ -1192,8 +1313,11 @@ const Engine = (() => {
     // solo alfiles, todos en casillas del mismo color
     return minor.every(m => m.t === 'B') && minor.every(m => m.light === minor[0].light);
   }
-  // Tablas en todos los modos: triple repetición y 50 rondas sin capturas ni movimientos de peón
-  // (50 jugadas de cada jugador que sigue en juego: 100 turnos en 2 jugadores, 150 con 3 vivos, 200 con 4).
+  // Tablas en todos los modos: triple repetición y DRAW_MOVES jugadas de cada jugador que sigue en juego sin capturas ni
+  // movimientos de peón (Jere: 30, "así no se hace tan largo": 60 turnos entre 2, 90 entre 3, 120 entre 4).
+  // En 2 jugadores con reglas clásicas quedan las 50 del ajedrez de siempre (las mismas que usa Stockfish).
+  const DRAW_MOVES = 30, DRAW_MOVES_CLASSIC_DUO = 50;
+  const drawMoves = state => classic(state) && (state.players || [0, 1, 2, 3]).length === 2 ? DRAW_MOVES_CLASSIC_DUO : DRAW_MOVES;
   // Material insuficiente: solo en 2 jugadores con reglas clásicas.
   function drawRules(state) {
     if (isOver(state) || (state.awaitQueen !== null && state.awaitQueen !== undefined)) return;
@@ -1203,7 +1327,8 @@ const Engine = (() => {
     state.reps[key] = (state.reps[key] || 0) + 1;
     const alive = [0, 1, 2, 3].filter(q => state.alive[q]).length;
     if (state.reps[key] >= 3) return drawGame(state, 'triple repetición');
-    if ((state.halfmove || 0) >= 50 * alive) return drawGame(state, '50 jugadas de cada uno sin capturas ni movimientos de peón');
+    const nm = drawMoves(state);
+    if ((state.halfmove || 0) >= nm * alive) return drawGame(state, `${nm} jugadas de cada uno sin capturas ni movimientos de peón`);
     if (classic(state) && (state.players || [0, 1, 2, 3]).length === 2 && insufficient(state)) return drawGame(state, 'material insuficiente');
   }
 
@@ -1353,7 +1478,7 @@ const Engine = (() => {
     queenSquares, legalMoves, allLegal, applyMove, inCheck, kingPos, isAttacked, advanceTurn, toFen, toUci, fromUci, sanOf };
   const wrapped = {};
   for (const [k, f] of Object.entries(pub)) wrapped[k] = function (a, ...rest) { if (a && (Array.isArray(a) || a.board)) use(a); return f(a, ...rest); };
-  return { ...wrapped, fenBoard, analyzable, sqName, ANALYSIS, setup960, valid960, N: 14, PLAYERS, ORDER, NAMES, PROMO_PROGRESS, KING_CAPTURE, VALUE, TEAM_OF, partner, newGame, geo,
+  return { ...wrapped, tri: { step: triStep, next: triNext, shape: triShape }, fenBoard, analyzable, sqName, ANALYSIS, setup960, valid960, N: 14, PLAYERS, ORDER, NAMES, PROMO_PROGRESS, KING_CAPTURE, VALUE, TEAM_OF, partner, newGame, geo,
            LAYOUTS: Object.keys(LAYOUTS),
            // compatibilidad: valid, id y homeZone del tablero en cruz
            valid: LAYOUTS.cross.valid, id: (r, c) => r * 14 + c, homeZone: LAYOUTS.cross.homeZone };
@@ -1366,14 +1491,14 @@ const Engine = (() => {
   const E = Engine;
   // Geometría del tablero de la partida en pantalla (cruz o codo a codo); se actualiza en buildBoard.
   let GEO = E.geo('cross');
-  const lightSq = (r, c) => GEO.layout === 'cross' ? (r + c) % 2 === 1 : (r + c) % 2 === 0; // a1 oscura en todos
+  const lightSq = (r, c) => GEO.layout === 'cross' ? (r + c) % 2 === 1 : GEO.layout === 'tri' ? (r % 4 + c) % 2 === 1 : (r + c) % 2 === 0; // a1 oscura en todos
   // Ángulo de la vista para tener al ejército q abajo.
-  const playerAngle = (q, layout) => { const l = layout || GEO.layout; return l === 'codo' ? (q === 1 || q === 2 ? 180 : 0) : l === 'duo' ? (q === 2 ? 180 : 0) : -90 * q; };
+  const playerAngle = (q, layout) => { const l = layout || GEO.layout; return l === 'codo' ? (q === 1 || q === 2 ? 180 : 0) : l === 'duo' ? (q === 2 ? 180 : 0) : l === 'tri' ? -120 * q : -90 * q; };
   const EDGE_OF = f => f[0] === -1 ? 0 : f[1] === 1 ? 1 : f[0] === 1 ? 2 : 3; // borde de la franja de turno
   const POS_CODO = ['Abajo izquierda', 'Arriba derecha', 'Arriba izquierda', 'Abajo derecha'];
-  const posName = (q, layout) => layout === 'codo' ? POS_CODO[q] : layout === 'duo' ? (q === 0 ? 'Abajo' : 'Arriba') : POS[q];
+  const posName = (q, layout) => layout === 'codo' ? POS_CODO[q] : layout === 'duo' ? (q === 0 ? 'Abajo' : 'Arriba') : layout === 'tri' ? ['Abajo', 'Arriba a la izquierda', 'Arriba a la derecha', ''][q] : POS[q];
   // Lugares que juegan en una partida o sala (en 2 jugadores, solo abajo y arriba).
-  const seatsFor = layout => layout === 'duo' ? [0, 2] : [0, 1, 2, 3];
+  const seatsFor = layout => layout === 'duo' ? [0, 2] : layout === 'tri' ? [0, 1, 2] : [0, 1, 2, 3];
   const GLYPH = { K:'\u265A', Q:'\u265B', R:'\u265C', B:'\u265D', N:'\u265E', P:'\u265F' };
   const VS = '\uFE0E'; // fuerza el símbolo de texto, no el emoji
   const $ = s => document.getElementById(s);
@@ -1591,7 +1716,7 @@ const Engine = (() => {
         `<button class="sw ${colorSel[q] === k ? 'on' : ''}" data-q="${q}" data-k="${k}" title="${PALETTE[k].name}" aria-label="${PALETTE[k].name}" style="background:${PALETTE[k].fill}"></button>`).join('') +
       `</span><span class="stylecell"><span class="prev">${pieceHTML(q, 'N', true, 0, styleSel[q], PALETTE[colorSel[q]])}</span>` +
       styleButtonHTML(q, styleSel[q], 'stylepick') + `</span></div>`).join('') +
-      `<div class="chint">${lay === 'duo' ? 'Abajo juega contra arriba.' : lay === 'codo' ? 'Cada uno juega contra el ejército de enfrente.' : 'Abajo juega contra arriba, izquierda contra derecha.'} Si elegís un color que ya usa otro, se intercambian.</div>`;
+      `<div class="chint">${lay === 'duo' ? 'Abajo juega contra arriba.' : lay === 'tri' ? 'Cada uno contra los otros dos.' : lay === 'codo' ? 'Cada uno juega contra el ejército de enfrente.' : 'Abajo juega contra arriba, izquierda contra derecha.'} Si elegís un color que ya usa otro, se intercambian.</div>`;
     $('colorRows').querySelectorAll('.sw').forEach(b => b.onclick = () => {
       const q = +b.dataset.q, k = b.dataset.k, other = colorSel.indexOf(k);
       if (other >= 0 && other !== q) colorSel[other] = colorSel[q];
@@ -1624,12 +1749,12 @@ const Engine = (() => {
   let quickCfg = null;
   // Reglas por defecto: clásicas en 2 jugadores, de Polychess en 4 (cada cantidad recuerda la suya).
   const rulesOf = n => { const r = (prefs.rules || {})[n]; return r === 'classic' || r === 'polychess' ? r : (n === 2 ? 'classic' : 'polychess'); };
-  const variantOpts = () => quickCfg ? { ...quickCfg } : ({ variant: prefs.variant === 'teams' && prefs.players !== 2 ? 'teams' : 'ffa', teamRule: prefs.teamRule === 'bughouse' ? 'bughouse' : 'refuerzo',
+  const variantOpts = () => quickCfg ? { ...quickCfg } : ({ variant: prefs.variant === 'teams' && nPlayers() === 4 ? 'teams' : 'ffa', teamRule: prefs.teamRule === 'bughouse' ? 'bughouse' : 'refuerzo',
     fog: !!prefs.fog, showCheck: prefs.showCheck !== false, allowPass: !!prefs.allowPass,
     passLimit: Number.isInteger(prefs.passLimit) && prefs.passLimit >= 1 && prefs.passLimit <= 10 ? prefs.passLimit : 3,
     c960: prefs.c960 === 'same' || prefs.c960 === 'mixed' ? prefs.c960 : null,
-    layout: prefs.players === 2 ? 'duo' : prefs.variant === 'teams' && prefs.layout === 'codo' ? 'codo' : 'cross',
-    rules: prefs.players === 2 && prefs.opponent === 'bot' ? 'classic' : rulesOf(prefs.players === 2 ? 2 : 4),
+    layout: prefs.players === 2 ? 'duo' : prefs.players === 3 ? 'tri' : prefs.variant === 'teams' && prefs.layout === 'codo' ? 'codo' : 'cross',
+    rules: prefs.players === 2 && prefs.opponent === 'bot' ? 'classic' : rulesOf(nPlayers()),
     bot: prefs.players === 2 && prefs.opponent === 'bot' ? { level: botLevel(), side: ['white', 'black', 'random'].includes(prefs.botSide) ? prefs.botSide : 'white' } : null });
   const botLevel = () => Number.isInteger(prefs.botLevel) && prefs.botLevel >= 1 && prefs.botLevel <= 8 ? prefs.botLevel : 3;
   // Opciones de la partida (las decide quien crea la partida o la sala).
@@ -1662,6 +1787,7 @@ const Engine = (() => {
   const c960Text = c => c === 'same' ? ' Posición 960, el mismo sorteo para los cuatro.' : c === 'mixed' ? ' Posición 960, un sorteo distinto para cada jugador.' : '';
   function variantSummary(v, rule, colors, fog, c960, layout) {
     if (layout === 'duo') return '<b>1 contra 1, tablero de 8×8.</b>' + c960Text(c960).replace('los cuatro', 'los dos');
+    if (layout === 'tri') return '<b>3 jugadores, todos contra todos, en un hexágono.</b> Gana el último rey en pie. Turnos en sentido horario; empieza uno al azar. Los peones avanzan derecho por su carril: los cuatro de la izquierda coronan en el fondo del jugador de la izquierda y los cuatro de la derecha, en el del jugador de la derecha.' + c960Text(c960).replace('los cuatro', 'los tres');
     if (v !== 'teams') return '<b>Todos contra todos.</b> Gana el último rey en pie.' + c960Text(c960);
     return `<b>2 contra 2${layout === 'codo' ? ' codo a codo' : ''}, ${rule === 'bughouse' ? 'Bughouse' : 'Refuerzo'}${fog ? ', con niebla de guerra' : ''}.</b> ${teamsText(colors, layout)} Quien pierde el rey pierde su duelo. ${RULE_TEXT[rule]} Gana el equipo que gane más duelos; si quedan iguales, es empate.${fog ? ' Cada equipo ve solo sus piezas y las casillas a las que llegan.' : ''}` + c960Text(c960);
   }
@@ -1688,6 +1814,7 @@ const Engine = (() => {
     { k: 'bot', title: 'Contra Stockfish', desc: 'Tablero de 8×8 con reglas clásicas, contra el motor.', local: true, cfg: { variant: 'ffa', teamRule: 'refuerzo', layout: 'duo', rules: 'classic', bot: null } },
     { k: 'duo', title: 'Clásica · 1 contra 1', desc: 'Tablero de 8×8 con reglas clásicas.', cfg: { variant: 'ffa', teamRule: 'refuerzo', layout: 'duo', rules: 'classic' } },
     { k: 'ffa', title: 'Todos contra todos', desc: 'Cuatro ejércitos, cada uno por su cuenta.', cfg: { variant: 'ffa', teamRule: 'refuerzo' } },
+    { k: 'tri', title: 'De a 3 · hexágono', desc: 'Tres ejércitos, cada uno por su cuenta.', cfg: { variant: 'ffa', teamRule: 'refuerzo', layout: 'tri' } },
     { k: 'refuerzo', title: '2 contra 2 · Refuerzo', desc: RULE_TEXT.refuerzo, cfg: { variant: 'teams', teamRule: 'refuerzo' } },
     { k: 'bughouse', title: '2 contra 2 · Bughouse', desc: RULE_TEXT.bughouse, cfg: { variant: 'teams', teamRule: 'bughouse' } },
   ];
@@ -1695,17 +1822,22 @@ const Engine = (() => {
   const opt = (list, cur, attr) => list.map(o =>
     `<button class="vopt ${o.k === cur ? 'selected' : ''}" data-${attr}="${o.k || 'clasica'}" ${o.soon || o.soonText ? 'disabled' : ''}>` +
     `<b>${o.title}${o.soon ? ' <span class="badge">Próximamente</span>' : ''}</b><span>${o.desc}</span></button>`).join('');
+  const nPlayers = () => prefs.players === 2 || prefs.players === 3 ? prefs.players : 4;
   function drawPlayers() {
-    const n = prefs.players === 2 ? 2 : 4;
-    $('mode2').classList.toggle('selected', n === 2); $('mode4').classList.toggle('selected', n === 4);
+    const n = nPlayers();
+    $('mode2').classList.toggle('selected', n === 2); $('mode3').classList.toggle('selected', n === 3); $('mode4').classList.toggle('selected', n === 4);
   }
-  ['mode2', 'mode4'].forEach(idb => $(idb).onclick = () => {
-    prefs.players = idb === 'mode2' ? 2 : 4; savePrefs();
+  ['mode2', 'mode3', 'mode4'].forEach(idb => $(idb).onclick = () => {
+    prefs.players = +idb.slice(4); savePrefs();
     drawPlayers(); drawTeams(); drawVariant(); drawGameOpts(); drawColorRows(); drawWizOnline();
   });
   function drawTeams() {
     const v = variantOpts(), cur = v.variant === 'teams' ? v.layout : 'ffa';
     const el = $('teamMenu');
+    if (v.layout === 'tri') {
+      el.innerHTML = `<div class="vopts"><button class="vopt selected" data-t="tri"><b>Cada uno por su cuenta</b><span>Tres ejércitos en un hexágono, en lados alternos. Gana el último rey en pie.</span></button></div>`;
+      return;
+    }
     if (v.layout === 'duo') {
       const bot = !!v.bot;
       el.innerHTML = `<div class="vopts"><button class="vopt ${bot ? '' : 'selected'}" data-o="human"><b>Uno contra uno</b><span>Dos personas. Blancas abajo, negras arriba, como en el ajedrez de siempre.</span></button>` +
@@ -1744,7 +1876,7 @@ const Engine = (() => {
     el.querySelectorAll('[data-s]').forEach(b => b.onclick = () => { prefs.c960 = b.dataset.s === 'clasica' ? null : b.dataset.s; savePrefs(); drawVariant(); });
     el.querySelectorAll('[data-rules]').forEach(b => b.onclick = () => {
       if (v.bot) return;
-      prefs.rules = { ...(prefs.rules || {}), [prefs.players === 2 ? 2 : 4]: b.dataset.rules }; savePrefs(); drawVariant(); drawGameOpts();
+      prefs.rules = { ...(prefs.rules || {}), [nPlayers()]: b.dataset.rules }; savePrefs(); drawVariant(); drawGameOpts();
     });
   }
   function drawQuick() {
@@ -1810,7 +1942,7 @@ const Engine = (() => {
     render(); if (mode === 'local') save();
   };
   // Giro manual de la vista (no cambia el giro automático, que vuelve a mover la vista en el turno siguiente).
-  const turnView = d => { if (GEO.layout !== 'cross' && Math.abs(d) === 90) return; angle += d; render(); };
+  const turnView = d => { if (GEO.layout === 'tri') { if (Math.abs(d) === 180) return; d = d > 0 ? 120 : -120; } else if (GEO.layout !== 'cross' && Math.abs(d) === 90) return; angle += d; render(); };
   $('btnViewL').onclick = () => turnView(-90);
   $('btnViewR').onclick = () => turnView(90);
   $('btnView180').onclick = () => turnView(180);
@@ -2058,8 +2190,9 @@ const Engine = (() => {
     $('btnUndo').classList.toggle('hidden', online());
     $('btnMenu').textContent = online() ? 'Salir' : 'Menú';
     buildBoard();
-    $('btnViewL').classList.toggle('hidden', GEO.layout !== 'cross');
-    $('btnViewR').classList.toggle('hidden', GEO.layout !== 'cross');
+    $('btnViewL').classList.toggle('hidden', GEO.layout !== 'cross' && GEO.layout !== 'tri');
+    $('btnViewR').classList.toggle('hidden', GEO.layout !== 'cross' && GEO.layout !== 'tri');
+    $('btnView180').classList.toggle('hidden', GEO.layout === 'tri');
     render();
     layout();
     maybeBot();
@@ -2083,11 +2216,22 @@ const Engine = (() => {
     boardEl.innerHTML = '';
     cells.length = 0;
     GEO = E.geo(state);
-    boardEl.style.gridTemplateColumns = `repeat(${GEO.W},var(--cell))`;
-    boardEl.style.gridTemplateRows = `repeat(${GEO.H},var(--cell))`;
+    const tri = GEO.layout === 'tri';
+    boardEl.classList.toggle('tri', tri);
+    boardEl.style.gridTemplateColumns = tri ? '' : `repeat(${GEO.W},var(--cell))`;
+    boardEl.style.gridTemplateRows = tri ? '' : `repeat(${GEO.H},var(--cell))`;
     for (let r = 0; r < GEO.H; r++) for (let c = 0; c < GEO.W; c++) {
       const d = document.createElement('div');
       d.className = 'sq';
+      if (tri) { // hexágono: cada casilla es un cuadrilátero recortado dentro de su rectángulo
+        const pts = E.tri.shape(r, c).map(([x, y]) => [x + 8, y + 6.93]);
+        const xs = pts.map(p => p[0]), ys = pts.map(p => p[1]);
+        const x0 = Math.min(...xs), y0 = Math.min(...ys), w = Math.max(...xs) - x0, h = Math.max(...ys) - y0;
+        const f = n => n.toFixed(3);
+        d.style.cssText = `left:calc(var(--cell)*${f(x0)});top:calc(var(--cell)*${f(y0)});width:calc(var(--cell)*${f(w)});height:calc(var(--cell)*${f(h)});` +
+          `clip-path:polygon(${pts.map(([x, y]) => `${f((x - x0) / w * 100)}% ${f((y - y0) / h * 100)}%`).join(',')})`;
+        d.dataset.cx = f((xs.reduce((a, b) => a + b) / 4 - x0) / w * 100); d.dataset.cy = f((ys.reduce((a, b) => a + b) / 4 - y0) / h * 100);
+      }
       if (!GEO.valid(r, c)) d.classList.add('void');
       else {
         d.classList.add(lightSq(r, c) ? 'light' : 'dark');
@@ -2163,7 +2307,7 @@ const Engine = (() => {
   boardEl.addEventListener('pointercancel', dropDrag);
 
   function layout() {
-    const bw = GEO.W, bh = GEO.H; // en codo a codo solo se gira 180°, así que el rectángulo no cambia de forma
+    const bw = GEO.layout === 'tri' ? 16 : GEO.W, bh = GEO.layout === 'tri' ? 14 : GEO.H; // en codo a codo solo se gira 180°; el hexágono girado 120° ocupa el mismo lugar
     const narrow = window.innerWidth <= window.innerHeight;
     let size;
     if (narrow) {
@@ -2218,6 +2362,11 @@ const Engine = (() => {
       for (let q = 0; q < 4; q++) if (checked[q] && kings[q] && kings[q][0] === r && kings[q][1] === c) d.classList.add('check');
       const t = targets.get(i);
       if (t) d.classList.add(t.cap ? 'cap' : 'move');
+      if (GEO.layout === 'tri') { // la pieza va en el centro del cuadrilátero; la franja de turno se marca con el color de fondo
+        d.classList.toggle('turnrow', t0 >= 0 && GEO.isBackRank(t0, r, c));
+        d.innerHTML = x ? `<span class="tpc" style="left:${d.dataset.cx}%;top:${d.dataset.cy}%">${pieceHTML(x.p, x.t, state.alive[x.p], -angle)}</span>` : '';
+        continue;
+      }
       const edge = (t0 >= 0 && GEO.isBackRank(t0, r, c))
         ? `<i class="edge e${EDGE_OF(GEO.fwd[t0])}" style="background:${colOf(t0).fill}"></i>` : '';
       d.innerHTML = edge + (x ? pieceHTML(x.p, x.t, state.alive[x.p], -angle) : '');
@@ -2808,7 +2957,7 @@ const Engine = (() => {
       net.showCheck = msg.showCheck !== false; net.allowPass = !!msg.allowPass; net.passLimit = msg.passLimit; net.fog = !!msg.fog;
       net.c960 = msg.c960 === 'same' || msg.c960 === 'mixed' ? msg.c960 : null;
       net.isAdmin = !!msg.admin;
-      net.layout = msg.layout === 'codo' || msg.layout === 'duo' ? msg.layout : 'cross';
+      net.layout = ['codo', 'duo', 'tri'].includes(msg.layout) ? msg.layout : 'cross';
       net.rules = msg.rules === 'classic' ? 'classic' : 'polychess';
       renderChat();
     }

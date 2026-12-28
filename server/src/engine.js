@@ -49,11 +49,25 @@ const Engine = (() => {
     rankIdx: (p, r, c) => c,
     homeZone: (r, c) => r >= 6 ? 0 : r <= 1 ? 2 : -1,
   };
+  // 'tri' = hexágono de 3 jugadores (96 casillas): 6 cuadriláteros de 4×4, dos por jugador, jugadores en lados alternos.
+  // Casilla (p, i, f): p = dueño de la zona (0 abajo, 1 arriba a la izquierda, 2 arriba a la derecha), i = fila desde
+  // su borde (0 a 3, hacia el centro), f = columna de 0 a 7 de izquierda a derecha vista por p. Se guarda como r = 4p + i, c = f.
+  // Al cruzar el borde del centro (i = 3 → 4) se entra a la zona del vecino: la columna f pasa a 7 − f y las direcciones
+  // se invierten. Las columnas 0-3 llevan al vecino de la izquierda (el siguiente en sentido horario), las 4-7 al de la derecha.
+  LAYOUTS.tri = {
+    layout: 'tri', W: 8, H: 12, players: [0, 1, 2],
+    valid: (r, c) => r >= 0 && r < 12 && c >= 0 && c < 8,
+    fwd: [[1, 0], [1, 0], [1, 0], [1, 0]], // no se usa: los peones avanzan por su carril (ver triStep)
+    home: (p, i, d) => [4 * p + d, i],
+    progress: (p, r, c) => Math.floor(r / 4) === p ? r % 4 : 7 - r % 4, // 7 = fila de fondo del rival al final del carril
+    rankIdx: (p, r, c) => c,
+    homeZone: (r, c) => r % 4 <= 1 ? Math.floor(r / 4) : -1,
+  };
   for (const g of Object.values(LAYOUTS)) g.size = g.W * g.H;
   let G = LAYOUTS.cross;
   // Toma la geometría de un estado, un tablero o un nombre de tablero.
   const layoutOf = x => typeof x === 'string' ? (LAYOUTS[x] ? x : 'cross')
-    : Array.isArray(x) ? (x.length === LAYOUTS.codo.size ? 'codo' : x.length === LAYOUTS.duo.size ? 'duo' : 'cross')
+    : Array.isArray(x) ? (x.length === LAYOUTS.codo.size ? 'codo' : x.length === LAYOUTS.duo.size ? 'duo' : x.length === LAYOUTS.tri.size ? 'tri' : 'cross')
     : x && x.board ? layoutOf(x.board) : 'cross';
   const use = x => (G = LAYOUTS[layoutOf(x)]);
 
@@ -128,7 +142,7 @@ const Engine = (() => {
   // opts: { variant: 'ffa' | 'teams', teamRule: 'refuerzo' | 'bughouse', c960: null | 'same' | 'mixed', setup: [4 órdenes] }
   function newGame(names, opts) {
     opts = opts || {};
-    use(opts.layout === 'codo' || opts.layout === 'duo' ? opts.layout : 'cross');
+    use(opts.layout === 'codo' || opts.layout === 'duo' || opts.layout === 'tri' ? opts.layout : 'cross');
     const board = new Array(G.size).fill(null);
     const c960 = opts.c960 === 'same' || opts.c960 === 'mixed' ? opts.c960 : null;
     let setup;
@@ -159,6 +173,7 @@ const Engine = (() => {
              setup,
              passesUsed: [0, 0, 0, 0], passStreak: 0 };
     if (st.opts.rules === 'classic') st.opts.allowPass = false; // los pases son una regla de Polychess
+    if (st.layout === 'tri') st.turn = st.players[Math.floor((opts.rand || Math.random)() * 3) % 3]; // de 3: empieza uno al azar (Jere)
     st.reps = { [positionKey(st)]: 1 }; // la posición inicial cuenta para la triple repetición (todos los modos)
     if (analyzable(st)) { st.fens = [toFen(st)]; st.ucis = []; st.sans = []; }
     return st;
@@ -169,8 +184,92 @@ const Engine = (() => {
   const ORTH = [[1,0],[-1,0],[0,1],[0,-1]];
   const DIAG = [[1,1],[1,-1],[-1,1],[-1,-1]];
 
+  // ----- Hexágono de 3: pasos por la geometría del tablero -----
+  // Un paso ortogonal (di hacia el centro, df a lo ancho) desde (r,c). Devuelve [r, c, cruzó] o null fuera del tablero.
+  function triStep(r, c, di, df) {
+    const p = Math.floor(r / 4), i = r % 4;
+    if (!di) { const f = c + df; return f >= 0 && f < 8 ? [r, f, false] : null; }
+    const i2 = i + di;
+    if (i2 < 0) return null;
+    if (i2 <= 3) return [4 * p + i2, c, false];
+    const q = c < 4 ? (p + 1) % 3 : (p + 2) % 3; // al cruzar, entra a la zona del vecino por su fila 3
+    return [4 * q + 3, 7 - c, true];
+  }
+  // Siguiente casilla en la dirección (di, df), con la dirección expresada en la zona de llegada.
+  // Una diagonal son dos pasos rectos en cualquier orden; solo en el centro (6 casillas alrededor de un punto) los dos
+  // órdenes llevan a casillas distintas, y la diagonal sigue por las dos (ambas del mismo color).
+  function triNext(r, c, di, df) {
+    const one = (a, b) => { const s1 = triStep(r, c, a, b); return s1 ? [[s1[0], s1[1], s1[2] ? -di : di, s1[2] ? -df : df]] : []; };
+    if (!di || !df) return one(di, df);
+    const out = [];
+    const a1 = triStep(r, c, di, 0);
+    if (a1) { const ndi = a1[2] ? -di : di, ndf = a1[2] ? -df : df, a2 = triStep(a1[0], a1[1], 0, ndf); if (a2) out.push([a2[0], a2[1], ndi, ndf]); }
+    const b1 = triStep(r, c, 0, df);
+    if (b1) { const b2 = triStep(b1[0], b1[1], di, 0); if (b2) out.push([b2[0], b2[1], b2[2] ? -di : di, b2[2] ? -df : df]); }
+    return out.length === 2 && out[0][0] === out[1][0] && out[0][1] === out[1][1] ? [out[0]] : out;
+  }
+  // Destinos de una pieza en el hexágono. attack = true: casillas que ataca (el peón solo en diagonal hacia adelante).
+  // Cada destino: { tr, tc, dbl?, ep? } (sin filtrar por ocupación salvo en las líneas, que se cortan en la primera pieza).
+  function triTargets(board, r, c, pc, attack) {
+    const out = [], seen = new Set();
+    const push = (rr, cc, extra) => { const k = rr * 8 + cc; if (k === r * 8 + c || seen.has(k)) return; seen.add(k); out.push(Object.assign({ tr: rr, tc: cc }, extra || {})); };
+    const O4 = [[1, 0], [-1, 0], [0, 1], [0, -1]], D4 = [[1, 1], [1, -1], [-1, 1], [-1, -1]];
+    if ('RBQ'.includes(pc.t)) {
+      const dirs = pc.t === 'R' ? O4 : pc.t === 'B' ? D4 : O4.concat(D4);
+      for (const [di, df] of dirs) {
+        let front = [[r, c, di, df]];
+        const visited = new Set();
+        while (front.length) {
+          const nf = [];
+          for (const [cr, cc, a, b] of front) for (const [nr, nc, na, nb] of triNext(cr, cc, a, b)) {
+            const k = nr * 8 + nc; if (visited.has(k)) continue; visited.add(k);
+            push(nr, nc);
+            if (!board[k]) nf.push([nr, nc, na, nb]);
+          }
+          front = nf;
+        }
+      }
+    }
+    if (pc.t === 'K') for (const [di, df] of O4.concat(D4)) for (const [nr, nc] of triNext(r, c, di, df)) push(nr, nc);
+    if (pc.t === 'N') { // dos pasos rectos y uno de costado, en cualquier orden
+      for (const [di, df] of O4) for (const s of [1, -1]) {
+        const ei = df ? s : 0, ef = di ? s : 0; // perpendicular a (di, df)
+        const walk = seq => { let cur = [r, c], d = [[di, df], [ei, ef]]; for (const w of seq) { const st = triStep(cur[0], cur[1], d[w][0], d[w][1]); if (!st) return null; if (st[2]) d = d.map(v => [-v[0], -v[1]]); cur = [st[0], st[1]]; } return cur; };
+        for (const seq of [[0, 0, 1], [1, 0, 0], [0, 1, 0]]) { const t = walk(seq); if (t) push(t[0], t[1]); }
+      }
+    }
+    if (pc.t === 'P') {
+      const fw = Math.floor(r / 4) === pc.p ? 1 : -1; // en su zona avanza hacia el centro; en la del rival, hacia el fondo
+      for (const s of [1, -1]) for (const [nr, nc] of triNext(r, c, fw, s)) push(nr, nc, { diag: true });
+      if (!attack) {
+        const st = triStep(r, c, fw, 0);
+        if (st) {
+          push(st[0], st[1], { fwd: true });
+          if (!pc.m && Math.floor(r / 4) === pc.p && r % 4 === 1) { const s2 = triStep(st[0], st[1], 1, 0); if (s2) push(s2[0], s2[1], { fwd: true, dbl: true, mid: [st[0], st[1]] }); }
+        }
+      }
+    }
+    return out;
+  }
+
+  // Dibujo: los 4 vértices de la casilla (r,c) del hexágono, con el centro en (0,0), lado del hexágono 8 e y hacia abajo.
+  // Cada cuadrilátero de 4×4 se reparte en partes iguales (interpolación bilineal entre sus cuatro esquinas).
+  function triShape(r, c) {
+    const p = Math.floor(r / 4), i = r % 4, h = 4 * Math.sqrt(3);
+    const BL = [-4, h], BR = [4, h], Mb = [0, h], Mll = [-6, h / 2], Mlr = [6, h / 2], O = [0, 0];
+    const [A, B, C, D] = c < 4 ? [BL, Mb, O, Mll] : [Mb, BR, Mlr, O];
+    const bil = (u, v) => [0, 1].map(k => A[k] * (1 - u) * (1 - v) + B[k] * u * (1 - v) + C[k] * u * v + D[k] * (1 - u) * v);
+    const u0 = (c % 4) / 4, u1 = u0 + .25, v0 = i / 4, v1 = v0 + .25;
+    const a = p * 2 * Math.PI / 3, cs = Math.cos(a), sn = Math.sin(a); // cada jugador, 120° más en sentido horario
+    return [bil(u0, v0), bil(u1, v0), bil(u1, v1), bil(u0, v1)].map(([x, y]) => [x * cs - y * sn, x * sn + y * cs]);
+  }
+
   // ¿El jugador q ataca la casilla (r,c) en este tablero?
   function attackedBy(board, r, c, q) {
+    if (G.layout === 'tri') {
+      for (let k = 0; k < 96; k++) { const x = board[k]; if (x && x.p === q && triTargets(board, Math.floor(k / 8), k % 8, x, true).some(t => t.tr === r && t.tc === c)) return true; }
+      return false;
+    }
     for (const [dr, dc] of KN) {
       const rr = r + dr, cc = c + dc;
       if (valid(rr, cc)) { const x = board[id(rr, cc)]; if (x && x.p === q && x.t === 'N') return true; }
@@ -223,6 +322,22 @@ const Engine = (() => {
     const canLand = (rr, cc) => valid(rr, cc) && (!board[id(rr, cc)] || foe(board[id(rr, cc)]));
     const add = (rr, cc, extra) => out.push(Object.assign({ fr: r, fc: c, tr: rr, tc: cc, cap: !!board[id(rr, cc)] }, extra || {}));
 
+    if (G.layout === 'tri') {
+      const promo = (rr, cc) => progress(p, rr, cc) >= 7;
+      for (const t of triTargets(board, r, c, pc, false)) {
+        const x = board[id(t.tr, t.tc)];
+        if (pc.t !== 'P') { if (!x || foe(x)) add(t.tr, t.tc); continue; }
+        if (t.fwd) { if (!x && (!t.dbl || !board[id(t.mid[0], t.mid[1])])) add(t.tr, t.tc, { promo: promo(t.tr, t.tc), dbl: !!t.dbl }); continue; }
+        if (x) { if (foe(x)) add(t.tr, t.tc, { promo: promo(t.tr, t.tc) }); continue; }
+        for (let q = 0; q < 4; q++) { // captura al paso
+          const e = state.ep[q];
+          if (q === p || !e || e.r !== t.tr || e.c !== t.tc) continue;
+          const victim = board[id(e.pr, e.pc)];
+          if (victim && victim.p === q && victim.t === 'P') add(t.tr, t.tc, { ep: { r: e.pr, c: e.pc }, cap: true, promo: promo(t.tr, t.tc) });
+        }
+      }
+      return out;
+    }
     if (pc.t === 'N' || pc.t === 'K') {
       for (const [dr, dc] of (pc.t === 'N' ? KN : KG)) if (canLand(r + dr, c + dc)) add(r + dr, c + dc);
     }
@@ -619,8 +734,11 @@ const Engine = (() => {
     // solo alfiles, todos en casillas del mismo color
     return minor.every(m => m.t === 'B') && minor.every(m => m.light === minor[0].light);
   }
-  // Tablas en todos los modos: triple repetición y 50 rondas sin capturas ni movimientos de peón
-  // (50 jugadas de cada jugador que sigue en juego: 100 turnos en 2 jugadores, 150 con 3 vivos, 200 con 4).
+  // Tablas en todos los modos: triple repetición y DRAW_MOVES jugadas de cada jugador que sigue en juego sin capturas ni
+  // movimientos de peón (Jere: 30, "así no se hace tan largo": 60 turnos entre 2, 90 entre 3, 120 entre 4).
+  // En 2 jugadores con reglas clásicas quedan las 50 del ajedrez de siempre (las mismas que usa Stockfish).
+  const DRAW_MOVES = 30, DRAW_MOVES_CLASSIC_DUO = 50;
+  const drawMoves = state => classic(state) && (state.players || [0, 1, 2, 3]).length === 2 ? DRAW_MOVES_CLASSIC_DUO : DRAW_MOVES;
   // Material insuficiente: solo en 2 jugadores con reglas clásicas.
   function drawRules(state) {
     if (isOver(state) || (state.awaitQueen !== null && state.awaitQueen !== undefined)) return;
@@ -630,7 +748,8 @@ const Engine = (() => {
     state.reps[key] = (state.reps[key] || 0) + 1;
     const alive = [0, 1, 2, 3].filter(q => state.alive[q]).length;
     if (state.reps[key] >= 3) return drawGame(state, 'triple repetición');
-    if ((state.halfmove || 0) >= 50 * alive) return drawGame(state, '50 jugadas de cada uno sin capturas ni movimientos de peón');
+    const nm = drawMoves(state);
+    if ((state.halfmove || 0) >= nm * alive) return drawGame(state, `${nm} jugadas de cada uno sin capturas ni movimientos de peón`);
     if (classic(state) && (state.players || [0, 1, 2, 3]).length === 2 && insufficient(state)) return drawGame(state, 'material insuficiente');
   }
 
@@ -780,7 +899,7 @@ const Engine = (() => {
     queenSquares, legalMoves, allLegal, applyMove, inCheck, kingPos, isAttacked, advanceTurn, toFen, toUci, fromUci, sanOf };
   const wrapped = {};
   for (const [k, f] of Object.entries(pub)) wrapped[k] = function (a, ...rest) { if (a && (Array.isArray(a) || a.board)) use(a); return f(a, ...rest); };
-  return { ...wrapped, fenBoard, analyzable, sqName, ANALYSIS, setup960, valid960, N: 14, PLAYERS, ORDER, NAMES, PROMO_PROGRESS, KING_CAPTURE, VALUE, TEAM_OF, partner, newGame, geo,
+  return { ...wrapped, tri: { step: triStep, next: triNext, shape: triShape }, fenBoard, analyzable, sqName, ANALYSIS, setup960, valid960, N: 14, PLAYERS, ORDER, NAMES, PROMO_PROGRESS, KING_CAPTURE, VALUE, TEAM_OF, partner, newGame, geo,
            LAYOUTS: Object.keys(LAYOUTS),
            // compatibilidad: valid, id y homeZone del tablero en cruz
            valid: LAYOUTS.cross.valid, id: (r, c) => r * 14 + c, homeZone: LAYOUTS.cross.homeZone };

@@ -120,6 +120,24 @@ function openWindow(name) {
   ok(B5.pc().state.fens && B5.pc().state.fens.length === 2 && B5.pc().state.sans[0] === 'e4', 'el servidor guarda la partida para el análisis (posiciones y notación)');
   ok([A5, B5].every(P => P.errors.length === 0), 'sin errores de JavaScript en 1 contra 1');
   [A5, B5].forEach(P => P.close());
+  // Sala de 3 en el hexágono
+  const [A6, B6, C6] = ['A6', 'B6', 'C6'].map(openWindow);
+  A6.click(A6.d.querySelector('#quickList [data-qo="tri"]')); A6.$('nameInput').value = 'Ana'; A6.click(A6.$('btnCreate'));
+  ok(await until(() => A6.visible('lobby') && A6.$('lobbyVariant').textContent.includes('3 jugadores')), 'sala de 3 jugadores');
+  const code6 = A6.$('lobbyCode').textContent;
+  for (const P of [B6, C6]) { P.click(P.$('btnOnline')); P.$('codeInput').value = code6; P.click(P.$('btnJoin')); }
+  ok(await until(() => B6.visible('lobby') && C6.visible('lobby')) && B6.d.querySelectorAll('.seat').length === 3, 'la sala de 3 muestra tres lugares');
+  for (const [P, q] of [[A6, 0], [B6, 1], [C6, 2]]) { P.click(P.d.querySelector(`.seatbtn[data-q="${q}"][data-a="claim"]`)); await until(() => A6.pc().net.seats[q]); }
+  ok(await until(() => !A6.$('btnLobbyStart').disabled), 'con los tres lugares tomados se puede empezar');
+  A6.click(A6.$('btnLobbyStart'));
+  ok(await until(() => [A6, B6, C6].every(P => P.visible('game'))), 'empieza la partida de 3');
+  ok([A6, B6, C6].every(P => P.d.querySelectorAll('#board .sq').length === 96) && B6.$('board').style.transform.includes('rotate(-120deg)') && C6.$('board').style.transform.includes('rotate(-240deg)'), 'hexágono en los tres; cada uno ve su ejército abajo');
+  const who = A6.pc().state.turn, PP = [A6, B6, C6][who], mv6 = PP.pc().E.allLegal(PP.pc().state, who)[0];
+  const sq6 = (P, r, c) => P.d.querySelectorAll('#board .sq')[r * 8 + c];
+  PP.click(sq6(PP, mv6.fr, mv6.fc)); PP.click(sq6(PP, mv6.tr, mv6.tc));
+  ok(await until(() => [A6, B6, C6].every(P => P.pc().state.moveNo === 1 && P.pc().state.turn === (who + 1) % 3)), 'la jugada llega a los tres y el turno sigue en sentido horario');
+  ok([A6, B6, C6].every(P => P.errors.length === 0), 'sin errores de JavaScript en la sala de 3');
+  [A6, B6, C6].forEach(P => P.close());
   console.log(fails ? `\n${fails} FALLAS` : '\nTodo OK');
   process.exit(fails ? 1 : 0);
 })().catch(e => { console.error(e); process.exit(1); });

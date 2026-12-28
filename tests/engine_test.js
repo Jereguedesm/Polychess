@@ -490,15 +490,19 @@ ok(true, `${games} partidas aleatorias, ${plies} jugadas, ${ends} terminadas con
     let tw = E.newGame(null, { variant: 'teams', teamRule: 'refuerzo', layout: 'codo' });
     tw.duels[0].result = 0; tw.reps = {}; tw = knightDance(tw, 3);
     ok(E.isOver(tw) && tw.winTeam === E.TEAM_OF[0] && !tw.drawReason, 'equipos: un duelo ganado y el otro en tablas por repetición = gana ese equipo');
-    // 50 jugadas de cada uno: 200 turnos con 4 en juego, 150 con 3
-    let f4 = E.newGame(null, {}); f4.halfmove = 198;
+    // 30 jugadas de cada uno: 120 turnos con 4 en juego, 90 con 3
+    let f4 = E.newGame(null, {}); f4.halfmove = 118;
     f4 = knightDance(f4, 0); const m1 = E.allLegal(f4, f4.turn).find(m => f4.board[E.geo(f4).id(m.fr, m.fc)].t === 'N'); f4 = E.applyMove(f4, m1);
-    ok(!E.isOver(f4) && f4.halfmove === 199, '4 en juego: 199 turnos sin captura ni peón todavía no es tablas');
+    ok(!E.isOver(f4) && f4.halfmove === 119, '4 en juego: 119 turnos sin captura ni peón todavía no es tablas');
     const m2 = E.allLegal(f4, f4.turn).find(m => f4.board[E.geo(f4).id(m.fr, m.fc)].t === 'N'); f4 = E.applyMove(f4, m2);
-    ok(E.isOver(f4) && f4.drawReason.startsWith('50 jugadas'), '4 en juego: 200 turnos (50 de cada uno) = tablas');
-    let f3 = E.newGame(null, {}); f3.alive[1] = false; f3.halfmove = 149; if (f3.turn === 1) f3.turn = 2;
+    ok(E.isOver(f4) && f4.drawReason.startsWith('30 jugadas'), '4 en juego: 120 turnos (30 de cada uno) = tablas');
+    let f3 = E.newGame(null, {}); f3.alive[1] = false; f3.halfmove = 89; if (f3.turn === 1) f3.turn = 2;
     const m3 = E.allLegal(f3, f3.turn).find(m => f3.board[E.geo(f3).id(m.fr, m.fc)].t === 'N'); f3 = E.applyMove(f3, m3);
-    ok(E.isOver(f3) && f3.drawReason.startsWith('50 jugadas'), '3 en juego: 150 turnos = tablas');
+    ok(E.isOver(f3) && f3.drawReason.startsWith('30 jugadas'), '3 en juego: 90 turnos = tablas');
+    let fd = E.newGame(null, { layout: 'duo' }); fd.halfmove = 59; fd = E.applyMove(fd, E.allLegal(fd, fd.turn).find(m => fd.board[E.geo(fd).id(m.fr, m.fc)].t === 'N'));
+    ok(E.isOver(fd) && fd.drawReason.startsWith('30 jugadas'), '1 contra 1 con reglas de Polychess: 60 turnos = tablas');
+    let fc = E.newGame(null, { layout: 'duo', rules: 'classic' }); fc.halfmove = 59; fc = E.applyMove(fc, E.allLegal(fc, fc.turn).find(m => fc.board[E.geo(fc).id(m.fr, m.fc)].t === 'N'));
+    ok(!E.isOver(fc), '1 contra 1 con reglas clásicas: siguen siendo 50 jugadas (60 turnos no alcanzan)');
     // un pase cuenta como turno sin captura ni peón
     let ps = E.newGame(null, { allowPass: true, passLimit: 3 }); ps = E.passTurn(ps);
     ok(ps.halfmove === 1 && !E.isOver(ps), 'un pase suma al conteo de las 50 jugadas');

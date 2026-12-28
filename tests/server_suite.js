@@ -102,21 +102,22 @@ let sent = 0; // mensajes entrantes al servidor (los que cobra Cloudflare a raz�
     await P[0].wait(m => m.type === 'lobby');
     for (let q = 1; q < 4; q++) P[q].send({ type: 'hello', token: 'g' + q + label + tag, name: 'J' + q });
     await until(() => P.every(c => c.last && c.last.type === 'lobby'));
-    const need = opts.layout === 'duo' ? [0, 2] : [0, 1, 2, 3];
+    const need = opts.layout === 'duo' ? [0, 2] : opts.layout === 'tri' ? [0, 1, 2] : [0, 1, 2, 3];
     P.forEach((c, q) => c.send({ type: 'claim', seat: q })); await until(() => need.every(q => P[0].last.seats[q]));
+    if (opts.layout === 'tri') { await settle(); ok(!P[0].last.seats[3], `${label}: de a 3 no se puede tomar un cuarto lugar`); }
     if (opts.layout === 'duo') { await settle(); ok(!P[0].last.seats[1] && !P[0].last.seats[3], `${label}: en 1 contra 1 solo se pueden tomar los lugares de abajo y arriba`); }
     P[0].send({ type: 'start' });
     await until(() => P.every(c => c.lastState));
     let seed = seedStart; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
     let plies = 0, st = P[0].lastState.state;
-    const sizeOk = st.board.length === (opts.layout === 'codo' ? 224 : opts.layout === 'duo' ? 64 : 196);
+    const sizeOk = st.board.length === (opts.layout === 'codo' ? 224 : opts.layout === 'duo' ? 64 : opts.layout === 'tri' ? 96 : 196);
     while (!E.isOver(st) && plies < 800) {
       const awaiting = st.awaitQueen !== null && st.awaitQueen !== undefined;
       const q = awaiting ? st.awaitQueen : st.turn;
       const n0 = st.moveNo, log0 = st.log.length;
       if (awaiting) { const [r, c] = E.queenSquares(st, q)[0]; P[q].send({ type: 'queen', r, c }); }
       else {
-        const W = st.board.length === 224 ? 16 : st.board.length === 64 ? 8 : 14;
+        const W = st.board.length === 224 ? 16 : st.board.length === 64 || st.board.length === 96 ? 8 : 14;
         const ms = E.allLegal(st, q);
         const kc = ms.filter(m => m.cap && st.board[m.tr * W + m.tc] && st.board[m.tr * W + m.tc].t === 'K');
         const caps = ms.filter(m => m.cap);
@@ -153,6 +154,9 @@ let sent = 0; // mensajes entrantes al servidor (los que cobra Cloudflare a raz�
   const S = await fullGame('1 contra 1 con reglas clásicas', { variant: 'ffa', layout: 'duo', rules: 'classic' }, 17);
   ok(S[0].lastState.rules === 'classic' && S[0].lastState.state.opts.rules === 'classic', '1 contra 1: la sala informa las reglas clásicas');
   for (const c of S) c.ws.close();
+  const T3 = await fullGame('de a 3 en el hexágono', { variant: 'ffa', layout: 'tri' }, 19);
+  ok(T3[0].lastState.state.layout === 'tri' && T3[0].lastState.state.players.length === 3, 'de a 3: la sala usa el hexágono con tres jugadores');
+  for (const c of T3) c.ws.close();
 
 
   return { fails, latency: lat };

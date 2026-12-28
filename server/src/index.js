@@ -51,7 +51,7 @@ export class Room extends DurableObject {
   }
 
   // ----- utilidades -----
-  seatList() { return this.room && this.room.opts.layout === 'duo' ? [0, 2] : [0, 1, 2, 3]; } // lugares que juegan
+  seatList() { const l = this.room && this.room.opts.layout; return l === 'duo' ? [0, 2] : l === 'tri' ? [0, 1, 2] : [0, 1, 2, 3]; } // lugares que juegan
   sockets() { return this.ctx.getWebSockets(); }
   att(ws) { return ws.deserializeAttachment() || {}; }
   send(ws, msg) { try { ws.send(JSON.stringify(msg)); } catch (e) {} }
@@ -118,9 +118,9 @@ export class Room extends DurableObject {
           opts: { variant, teamRule: o.teamRule === 'bughouse' ? 'bughouse' : 'refuerzo', showCheck: o.showCheck !== false,
                   allowPass: !!o.allowPass, passLimit: Number.isInteger(o.passLimit) && o.passLimit >= 1 && o.passLimit <= 10 ? o.passLimit : 3,
                   fog: variant === 'teams' && !!o.fog, c960: o.c960 === 'same' || o.c960 === 'mixed' ? o.c960 : null,
-                  layout: o.layout === 'duo' ? 'duo' : variant === 'teams' && o.layout === 'codo' ? 'codo' : 'cross',
+                  layout: o.layout === 'duo' || o.layout === 'tri' ? o.layout : variant === 'teams' && o.layout === 'codo' ? 'codo' : 'cross',
                   rules: o.rules === 'classic' ? 'classic' : 'polychess' } };
-        if (this.room.opts.layout === 'duo') { this.room.opts.variant = 'ffa'; this.room.opts.fog = false; }
+        if (this.room.opts.layout === 'duo' || this.room.opts.layout === 'tri') { this.room.opts.variant = 'ffa'; this.room.opts.fog = false; }
         await this.ctx.storage.setAlarm(Date.now() + ROOM_TTL_MS);
       } else if (!this.room) { this.send(ws, { type: 'nosuch' }); return; }
       // un mismo dispositivo (token) con una sola conexión: la anterior se cierra

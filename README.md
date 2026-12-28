@@ -105,7 +105,8 @@ Las reglas configurables están al principio del bloque `Engine` en `index.html`
 - v7.3: modo 2 contra 2 codo a codo en tablero de 16×14 (local y en línea, con Refuerzo, Bughouse, 960 y niebla); el motor admite más de un tablero.
 - v7.4: la página usa el servidor desplegado (polychess.jereguedesm.workers.dev); `?servidor=` vacío vuelve a la conexión directa. Prueba automática del servidor en `prueba.html`.
 - v7.5: 2 jugadores en 8×8 (local y en línea, con 960); reglas a elegir en todos los modos: clásicas (jaque mate y tablas) o de Polychess (captura del rey); resumen de reglas en el inicio.
-- v7.6: Stockfish 19 en el navegador: partida contra el motor (8 niveles) y análisis posterior de partidas clásicas de 2 jugadores, como en lichess. Tablas por triple repetición y por 50 jugadas de cada uno en todos los modos. Licencia GPL-3.0.
+- v7.6: Stockfish 19 en el navegador: partida contra el motor (8 niveles) y análisis posterior de partidas clásicas de 2 jugadores, como en lichess. Tablas por triple repetición y por 30 jugadas de cada uno sin capturas ni peones en todos los modos (50 en 2 jugadores con reglas clásicas). Licencia GPL-3.0.
+- v7.7: ajedrez de 3 en un hexágono de 96 casillas (local y en línea), con carriles de peones que coronan a izquierda y derecha; tablas por 30 jugadas de cada uno (50 en 2 jugadores con reglas clásicas).
 
 ## Decisiones
 
@@ -121,6 +122,7 @@ node tests/online_test.js index.html
 node tests/stockfish_test.js index.html
 node tests/bot_dom_test.js index.html
 node tests/prueba_motor_test.js .
+node tests/tri_test.js index.html
 # servidor (con `npx wrangler dev --port 8787` corriendo en server/):
 node tests/server_test.js
 node tests/online_server_test.js index.html
