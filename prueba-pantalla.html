@@ -21,7 +21,7 @@
 <body>
 <main>
   <h1>Prueba automática de pantallas</h1>
-  <p>Abre el juego en ventanas del tamaño de PC, tableta y teléfono comunes, y comprueba que el inicio entra sin barra de desplazamiento y que los tableros de 2, 3 y 4 jugadores, codo a codo y los circulares se ven completos, también con el chat y los botones de una sala en línea. Desde la v8.1 además mide el tamaño: en vertical el tablero va arriba y ocupa al menos el 92% del ancho; acostado, al menos el 85% del espacio que le deja el panel; el escudo con Inicio se ve y las coordenadas miden al menos 8 px. Desde la v8.3 comprueba que en PC ningún menú tenga desplazamiento (inicio, Crear partida con los 9 tipos de partida y unirse a una sala) y que en teléfono el botón Jugar aquí quede siempre a la vista. Desde la v8.2 abre también el análisis con Stockfish y comprueba que entra sin desplazamiento y que, acostado, queda horizontal. Tarda unos segundos. No usa datos tuyos.</p>
+  <p>Abre el juego en ventanas del tamaño de PC, tableta y teléfono comunes, y comprueba que el inicio entra sin barra de desplazamiento y que los tableros de 2, 3 y 4 jugadores, codo a codo y los circulares se ven completos, también con el chat y los botones de una sala en línea. Desde la v8.1 además mide el tamaño: en vertical el tablero va arriba y ocupa al menos el 92% del ancho; acostado, al menos el 85% del espacio que le deja el panel; el escudo con Inicio se ve y las coordenadas miden al menos 8 px. Desde la v8.3 comprueba que en PC ningún menú tenga desplazamiento (inicio, Crear partida con los 9 tipos de partida y unirse a una sala) y que en teléfono el botón Jugar aquí quede siempre a la vista y nada se salga a lo ancho. Desde la v8.2 abre también el análisis con Stockfish y comprueba que entra sin desplazamiento y que, acostado, queda horizontal. Tarda unos segundos. No usa datos tuyos.</p>
   <button id="go">Probar</button><button class="sec" id="copy">Copiar resultado</button>
   <div id="sum"></div>
   <div id="out"></div>
@@ -81,7 +81,7 @@
             d.getElementById('mode' + n).click(); sel('#teamMenu ' + q); await wait(40);
             const sb = d.getElementById('btnStart').getBoundingClientRect();
             const de = d.documentElement, over = Math.max(de.scrollHeight - win.innerHeight, de.scrollWidth - win.innerWidth);
-            if (pc ? !fits(win) : !(sb.bottom <= h + 1 && sb.top >= 0)) bad.push(pc ? `${nm} +${over} px` : nm);
+            if (pc ? !fits(win) : !(sb.bottom <= h + 1 && sb.top >= 0) || de.scrollWidth > win.innerWidth + 1) bad.push(pc ? `${nm} +${over} px` : de.scrollWidth > win.innerWidth + 1 ? `${nm} (se sale ${de.scrollWidth - win.innerWidth} px a lo ancho)` : nm);
           }
           ok(!bad.length, `${name} (${w}×${h}): Crear partida ${pc ? 'entra sin desplazamiento' : 'deja Jugar aquí siempre a la vista'} en los 9 tipos de partida${bad.length ? ' (falla: ' + bad.join(', ') + ')' : ''}`);
           d.getElementById('btnWizHome') && d.querySelector('#wizard .homebadge') && d.querySelector('#wizard .homebadge').click(); await wait(40);

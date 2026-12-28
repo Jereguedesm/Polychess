@@ -13,6 +13,21 @@ Cada entrada: fecha, qué se decidió, quién lo decidió y por qué. "Jere" = d
 - **Servidor en Cloudflare Workers + Durable Objects** (Jere aprobó Cloudflare el 2026-12-28; la propuesta es del 2026-12-28): reemplaza la conexión directa entre dispositivos (P2P), que falló en la prueba real del 2026-12-27.
 - **Criterio de terminado del servidor** (acordado el 2026-12-28): 4 dispositivos en redes distintas juegan una partida completa.
 
+## 2026-12-28 (v8.4: Elo aproximado en cada nivel contra Stockfish)
+
+- **Pedido de Jere** (21:56): "en lugar de elegir un nivel a ciegas, me marque el elo aproximado de stockfish. Nivel 3 fue más débil de lo que esperaba". El selector muestra ahora "nivel · ≈Elo" y el nombre del rival dice su Elo, por ejemplo "Stockfish (≈1600)".
+- **Niveles 4 a 8: 1320, 1600, 1900, 2300 y 3190** (por defecto). Usan UCI_LimitStrength + UCI_Elo, la calibración del propio Stockfish. Según su README: "This Elo rating has been calibrated at a time control of 60s+0.6s and anchored to CCRL 40/4" (1320 y 3190 son el mínimo y el máximo del motor). Por eso el motor juega con un reloj virtual de 60 s + 0,6 s, que en la práctica da 1 a 2 s por jugada.
+- **Niveles 1 a 3: ≈450, ≈800 y ≈1000, medidos** (por defecto). Por debajo de 1320 Stockfish no tiene ajuste. Estos niveles juegan la jugada del nivel más bajo y, con probabilidad 50 %, 25 % o 10 %, una jugada al azar. Su Elo se midió con partidas completas entre motores (tools/calibrar-niveles.js, aperturas de 4 jugadas al azar repetidas con colores invertidos). Resultados:
+  - 10 % al azar contra 1320: 5 ganadas, 0 tablas, 35 perdidas (−338) → ≈980.
+  - 25 % contra 10 %: 7-6-27 (−191) → ≈790. La medición directa contra 1320 (0-1-39) no sirve, porque con un puntaje casi nulo la cuenta queda sin límite.
+  - 50 % contra 25 %: 3-14-63 en 80 partidas (−338) → ≈450.
+  - Margen: con 40 a 80 partidas, unos ±100 a ±150 Elo. Los números se redondearon.
+- **Comprobación de la escala en el motor del juego** (Stockfish 19 lite, WASM): 1600 contra 1320 dio 33-1-6 en 40 partidas (+285; la calibración dice +280). 1900 contra 1600, a 0,3 s por jugada, dio 17-3-10 en 30 partidas (+83, con ±120 de margen; la calibración dice +300). O sea, arriba de 1600 no pude confirmar el salto con jugadas tan rápidas. La partida real usa el reloj de la calibración, que es más lento. Pendiente: repetir esa medición con 60 s + 0,6 s.
+- **Todos los números llevan ≈**: son de la escala de motores (CCRL), que no equivale exacto a la de lichess o chess.com. La nota bajo el selector lo dice.
+- **Nivel por defecto: 4 (≈1320)**, antes 3.
+- El viejo nivel 3 (habilidad 6, profundidad 3, 0,15 s) no tenía Elo medido. No hay equivalencia exacta con los niveles nuevos.
+- De paso: en teléfonos de 360 px el título de Crear partida se salía a lo ancho; ahora se achica. prueba-pantalla.html comprueba también que en teléfono nada se salga a lo ancho.
+
 ## 2026-12-28 (v8.3.1: arreglos de la prueba de pantallas de Jere)
 
 - **Prueba de Jere** (Chrome 159, Windows, 19:41): 3 fallas. (1) Crear partida con desplazamiento: 2 contra 2 y codo a codo en las 6 resoluciones de PC; 4 todos contra todos, 2 personas, contra Stockfish y hexágono en las más bajas. (2) Análisis con desplazamiento en las 6 de PC. (3) Teléfono de 360 px: el circular de 4 se salía 9 px por cada lado.

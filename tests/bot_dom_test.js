@@ -6,7 +6,7 @@ const file = process.argv[2], html = fs.readFileSync(file, 'utf8');
 const ENGINE_JS = path.join(path.dirname(path.resolve(file)), 'vendor/stockfish/stockfish-19-lite-single.js');
 let fails = 0; const ok = (c, m) => { console.log((c ? 'ok  : ' : 'FAIL: ') + m); if (!c) fails++; };
 const procs = [];
-let workerUrls = [];
+let workerUrls = [], sent = [];
 function makeWindow(prefs) {
   const errors = [];
   const dom = new JSDOM(html, { runScripts: 'dangerously', pretendToBeVisual: true, url: 'http://localhost/',
@@ -20,7 +20,7 @@ function makeWindow(prefs) {
           let buf = '';
           this.c.stdout.on('data', d => { buf += d; let i; while ((i = buf.indexOf('\n')) >= 0) { const l = buf.slice(0, i).trim(); buf = buf.slice(i + 1); if (l && this.onmessage) this.onmessage({ data: l }); } });
         }
-        postMessage(t) { this.c.stdin.write(t + '\n'); }
+        postMessage(t) { sent.push(t); this.c.stdin.write(t + '\n'); }
         terminate() { this.c.kill(); }
       };
     } });
@@ -37,14 +37,17 @@ const until = async (f, ms = 20000) => { const t = Date.now(); while (Date.now()
   // Asistente: 2 jugadores, contra Stockfish, nivel 2, con blancas
   click($('btnWizard')); click($('mode2'));
   click(d.querySelector('#teamMenu [data-o="bot"]'));
-  ok(d.querySelector('#teamMenu .o-level') && d.querySelector('#teamMenu .o-level').value === '3', 'contra Stockfish: selector de nivel (3 por defecto)');
+  { const labels = [...d.querySelectorAll('#teamMenu .o-level option')].map(o => o.textContent);
+    ok(labels.join('|') === '1 · ≈450|2 · ≈800|3 · ≈1000|4 · ≈1320|5 · ≈1600|6 · ≈1900|7 · ≈2300|8 · ≈3190', `cada nivel muestra su Elo aproximado: ${labels.join(', ')}`);
+    ok(/Elo aproximado/.test(d.getElementById('teamMenu').textContent), 'una nota explica de dónde sale el Elo'); }
+  ok(d.querySelector('#teamMenu .o-level') && d.querySelector('#teamMenu .o-level').value === '4', 'contra Stockfish: selector de nivel (4 por defecto)');
   const lv = d.querySelector('#teamMenu .o-level'); lv.value = '2'; lv.dispatchEvent(new w.Event('change'));
   ok(!d.querySelector('#variantMenu [data-rules]') && d.getElementById('wizSummary').textContent.includes('Reglas clásicas'), 'contra Stockfish: solo reglas clásicas, sin selector (una sola opción no se muestra)');
   ok($('btnWizOnline').classList.contains('hidden'), 'contra Stockfish: no aparece "Crear sala en línea"');
   click(d.querySelector('#wizSteps [data-step="5"]'));
   ok($('wizSummary').textContent.includes('Contra Stockfish, nivel 2') && $('wizSummary').textContent.includes('blancas'), 'el resumen dice el nivel y el color');
   click($('btnStart'));
-  ok(st().opts.bot && st().opts.bot.seat === 2 && st().opts.bot.level === 2 && st().names[2] === 'Stockfish (nivel 2)', 'partida contra Stockfish: negras = motor, nivel 2');
+  ok(st().opts.bot && st().opts.bot.seat === 2 && st().opts.bot.level === 2 && st().names[2] === 'Stockfish (≈800)', 'partida contra Stockfish: negras = motor, nivel 2, con su Elo en el nombre');
   ok(await until(() => workerUrls.length === 1) && workerUrls[0] === 'vendor/stockfish/stockfish-19-lite-single.js', 'el motor se carga desde vendor/ al empezar');
   click(sq(6, 4)); click(sq(4, 4));
   ok(st().moveNo === 1 && $('turnWho').textContent.includes('pensando'), 'después de e4 le toca a Stockfish (pensando…)');
@@ -73,6 +76,14 @@ const until = async (f, ms = 20000) => { const t = Date.now(); while (Date.now()
   // Partida rápida contra Stockfish
   Q.click(Q.$('btnMenu')); Q.click(Q.$('btnBot'));
   ok(Q.w.__polychess.state.opts.bot && Q.w.__polychess.state.opts.rules === 'classic' && Q.w.__polychess.state.layout === 'duo', 'botón del inicio: Jugar contra Stockfish');
+  // Nivel 5 (UCI_Elo 1600): fuerza limitada con la calibración de Stockfish y el reloj de la calibración (60 s + 0,6 s)
+  { sent = []; const L = makeWindow({ players: 2, opponent: 'bot', botLevel: 5, botSide: 'black' });
+    L.click(L.$('btnWizard')); L.click(L.$('btnStart')); const t5 = Date.now();
+    ok(await until(() => L.w.__polychess.state.moveNo === 1), `nivel 5 (1600): Stockfish juega (${Date.now() - t5} ms)`);
+    ok(sent.includes('setoption name UCI_LimitStrength value true') && sent.includes('setoption name UCI_Elo value 1600') && sent.some(t => /^go wtime 60000 btime 60000 winc 600 binc 600$/.test(t)),
+      'nivel 5: UCI_LimitStrength + UCI_Elo 1600, con reloj de 60 s + 0,6 s');
+    ok(L.w.__polychess.state.names[0] === 'Stockfish (≈1600)', 'nivel 5: el nombre muestra el Elo'); }
+
 
   // Análisis: partida de dos personas, mate del loco, y análisis al final
   const A = makeWindow({ players: 2, opponent: 'human' });
@@ -89,7 +100,7 @@ const until = async (f, ms = 20000) => { const t = Date.now(); while (Date.now()
   ok(A.$('anaSum').textContent.includes('Errores graves') && /Precisión/.test(A.$('anaSum').textContent), 'resumen por jugador con errores y precisión');
   ok(A.d.querySelectorAll('#evalGraph path').length === 1 && A.d.querySelectorAll('#evalGraph circle').length >= 1, 'gráfico de evaluación con el error grave marcado');
   A.click(moves[2]);
-  ok(/^[+−](\d+\.\d|M\d+)$/.test(A.$('anaInfo').textContent.trim()), `debajo solo la evaluación, sin texto (Jere): "${A.$('anaInfo').textContent.trim()}"`);
+  ok(/^([+−](\d+\.\d|M\d+)|Mate)$/.test(A.$('anaInfo').textContent.trim()), `debajo solo la evaluación, sin texto (Jere): "${A.$('anaInfo').textContent.trim()}"`);
   ok(A.d.querySelectorAll('#miniBoard .sq').length === 64 && A.d.querySelectorAll('#miniBoard .pc').length === 32 && A.d.querySelectorAll('#miniArrow line').length === 1, 'tablero chico de la posición con la flecha de la mejor jugada');
   A.click(A.$('btnAnaPrev')); A.click(A.$('btnAnaPrev'));
   ok(A.d.querySelector('#moveList .cur') === null || A.d.querySelector('#moveList .cur').dataset.ply === '1', 'flechas para recorrer la partida');

@@ -117,6 +117,7 @@ Las reglas configurables están al principio del bloque `Engine` en `index.html`
 - v8.2.2: aviso de versión nueva en el inicio (version.json), para no quedarse con una copia vieja de la página.
 - v8.3: Crear partida en dos columnas sin desplazamiento en PC; vista previa de piezas y tablero al elegir colores.
 - v8.3.1: Crear partida en tres columnas en PC; análisis a todo el ancho sin desplazamiento; circular de 4 completo en teléfonos de 360 px; prueba de pantallas en Chromium real (tests/pantalla_chromium_test.js).
+- v8.4: cada nivel contra Stockfish muestra su Elo aproximado (4 a 8 con la calibración del motor, 1 a 3 medidos con tools/calibrar-niveles.js).
 
 ## Decisiones
 

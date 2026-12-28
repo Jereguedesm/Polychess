@@ -307,7 +307,8 @@
   .wizhead{display:flex;align-items:center;gap:12px;margin-bottom:10px}
   .wizhead h2{margin:0;font-size:24px}
   .wizhead h2{white-space:nowrap}
-  @media (max-width:480px){ .wizhead{gap:8px} .wizhead h2{font-size:19px} }
+  @media (max-width:480px){ .wizhead{gap:8px;flex-wrap:wrap} .wizhead h2{font-size:19px} }
+  @media (max-width:400px){ .wizhead h2{font-size:17px} .wizhead .homebadge b{font-size:14px;letter-spacing:1.5px} .wizhead .homebadge img{width:28px;height:28px} }
   .wizback{width:auto;margin:0;padding:8px 14px;font-size:14px}
   .wizsteps{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px}
   .wizsteps button{background:var(--panel);border:2px solid transparent;color:var(--muted);border-radius:999px;padding:6px 12px;font-size:13px;cursor:pointer}
@@ -492,7 +493,7 @@
       <div>
         <h1 class="wordmark">Poly<span>chess</span></h1>
         <div class="sub">Ajedrez sin límites.</div>
-        <div class="appver" id="appVersion">v8.3.1</div>
+        <div class="appver" id="appVersion">v8.4</div>
       </div>
     </header>
     <div class="newver hidden" id="newVersion"><span id="newVersionText"></span><button class="btn primary" id="btnNewVersion">Actualizar</button></div>
@@ -2063,7 +2064,7 @@ const Engine = (() => {
     layout: prefs.players === 2 ? 'duo' : prefs.players === 3 ? 'tri' : prefs.variant === 'teams' && prefs.layout === 'codo' ? 'codo' : 'cross',
     rules: prefs.players === 2 && prefs.opponent === 'bot' ? 'classic' : rulesOf(nPlayers()),
     bot: prefs.players === 2 && prefs.opponent === 'bot' ? { level: botLevel(), side: ['white', 'black', 'random'].includes(prefs.botSide) ? prefs.botSide : 'white' } : null });
-  const botLevel = () => Number.isInteger(prefs.botLevel) && prefs.botLevel >= 1 && prefs.botLevel <= 8 ? prefs.botLevel : 3;
+  const botLevel = () => Number.isInteger(prefs.botLevel) && prefs.botLevel >= 1 && prefs.botLevel <= 8 ? prefs.botLevel : 4;
   // Opciones de la partida (las decide quien crea la partida o la sala).
   function drawGameOpts() {
     drawSummary();
@@ -2161,9 +2162,9 @@ const Engine = (() => {
       const bot = !!v.bot;
       el.innerHTML = `<div class="vopts three"><button class="vopt ${bot || circ ? '' : 'selected'}" data-o="human"><b>Uno contra uno</b><span>Dos personas en el tablero de 8×8, como en el ajedrez de siempre.</span></button>` +
         `<button class="vopt ${bot ? 'selected' : ''}" data-o="bot"><b>Contra Stockfish</b><span>El motor de ajedrez más fuerte, con 8 niveles. Solo en este dispositivo y con reglas clásicas.</span></button>${circBtn}</div>` +
-        (bot ? `<div class="botopts"><label>Nivel <select class="pick o-level" aria-label="Nivel de Stockfish">${BOT_LEVELS.map((_, k) => `<option value="${k + 1}" ${k + 1 === v.bot.level ? 'selected' : ''}>${k + 1}</option>`).join('')}</select></label>` +
+        (bot ? `<div class="botopts"><label>Nivel <select class="pick o-level" aria-label="Nivel de Stockfish">${BOT_LEVELS.map((_, k) => `<option value="${k + 1}" ${k + 1 === v.bot.level ? 'selected' : ''}>${levelLabel(k)}</option>`).join('')}</select></label>` +
           `<label>Jugás con <select class="pick o-side" aria-label="Color propio"><option value="white" ${v.bot.side === 'white' ? 'selected' : ''}>blancas</option><option value="black" ${v.bot.side === 'black' ? 'selected' : ''}>negras</option><option value="random" ${v.bot.side === 'random' ? 'selected' : ''}>al azar</option></select></label></div>` +
-          `<div class="vnote">Nivel 1: juega casi al azar. Nivel 8: mucho más fuerte que cualquier persona. La primera vez se descarga el motor (unos 1,9 MB).</div>` : '');
+          `<div class="vnote">Junto a cada nivel, su Elo aproximado en la escala de motores (CCRL): de 4 a 8, según la calibración de Stockfish; de 1 a 3, medido jugando contra el nivel 4. No equivale exacto al de lichess o chess.com. La primera vez se descarga el motor (1,9 MB).</div>` : '');
       el.querySelectorAll('[data-o]').forEach(b => b.onclick = () => { prefs.opponent = b.dataset.o; prefs.board = ''; savePrefs(); drawTeams(); drawVariant(); drawGameOpts(); drawWizOnline(); drawColorRows(); });
       bindCirc();
       const lv = el.querySelector('.o-level'); if (lv) lv.onchange = () => { prefs.botLevel = +lv.value; savePrefs(); drawSummary(); };
@@ -2218,7 +2219,7 @@ const Engine = (() => {
   // Resumen de una línea de la partida que se va a crear (se actualiza con cada cambio).
   function shortSummary(v) {
     const parts = [];
-    if (v.layout === 'duo') parts.push('1 contra 1' + (v.bot ? ` · Contra Stockfish, nivel ${v.bot.level}, ${{ white: 'con blancas', black: 'con negras', random: 'color al azar' }[v.bot.side]}` : ''));
+    if (v.layout === 'duo') parts.push('1 contra 1' + (v.bot ? ` · Contra Stockfish, nivel ${levelLabel(v.bot.level - 1)} Elo, ${{ white: 'con blancas', black: 'con negras', random: 'color al azar' }[v.bot.side]}` : ''));
     else if (isCirc(v.layout)) parts.push(`${v.layout.slice(4)} jugadores en el tablero circular, todos contra todos`);
     else if (v.layout === 'tri') parts.push('3 jugadores, todos contra todos');
     else if (v.variant === 'teams') parts.push(`2 contra 2${v.layout === 'codo' ? ' codo a codo' : ''}, ${v.teamRule === 'bughouse' ? 'Bughouse' : 'Refuerzo'}`);
@@ -2334,9 +2335,11 @@ const Engine = (() => {
           if (l.startsWith('bestmove')) { listener = null; res({ best: l.split(' ')[1], score }); }
         };
         w.postMessage(`setoption name UCI_Chess960 value ${!!o.c960}`);
+        w.postMessage(`setoption name UCI_LimitStrength value ${!!o.elo}`); // fuerza limitada con la calibración del propio Stockfish
+        if (o.elo) w.postMessage(`setoption name UCI_Elo value ${o.elo}`);
         w.postMessage(`setoption name Skill Level value ${o.skill === undefined ? 20 : o.skill}`);
         w.postMessage('position fen ' + fen);
-        w.postMessage(`go depth ${o.depth}${o.movetime ? ' movetime ' + o.movetime : ''}`);
+        w.postMessage(o.clock ? `go wtime ${o.clock.ms} btime ${o.clock.ms} winc ${o.clock.inc} binc ${o.clock.inc}` : `go depth ${o.depth}${o.movetime ? ' movetime ' + o.movetime : ''}`);
       }));
       chain = job.catch(() => {});
       return job;
@@ -2344,11 +2347,28 @@ const Engine = (() => {
     return { start, search, stats };
   })();
 
-  // Niveles contra Stockfish (por defecto, a confirmar): nivel de habilidad del motor, profundidad y tiempo máximo por jugada.
+  // Niveles contra Stockfish con su Elo aproximado (v8.4; de dónde sale cada número, en DECISIONES.md).
+  // Niveles 4 a 8: UCI_LimitStrength + UCI_Elo, la calibración del propio Stockfish (escala CCRL 40/4, con un reloj de 60 s + 0,6 s,
+  // que es el que se le da acá). Niveles 1 a 3: por debajo del mínimo del motor (1320); juega la jugada del nivel más bajo y, con
+  // probabilidad rnd, una jugada al azar. Su Elo se midió con partidas contra el nivel 1320 (tools/calibrar-niveles.js).
   const BOT_LEVELS = [
-    { skill: 0, depth: 1, ms: 50 }, { skill: 3, depth: 2, ms: 100 }, { skill: 6, depth: 3, ms: 150 }, { skill: 9, depth: 5, ms: 250 },
-    { skill: 12, depth: 7, ms: 350 }, { skill: 15, depth: 9, ms: 500 }, { skill: 18, depth: 12, ms: 800 }, { skill: 20, depth: 16, ms: 1200 },
+    { elo: 450, rnd: 0.5 }, { elo: 800, rnd: 0.25 }, { elo: 1000, rnd: 0.1 },
+    { elo: 1320, limit: true }, { elo: 1600, limit: true }, { elo: 1900, limit: true }, { elo: 2300, limit: true }, { elo: 3190, limit: true },
   ];
+  const BOT_CLOCK = { ms: 60000, inc: 600 }; // el reloj de la calibración de UCI_Elo
+  let botClock = null; // { ms } reloj virtual del motor en la partida en curso; se reinicia al empezar cada partida
+  const botSearch = (fen, lv, c960, st) => {
+    if (lv.rnd && Math.random() < lv.rnd) { // jugada al azar, devuelta en formato UCI
+      const ms = E.allLegal(st, st.turn); const mv = ms[Math.floor(Math.random() * ms.length)];
+      return Promise.resolve({ best: E.toUci(st, mv, mv.promo ? 'Q' : undefined), score: null });
+    }
+    if (!lv.limit) return SF.search(fen, { depth: 1, movetime: 50, skill: 0, c960 });
+    if (!botClock) botClock = { ms: BOT_CLOCK.ms };
+    const t0 = performance.now();
+    return SF.search(fen, { elo: lv.elo, clock: { ms: Math.round(botClock.ms), inc: BOT_CLOCK.inc }, c960 }).then(res => {
+      botClock.ms = Math.max(1000, botClock.ms - (performance.now() - t0) + BOT_CLOCK.inc); return res; });
+  };
+  const levelLabel = k => `${k + 1} · ≈${BOT_LEVELS[k].elo}`;
   const botOf = () => state && state.opts && state.opts.bot && mode === 'local' ? state.opts.bot : null;
   let botBusy = false;
   function maybeBot() {
@@ -2357,7 +2377,7 @@ const Engine = (() => {
     botBusy = true;
     const fen = E.toFen(state), at = state.moveNo, lv = BOT_LEVELS[b.level - 1] || BOT_LEVELS[3];
     const wait = new Promise(r => setTimeout(r, 250)); // una pausa breve para que se vea la jugada anterior
-    Promise.all([SF.search(fen, { depth: lv.depth, movetime: lv.ms, skill: lv.skill, c960: !!state.opts.c960 }), wait]).then(([res]) => {
+    Promise.all([botSearch(fen, lv, !!state.opts.c960, state), wait]).then(([res]) => {
       botBusy = false;
       if (!botOf() || state.moveNo !== at || state.turn !== b.seat) { maybeBot(); return; } // se deshizo o cambió la partida
       const x = E.fromUci(state, res.best);
@@ -2615,8 +2635,8 @@ const Engine = (() => {
       const vb = variantOpts().bot;
       if (vb) {
         const me = vb.side === 'black' ? 2 : vb.side === 'white' ? 0 : (Math.random() < .5 ? 0 : 2), seat = me === 0 ? 2 : 0;
-        state.opts.bot = { seat, level: vb.level };
-        state.names[seat] = `Stockfish (nivel ${vb.level})`;
+        state.opts.bot = { seat, level: vb.level }; botClock = null;
+        state.names[seat] = `Stockfish (≈${BOT_LEVELS[vb.level - 1].elo})`;
         rotateOpt = false;
         SF.start().catch(() => {}); // empieza a descargar el motor mientras se mira el tablero
       }
@@ -3539,7 +3559,7 @@ const Engine = (() => {
   // Versión publicada: el navegador puede mostrar una copia vieja de la página (GitHub Pages la guarda hasta 10 minutos).
   // Al abrir el inicio se consulta version.json sin caché; si hay una más nueva se ofrece actualizar, y "Actualizar"
   // abre la página con ?v=<versión>, una dirección nueva que el navegador no tiene guardada.
-  const APP_VERSION = '8.3.1';
+  const APP_VERSION = '8.4';
   const newVersionUrl = (href, v) => { const u = new URL(href); u.searchParams.set('v', v); return u.toString(); }; // conserva ?sala= y ?servidor=
   async function checkVersion() {
     if (typeof fetch !== 'function' || !/^https?:$/.test(location.protocol)) return;
