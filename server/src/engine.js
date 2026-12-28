@@ -167,7 +167,7 @@ const Engine = (() => {
              duels: opts.variant === 'teams' ? DUELS.map(([a, b]) => ({ a, b, result: null })) : null,
              awaitQueen: null, over: false, winTeam: null,
              opts: { fog: opts.variant === 'teams' && !!opts.fog,
-                     showCheck: opts.showCheck !== false && !(opts.variant === 'teams' && opts.fog), allowPass: !!opts.allowPass,
+                     showCheck: opts.rules === 'classic' || (opts.showCheck !== false && !(opts.variant === 'teams' && opts.fog)), allowPass: !!opts.allowPass,
                      passLimit: Number.isInteger(opts.passLimit) && opts.passLimit >= 0 ? opts.passLimit : 3, c960,
                      rules: opts.rules === 'classic' ? 'classic' : 'polychess' },
              setup,

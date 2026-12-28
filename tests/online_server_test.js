@@ -118,6 +118,10 @@ function openWindow(name) {
   A5.click(s8(A5, 6, 4)); A5.click(s8(A5, 4, 4));
   ok(await until(() => B5.pc().state.moveNo === 1 && B5.$('turnWho').textContent.includes('te toca')), 'la jugada de blancas llega y les toca a las negras');
   ok(B5.pc().state.fens && B5.pc().state.fens.length === 2 && B5.pc().state.sans[0] === 'e4', 'el servidor guarda la partida para el análisis (posiciones y notación)');
+  B5.click(B5.d.querySelector('#panel .homebadge'));
+  ok(!B5.$('confirmOverlay').classList.contains('hidden') && B5.$('confirmTitle').textContent.includes('partida en línea'), 'salir de una partida en línea en curso pide confirmación');
+  B5.click(B5.$('btnConfirmNo'));
+  ok(B5.visible('game') && B5.$('confirmOverlay').classList.contains('hidden'), '"Seguir jugando" se queda en la partida');
   ok([A5, B5].every(P => P.errors.length === 0), 'sin errores de JavaScript en 1 contra 1');
   [A5, B5].forEach(P => P.close());
   // Sala de 3 en el hexágono

@@ -205,7 +205,12 @@ click(d.getElementById('btnMenu')); click(d.getElementById('btnWizard')); click(
 click(d.getElementById('btnMenu')); click(d.getElementById('btnWizard'));
 click(d.getElementById('mode2'));
 ok(d.getElementById('mode2').classList.contains('selected') && d.getElementById('teamMenu').textContent.includes('Uno contra uno'), '2 jugadores: el paso de equipos muestra uno contra uno');
-ok(vbtn('[data-rules="classic"]').classList.contains('selected') && d.querySelector('#gameOptsMenu .o-pass').disabled, '2 jugadores: reglas clásicas por defecto y sin pases');
+ok(vbtn('[data-rules="classic"]').classList.contains('selected') && !d.querySelector('#gameOptsMenu .o-pass') && !d.querySelector('#gameOptsMenu .o-check') && d.getElementById('gameOptsMenu').textContent.includes('reglas clásicas'), '2 jugadores con reglas clásicas: no aparecen las opciones de aviso de rey atacado ni de pases (Jere)');
+ok(vbtn('[data-s="same"]').textContent.includes('los dos'), '960 igual: "el mismo para los dos" en 2 jugadores');
+ok(d.getElementById('optRotateRow').classList.contains('hidden'), 'de a 2 no aparece "Girar el tablero hacia quien juega" (Jere)');
+click(vbtn('[data-rules="polychess"]'));
+ok(d.querySelector('#gameOptsMenu .o-pass') && d.querySelector('#gameOptsMenu .o-check'), '2 jugadores con reglas de Polychess: aparecen aviso y pases');
+click(vbtn('[data-rules="classic"]'));
 ok(d.querySelectorAll('#colorRows .crow').length === 2 && d.getElementById('colorRows').textContent.includes('Arriba'), 'ejércitos: solo los dos que juegan');
 click(d.querySelector('#wizSteps [data-step="5"]'));
 ok(d.getElementById('wizSummary').textContent.includes('1 contra 1') && d.getElementById('wizSummary').textContent.includes('Reglas clásicas'), 'el resumen dice 1 contra 1 y reglas clásicas');
@@ -229,9 +234,10 @@ ok(vbtn('[data-rules="polychess"]').classList.contains('selected'), 'en 4 jugado
 click(d.getElementById('btnMenu')); click(d.getElementById('btnWizard')); click(d.getElementById('mode3'));
 ok(d.getElementById('mode3').classList.contains('selected') && d.getElementById('teamMenu').textContent.includes('Cada uno por su cuenta'), '3 jugadores: equipos = cada uno por su cuenta');
 ok(vbtn('[data-rules="polychess"]').classList.contains('selected'), '3 jugadores: reglas de Polychess por defecto');
+ok(d.querySelector('#gameOptsMenu .o-check') && vbtn('[data-s="same"]').textContent.includes('los tres') && !d.getElementById('optRotateRow').classList.contains('hidden'), '3 jugadores: opciones de Polychess, "los tres" y giro disponible');
 ok(d.querySelectorAll('#colorRows .crow').length === 3 && d.getElementById('colorRows').textContent.includes('Arriba a la izquierda'), 'ejércitos: los tres que juegan');
 click(d.querySelector('#wizSteps [data-step="5"]'));
-ok(d.getElementById('wizSummary').textContent.includes('3 jugadores') && d.getElementById('wizSummary').textContent.includes('carril'), 'resumen de la partida de 3');
+ok(d.getElementById('wizSummary').textContent.includes('3 jugadores') && d.getElementById('paneTeams').classList.contains('hidden'), 'resumen de la partida de 3; de a 3 no aparece la sección de modo');
 click(d.getElementById('btnStart'));
 const st3 = () => w.__polychess.state;
 const sqs3 = [...d.querySelectorAll('#board .sq')];
@@ -273,17 +279,56 @@ ok(d.getElementById('createBox').classList.contains('hidden'), 'unirse con códi
 click(d.getElementById('btnOnlineBack'));
 click(d.getElementById('btnWizard'));
 const pane = n => d.querySelector(`.wizpane[data-pane="${n}"]`);
-ok(!d.getElementById('wizard').classList.contains('hidden') && pane(1).classList.contains('on') && !pane(2).classList.contains('on'), 'el asistente empieza en el paso 1 (jugadores)');
-click(d.getElementById('btnWizNext')); click(d.getElementById('btnWizNext'));
-ok(pane(3).classList.contains('on') && d.querySelector('#wizSteps [data-step="3"]').classList.contains('on'), 'Siguiente avanza de a un paso');
-click(d.getElementById('btnWizPrev'));
-ok(pane(2).classList.contains('on'), 'Atrás vuelve un paso');
-click(d.querySelector('#wizSteps [data-step="5"]'));
-ok(pane(5).classList.contains('on') && d.getElementById('btnWizNext').classList.contains('hidden'), 'se puede saltar a un paso tocándolo; en el último no hay Siguiente');
+ok(!d.getElementById('wizard').classList.contains('hidden') && [1, 3, 5].every(n => w.getComputedStyle(pane(n)).display !== 'none'), 'crear partida es una sola pantalla: jugadores, modo y reglas a la vista');
+ok(d.getElementById('moreOpts').tagName === 'DETAILS' && !d.getElementById('moreOpts').open && d.getElementById('moreOpts').contains(d.getElementById('colorRows')), 'ejércitos, colores del tablero y opciones de juego, plegados');
+ok(d.getElementById('btnStart').textContent === 'Jugar aquí' && !d.getElementById('btnWizOnline').classList.contains('hidden'), 'Jugar aquí y Crear sala siempre a la vista');
 click(d.getElementById('btnWizOnline'));
-ok(!d.getElementById('createBox').classList.contains('hidden'), 'desde el asistente se puede crear la sala en línea');
+ok(!d.getElementById('createBox').classList.contains('hidden'), 'desde crear partida se puede crear la sala en línea');
 click(d.getElementById('btnOnlineBack'));
-ok(!d.getElementById('wizard').classList.contains('hidden') && pane(5).classList.contains('on'), 'Volver desde la sala nueva regresa al asistente');
+ok(!d.getElementById('wizard').classList.contains('hidden'), 'Volver desde la sala nueva regresa a crear partida');
+// Empezar en 2 toques desde el inicio
+click(d.querySelector('#wizard .homebadge'));
+let taps = 0; const tap = el => { taps++; click(el); };
+tap(d.getElementById('btnWizard')); tap(d.getElementById('btnStart'));
+ok(!d.getElementById('game').classList.contains('hidden') && taps === 2, 'una partida empieza en 2 toques desde el inicio (Crear partida, Jugar aquí)');
+click(d.getElementById('btnMenu')); taps = 0; tap(d.getElementById('btnBot'));
+ok(!d.getElementById('game').classList.contains('hidden') && w.__polychess.state.opts.bot && taps === 1, 'contra Stockfish empieza en 1 toque');
+click(d.getElementById('btnMenu')); click(d.getElementById('btnWizard'));
+// Escudo con vuelta al inicio en todas las pantallas
+ok(d.querySelectorAll('.homebadge').length === 4 && ['panel', 'wizard', 'online', 'lobby'].every(k => d.getElementById(k).querySelector('.homebadge')), 'escudo y botón de inicio en la partida, el asistente, la pantalla en línea y la sala');
+click(d.getElementById('btnOnlineBack')); click(d.getElementById('btnWizard')); click(d.querySelector('#wizard .homebadge'));
+ok(!d.getElementById('menu').classList.contains('hidden'), 'el escudo del asistente vuelve al inicio');
+click(d.getElementById('btnBot')); click(d.querySelector('#panel .homebadge'));
+ok(!d.getElementById('menu').classList.contains('hidden') && d.getElementById('confirmOverlay').classList.contains('hidden'), 'en una partida local el escudo vuelve al inicio sin preguntar (la partida queda guardada)');
+// Colores del tablero
+click(d.getElementById('btnWizard'));
+const th = [...d.querySelectorAll('#themeRows [data-theme]')];
+ok(th.length === 5 && th.find(b => b.dataset.theme === 'verde').classList.contains('on'), 'cinco colores de tablero; verde y blanco por defecto');
+ok(d.documentElement.style.getPropertyValue('--light') === '#eeeed2', 'el tablero usa verde y blanco');
+click(th.find(b => b.dataset.theme === 'azul'));
+ok(d.documentElement.style.getPropertyValue('--dark') === '#8ca2ad' && JSON.parse(w.localStorage.getItem('polychess_prefs')).boardTheme === 'azul', 'elegir azul cambia el tablero y queda guardado');
+{ // contraste: casillas claras y oscuras, última jugada, selección y jugadas posibles se distinguen en cada tema
+  const hex = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
+  const lum = c => { const f = v => { v /= 255; return v <= .03928 ? v / 12.92 : Math.pow((v + .055) / 1.055, 2.4); }; const [r, g, b] = c.map(f); return .2126 * r + .7152 * g + .0722 * b; };
+  const cr = (a, b) => { const x = lum(a), y = lum(b); return (Math.max(x, y) + .05) / (Math.min(x, y) + .05); };
+  const blend = (b, o) => b.map((v, i) => v * (1 - o[3]) + o[i] * o[3]);
+  const dist = (a, b) => Math.hypot(...a.map((v, i) => v - b[i]));
+  const ov = sel => { const m = html.match(new RegExp(sel.replace(/[.:]/g, '\\$&') + '\\{[^}]*?rgba\\(([^)]+)\\)')); return m[1].split(',').map(Number); };
+  const LAST = ov('.sq.last::before'), SEL = ov('.sq.sel::before'), MOVE = ov('.sq.move::after');
+  const bad = [];
+  if ([LAST, SEL, MOVE].some(a => a.length !== 4 || a.some(Number.isNaN))) bad.push('no se pudieron leer los colores de las marcas');
+  for (const [k, t] of Object.entries(w.__polychess.THEMES)) {
+    const L = hex(t.light), D = hex(t.dark);
+    if (cr(L, D) < 1.8) bad.push(k + ': claras y oscuras');
+    for (const [nm, b] of [['clara', L], ['oscura', D]]) {
+      if (dist(blend(b, LAST), b) < 35) bad.push(`${k}: última jugada en casilla ${nm}`);
+      if (dist(blend(b, SEL), b) < 35) bad.push(`${k}: selección en casilla ${nm}`);
+      if (cr(blend(b, MOVE), b) < 1.5) bad.push(`${k}: jugada posible en casilla ${nm}`);
+    }
+  }
+  ok(bad.length === 0, 'contraste en los cinco temas: casillas, última jugada, selección y jugadas posibles se distinguen' + (bad.length ? ' ' + bad.join('; ') : ''));
+}
+click(th.find(b => b.dataset.theme === 'verde'));
 ok(/const SERVER_URL = 'https:\/\/polychess\.jereguedesm\.workers\.dev'/.test(html), 'la página usa el servidor de salas desplegado por defecto');
 ok(errors.length === 0, 'sin errores de JavaScript ' + JSON.stringify(errors));
 console.log(fails ? fails + ' FALLAS' : 'Todo OK'); process.exit(fails ? 1 : 0);

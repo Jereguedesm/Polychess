@@ -156,6 +156,18 @@
   /* ---------- Juego ---------- */
   #game{height:100%;box-sizing:border-box;display:flex;gap:16px;align-items:center;justify-content:center;padding:8px;overflow:hidden}
   .log:empty{display:none}
+  .homebadge{all:unset;cursor:pointer;display:flex;align-items:center;gap:8px;padding:4px 10px 4px 4px;border-radius:12px;align-self:flex-start}
+  .homebadge img{width:34px;height:34px;filter:drop-shadow(0 2px 4px rgba(0,0,0,.5))}
+  .homebadge b{font-size:17px;font-weight:800;letter-spacing:2px;text-transform:uppercase;background:linear-gradient(#ffe29a,#e0b25a 55%,#a8792c);-webkit-background-clip:text;background-clip:text;color:transparent}
+  .homebadge small{font-size:12px;color:var(--muted);border-left:1px solid var(--panel2);padding-left:8px}
+  .homebadge:hover small{color:var(--text)}
+  #panel .homebadge{margin-bottom:2px}
+  .screen > .menu-wrap > .homebadge,.screen > .menu-box > .homebadge{margin-bottom:12px}
+  .themes{display:flex;flex-wrap:wrap;gap:8px;margin:6px 0 10px}
+  .themebtn{all:unset;cursor:pointer;display:flex;align-items:center;gap:8px;padding:6px 10px 6px 6px;border-radius:10px;border:2px solid var(--panel2);background:var(--panel);font-size:13px}
+  .themebtn.on{border-color:var(--accent)}
+  .themebtn i{display:grid;grid-template-columns:12px 12px;grid-template-rows:12px 12px;border-radius:4px;overflow:hidden}
+  .themebtn i em{display:block}
   #boardWrap{flex:0 0 auto;display:flex;align-items:center;justify-content:center}
   #board{display:grid;grid-template-columns:repeat(14,var(--cell));grid-template-rows:repeat(14,var(--cell));
     transition:transform .6s ease}
@@ -249,14 +261,27 @@
   .wizsteps button{background:var(--panel);border:2px solid transparent;color:var(--muted);border-radius:999px;padding:6px 12px;font-size:13px;cursor:pointer}
   .wizsteps button.on{border-color:var(--accent);color:var(--text)}
   .wizsteps button.done{color:var(--text)}
-  .wizpane{display:none}
-  .wizpane.on{display:block}
+  #wizard .wizpane{display:block;margin-bottom:10px}
+  #wizard .col{padding:12px 14px}
+  #wizard .section-title{margin-bottom:6px}
+  .modes.compact .mode{padding:8px 10px}
+  .modes.compact .big{font-size:26px}
+  .modes.compact .desc{font-size:12px}
+  #wizard .vopt{padding:8px 12px}
+  #wizard .vopt:not(.selected) > span{display:none}
+  .fold > summary{cursor:pointer;color:var(--muted);font-weight:600;padding:2px 0}
+  .fold[open] > summary{margin-bottom:8px;color:var(--text)}
+  .playbar{position:sticky;bottom:0;z-index:5;background:var(--bg);padding:8px 0 10px;border-top:1px solid var(--panel2)}
+  .playbar .playbtns{display:flex;gap:10px;margin:0}
+  .playbar .playbtns .btn{margin:0}
+  .wizsum{font-size:13px;color:var(--muted);margin-bottom:8px}
   .wiznav{display:flex;gap:10px;margin-top:12px}
   .wiznav .btn{margin:0}
   @media (max-width:520px){ .quick{flex-wrap:wrap} .quick .qtxt{flex-basis:100%} .quick .btn{flex:1 1 0} }
   .vopts.modelist{grid-template-columns:1fr 1fr}
   .vopts.three{grid-template-columns:1fr 1fr 1fr}
-  .vopt[disabled]{opacity:.5;cursor:not-allowed}
+  .vopt[disabled]{opacity:.45;cursor:not-allowed;border-style:dashed;border-color:var(--panel2)}
+  .vopt[disabled] .badge{margin:0 0 0 6px;vertical-align:middle}
   .vopt .badge{font-size:10px;vertical-align:middle}
   .section-title.sub3{margin-top:12px}
   @media (max-width:520px){ .vopts.three{grid-template-columns:1fr} .vopts.modelist{grid-template-columns:1fr} }
@@ -304,7 +329,10 @@
   .log div{border-bottom:1px solid rgba(255,255,255,.05);padding:2px 0}
   .actions{display:flex;gap:8px}
   .actions .btn{margin-top:0;font-size:15px;padding:11px}
-  .actions.view .iconbtn{flex:1 1 0;width:auto}
+  .actions.view{flex-wrap:wrap;gap:6px}
+  .actions.view .vbtn{flex:1 1 auto;width:auto;padding:7px 10px;font-size:13px;font-weight:600;border-radius:10px;color:var(--muted);border:1px solid var(--panel2)}
+  .actions.view .vbtn.on{color:#1d1f24;background:var(--accent);border-color:var(--accent)}
+  .actions.view .vbtn:hover{color:var(--text)}
   .actions .iconbtn{flex:0 0 auto;width:52px;display:flex;align-items:center;justify-content:center;color:#7d8490}
   .actions .iconbtn.on{color:var(--accent);background:#3b3a33}
 
@@ -374,6 +402,14 @@
     </div>
   </div>
 </div>
+<div class="overlay hidden" id="confirmOverlay">
+  <div class="dialog">
+    <h2 id="confirmTitle">¿Volver al inicio?</h2>
+    <p id="confirmText"></p>
+    <button class="btn primary" id="btnConfirmYes">Salir</button>
+    <button class="btn secondary" id="btnConfirmNo">Seguir jugando</button>
+  </div>
+</div>
 <div class="overlay hidden" id="rulesOverlay">
   <div class="dialog widedlg rulesdlg">
     <h2>Reglas de Polychess en 30 segundos</h2>
@@ -413,53 +449,44 @@
 <div id="wizard" class="screen hidden">
   <div class="menu-wrap wiz">
     <div class="wizhead">
-      <button class="btn secondary wizback" id="btnWizHome">Inicio</button>
-      <h2>Armar partida</h2>
+      <h2>Crear partida</h2>
     </div>
-    <nav class="wizsteps" id="wizSteps">
-      <button data-step="1">1 · Jugadores</button><button data-step="2">2 · Equipos</button><button data-step="3">3 · Modo</button><button data-step="4">4 · Ejércitos</button><button data-step="5">5 · Jugar</button>
+    <nav class="wizsteps hidden" id="wizSteps">
+      <button data-step="1">1</button><button data-step="2">2</button><button data-step="3">3</button><button data-step="4">4</button><button data-step="5">5</button>
     </nav>
     <section class="col wizpane" data-pane="1">
-      <div class="section-title">¿Cuántos juegan?</div>
-      <div class="modes three">
-        <button class="mode" id="mode2">
-          <div class="big">2</div>
-          <div class="desc">Tablero clásico de 8×8.</div>
-        </button>
-        <button class="mode" id="mode3">
-          <div class="big">3</div>
-          <div class="desc">Tablero hexagonal.</div>
-        </button>
-        <button class="mode" id="mode4">
-          <div class="big">4</div>
-          <div class="desc">Tablero en cruz.</div>
-        </button>
+      <div class="section-title">Jugadores</div>
+      <div class="modes three compact">
+        <button class="mode" id="mode2"><div class="big">2</div><div class="desc">8×8</div></button>
+        <button class="mode" id="mode3"><div class="big">3</div><div class="desc">Hexágono</div></button>
+        <button class="mode" id="mode4"><div class="big">4</div><div class="desc">Cruz o codo a codo</div></button>
       </div>
     </section>
-    <section class="col wizpane" data-pane="2">
-      <div class="section-title">Distribución de equipos</div>
+    <section class="col wizpane" data-pane="2" id="paneTeams">
+      <div class="section-title">Modo</div>
       <div class="variant" id="teamMenu"></div>
     </section>
     <section class="col wizpane" data-pane="3">
-      <div class="section-title">Modo y detalles</div>
       <div class="variant" id="variantMenu"></div>
-      <div class="section-title sub3">Opciones</div>
+    </section>
+    <details class="col wizpane fold" data-pane="4" id="moreOpts">
+      <summary>Más opciones: ejércitos, colores del tablero y opciones de juego</summary>
       <div id="gameOptsMenu"></div>
-    </section>
-    <section class="col wizpane" data-pane="4">
-      <div class="section-title">Ejércitos</div>
+      <div class="section-title sub3">Ejércitos</div>
       <div class="colors" id="colorRows"></div>
-      <label class="opt"><input type="checkbox" id="optRotate"> Girar el tablero hacia quien juega</label>
-    </section>
-    <section class="col wizpane" data-pane="5">
-      <div class="section-title">Resumen</div>
-      <div class="lobbyvariant" id="wizSummary"></div>
+      <div class="section-title sub3">Colores del tablero</div>
+      <div class="themes" id="themeRows"></div>
+      <label class="opt" id="optRotateRow"><input type="checkbox" id="optRotate"> Girar el tablero hacia quien juega</label>
+    </details>
+    <section class="wizpane playbar" data-pane="5">
+      <div class="wizsum" id="wizSummary"></div>
       <div class="playbtns">
-        <button class="btn primary" id="btnStart">Jugar en este dispositivo</button>
+        <button class="btn primary" id="btnStart">Jugar aquí</button>
         <button class="btn secondary" id="btnWizOnline">Crear sala en línea</button>
       </div>
     </section>
-    <div class="wiznav">
+    <div class="wiznav hidden">
+      <button class="btn secondary" id="btnWizHome">Inicio</button>
       <button class="btn secondary" id="btnWizPrev">Atrás</button>
       <button class="btn primary" id="btnWizNext">Siguiente</button>
     </div>
@@ -538,15 +565,15 @@
       </div>
     </div>
     <div class="actions view">
-      <button class="btn secondary iconbtn" id="btnViewL" title="Girar la vista 90° a la izquierda" aria-label="Girar la vista 90° a la izquierda"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M5 12a7 7 0 1 0 2.05-4.95" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/><path d="M5 3v4.5h4.5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/><text x="12" y="15.5" font-size="8" text-anchor="middle" fill="currentColor" font-family="sans-serif" font-weight="700">90</text></svg></button>
-      <button class="btn secondary iconbtn" id="btnView180" title="Girar la vista media vuelta" aria-label="Girar la vista media vuelta"><span style="font-weight:800;font-size:14px">180°</span></button>
-      <button class="btn secondary iconbtn" id="btnViewR" title="Girar la vista 90° a la derecha" aria-label="Girar la vista 90° a la derecha"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M19 12a7 7 0 1 1-2.05-4.95" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/><path d="M19 3v4.5h-4.5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/><text x="12" y="15.5" font-size="8" text-anchor="middle" fill="currentColor" font-family="sans-serif" font-weight="700">90</text></svg></button>
-      <button class="btn secondary iconbtn" id="btnRotate" title="Girar el tablero hacia quien juega" aria-label="Girar el tablero hacia quien juega" aria-pressed="false"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.34-5.66" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/><path d="M20 3v5h-5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+      <button class="btn secondary vbtn" id="btnViewL" title="Girar la vista a la izquierda" aria-label="Girar la vista a la izquierda">⟲ Girar</button>
+      <button class="btn secondary vbtn" id="btnView180" title="Dar vuelta la vista" aria-label="Dar vuelta la vista">Dar vuelta</button>
+      <button class="btn secondary vbtn" id="btnViewR" title="Girar la vista a la derecha" aria-label="Girar la vista a la derecha">Girar ⟳</button>
+      <button class="btn secondary vbtn" id="btnRotate" title="Girar el tablero hacia quien juega" aria-label="Girar el tablero hacia quien juega" aria-pressed="false">Giro automático</button>
     </div>
     <div class="actions">
       <button class="btn secondary" id="btnUndo">Deshacer</button>
       <button class="btn secondary hidden" id="btnPass">Pasar</button>
-      <button class="btn secondary" id="btnMenu">Menú</button>
+      <button class="btn secondary" id="btnMenu">Inicio</button>
     </div>
   </div>
 </div>
@@ -762,7 +789,7 @@ const Engine = (() => {
              duels: opts.variant === 'teams' ? DUELS.map(([a, b]) => ({ a, b, result: null })) : null,
              awaitQueen: null, over: false, winTeam: null,
              opts: { fog: opts.variant === 'teams' && !!opts.fog,
-                     showCheck: opts.showCheck !== false && !(opts.variant === 'teams' && opts.fog), allowPass: !!opts.allowPass,
+                     showCheck: opts.rules === 'classic' || (opts.showCheck !== false && !(opts.variant === 'teams' && opts.fog)), allowPass: !!opts.allowPass,
                      passLimit: Number.isInteger(opts.passLimit) && opts.passLimit >= 0 ? opts.passLimit : 3, c960,
                      rules: opts.rules === 'classic' ? 'classic' : 'polychess' },
              setup,
@@ -1725,6 +1752,7 @@ const Engine = (() => {
   // ----- Menú -----
   // Ejércitos: por cada posición, color (8 opciones) y estilo de piezas con vista previa.
   function drawColorRows() {
+    $('optRotateRow').classList.toggle('hidden', nPlayers() === 2); // de a 2 no hace falta girar hacia quien juega (Jere)
     const lay = variantOpts().layout;
     $('colorRows').innerHTML = [0, 1, 2, 3].map(q => posName(q, lay)).map((pos, q) => !seatsFor(lay).includes(q) ? '' :
       `<div class="crow"><span class="pos">${pos}</span><span class="sws">` +
@@ -1775,7 +1803,12 @@ const Engine = (() => {
   const botLevel = () => Number.isInteger(prefs.botLevel) && prefs.botLevel >= 1 && prefs.botLevel <= 8 ? prefs.botLevel : 3;
   // Opciones de la partida (las decide quien crea la partida o la sala).
   function drawGameOpts() {
+    drawSummary();
     const v = variantOpts(), cl = v.rules === 'classic';
+    if (cl) { // con reglas clásicas el jaque se marca siempre y no hay pases (Jere: "no tiene sentido que aparezcan")
+      $('gameOptsMenu').innerHTML = `<div class="vnote">Con reglas clásicas el rey en jaque se marca siempre y no se puede pasar el turno: no hay opciones que elegir.</div>`;
+      return;
+    }
     const html =
       `<label class="opt"><input type="checkbox" class="o-check" ${v.showCheck ? 'checked' : ''}> Avisar cuando un rey está atacado</label>
        <label class="opt"><input type="checkbox" class="o-pass" ${v.allowPass && !cl ? 'checked' : ''} ${cl ? 'disabled' : ''}> Permitir pasar el turno${cl ? ' (solo con reglas de Polychess)' : ''}
@@ -1790,7 +1823,7 @@ const Engine = (() => {
     });
   }
   const RULES_TEXT = { classic: 'Reglas clásicas: no se puede dejar el rey en jaque y gana el jaque mate.', polychess: 'Reglas de Polychess: sin restricción de jaque, se pierde cuando te comen el rey.' };
-  const optsSummary = o => `${RULES_TEXT[o.rules === 'classic' ? 'classic' : 'polychess']} Aviso de rey atacado: ${o.showCheck !== false ? 'sí' : 'no'}. Pasar el turno: ${o.rules !== 'classic' && o.allowPass ? `sí, ${o.passLimit} ${o.passLimit === 1 ? 'pase' : 'pases'} por jugador, nunca dos seguidos; dos pases seguidos terminan en empate` : 'no'}.`;
+  const optsSummary = o => o.rules === 'classic' ? RULES_TEXT.classic : `${RULES_TEXT.polychess} Aviso de rey atacado: ${o.showCheck !== false ? 'sí' : 'no'}. Pasar el turno: ${o.rules !== 'classic' && o.allowPass ? `sí, ${o.passLimit} ${o.passLimit === 1 ? 'pase' : 'pases'} por jugador, nunca dos seguidos; dos pases seguidos terminan en empate` : 'no'}.`;
   const RULE_TEXT = {
     refuerzo: 'Cuando termina un duelo, salen sus dos ejércitos y el compañero del ganador recibe una dama para su primera fila.',
     bughouse: 'La primera captura de un rey gana la partida para el equipo.',
@@ -1823,7 +1856,7 @@ const Engine = (() => {
   ];
   const START_POS = [
     { k: null, title: 'Clásica', desc: 'La posición de siempre.' },
-    { k: 'same', title: '960 igual', desc: 'Fondo sorteado, el mismo para los cuatro.' },
+    { k: 'same', title: '960 igual', desc: 'Fondo sorteado, el mismo para todos.' },
     { k: 'mixed', title: '960 distinta', desc: 'Un sorteo distinto para cada jugador.' },
   ];
   const QUICK = [
@@ -1837,7 +1870,7 @@ const Engine = (() => {
   const QUICK_BASE = { fog: false, showCheck: true, allowPass: false, passLimit: 3, c960: null, layout: 'cross', rules: 'polychess' };
   const opt = (list, cur, attr) => list.map(o =>
     `<button class="vopt ${o.k === cur ? 'selected' : ''}" data-${attr}="${o.k || 'clasica'}" ${o.soon || o.soonText ? 'disabled' : ''}>` +
-    `<b>${o.title}${o.soon ? ' <span class="badge">Próximamente</span>' : ''}</b><span>${o.desc}</span></button>`).join('');
+    `<b>${o.title}${o.soon || o.soonText ? ` <span class="badge">${o.soonText || 'Próximamente'}</span>` : ''}</b><span>${o.desc}</span></button>`).join('');
   const nPlayers = () => prefs.players === 2 || prefs.players === 3 ? prefs.players : 4;
   function drawPlayers() {
     const n = nPlayers();
@@ -1848,8 +1881,10 @@ const Engine = (() => {
     drawPlayers(); drawTeams(); drawVariant(); drawGameOpts(); drawColorRows(); drawWizOnline();
   });
   function drawTeams() {
+    drawSummary();
     const v = variantOpts(), cur = v.variant === 'teams' ? v.layout : 'ffa';
     const el = $('teamMenu');
+    $('paneTeams').classList.toggle('hidden', v.layout === 'tri'); // de a 3 no hay nada que elegir acá
     if (v.layout === 'tri') {
       el.innerHTML = `<div class="vopts"><button class="vopt selected" data-t="tri"><b>Cada uno por su cuenta</b><span>Tres ejércitos en un hexágono, en lados alternos. Gana el último rey en pie.</span></button></div>`;
       return;
@@ -1862,8 +1897,8 @@ const Engine = (() => {
           `<label>Jugás con <select class="pick o-side" aria-label="Color propio"><option value="white" ${v.bot.side === 'white' ? 'selected' : ''}>blancas</option><option value="black" ${v.bot.side === 'black' ? 'selected' : ''}>negras</option><option value="random" ${v.bot.side === 'random' ? 'selected' : ''}>al azar</option></select></label></div>` +
           `<div class="vnote">Nivel 1: juega casi al azar. Nivel 8: mucho más fuerte que cualquier persona. La primera vez se descarga el motor (unos 1,9 MB).</div>` : '');
       el.querySelectorAll('[data-o]').forEach(b => b.onclick = () => { prefs.opponent = b.dataset.o; savePrefs(); drawTeams(); drawVariant(); drawGameOpts(); drawWizOnline(); });
-      const lv = el.querySelector('.o-level'); if (lv) lv.onchange = () => { prefs.botLevel = +lv.value; savePrefs(); };
-      const sd = el.querySelector('.o-side'); if (sd) sd.onchange = () => { prefs.botSide = sd.value; savePrefs(); };
+      const lv = el.querySelector('.o-level'); if (lv) lv.onchange = () => { prefs.botLevel = +lv.value; savePrefs(); drawSummary(); };
+      const sd = el.querySelector('.o-side'); if (sd) sd.onchange = () => { prefs.botSide = sd.value; savePrefs(); drawSummary(); };
       return;
     }
     el.innerHTML = `<div class="vopts three">${opt(TEAMS, cur, 't')}</div>` + (cur !== 'ffa' ? `<div class="vnote">${teamsText(colorSel, v.layout)}</div>` : '');
@@ -1875,12 +1910,13 @@ const Engine = (() => {
     });
   }
   function drawVariant() {
+    drawSummary();
     const v = variantOpts();
     const html =
-      `<div class="section-title sub3">Reglas</div><div class="vopts modelist">${opt(v.bot ? RULESETS.map(o => o.k === 'polychess' ? { ...o, soonText: 1 } : o) : RULESETS, v.rules, 'rules')}</div>` +
+      `<div class="section-title sub3">Reglas</div><div class="vopts modelist">${opt(v.bot ? RULESETS.map(o => o.k === 'polychess' ? { ...o, soonText: 'No disponible contra Stockfish' } : o) : RULESETS, v.rules, 'rules')}</div>` +
       (v.bot ? `<div class="vnote">Contra Stockfish se juega con reglas clásicas: el motor no conoce las de Polychess.</div>` : '') +
       (v.variant === 'teams' ? `<div class="section-title sub3">Regla de equipo</div><div class="vopts modelist">${opt(RULES, v.teamRule, 'm')}</div>` : '') +
-      `<div class="section-title sub3">Posición inicial</div><div class="vopts three">${opt(START_POS, v.c960, 's')}</div>` +
+      `<div class="section-title sub3">Posición inicial</div><div class="vopts three">${opt(START_POS.map(o => o.k === 'same' ? { ...o, desc: `Fondo sorteado, el mismo para ${['', '', 'los dos', 'los tres', 'los cuatro'][nPlayers()]}.` } : o), v.c960, 's')}</div>` +
       (v.c960 ? `<div class="vnote">Ajedrez 960: se sortea el orden de la primera fila con los alfiles en casillas de distinto color y el rey entre las torres. Para enrocar, tocá tu torre con el rey ya elegido: el rey y la torre terminan donde terminarían en un enroque normal.</div>` : '') +
       (v.variant === 'teams' ? `<label class="opt" style="margin-top:10px"><input type="checkbox" class="o-fog" ${v.fog ? 'checked' : ''}>
       <span>Niebla de guerra (solo en línea)<br><small style="color:var(--muted)">Cada equipo ve sus piezas y las casillas a las que pueden moverse o atacar; el resto queda tapado. Sin aviso de rey atacado.</small></span></label>` : '');
@@ -1909,23 +1945,32 @@ const Engine = (() => {
   }
   // Navegación del asistente
   let wizStep = 1;
+  // Resumen de una línea de la partida que se va a crear (se actualiza con cada cambio).
+  function shortSummary(v) {
+    const parts = [];
+    if (v.layout === 'duo') parts.push('1 contra 1' + (v.bot ? ` · Contra Stockfish, nivel ${v.bot.level}, ${{ white: 'con blancas', black: 'con negras', random: 'color al azar' }[v.bot.side]}` : ''));
+    else if (v.layout === 'tri') parts.push('3 jugadores, todos contra todos');
+    else if (v.variant === 'teams') parts.push(`2 contra 2${v.layout === 'codo' ? ' codo a codo' : ''}, ${v.teamRule === 'bughouse' ? 'Bughouse' : 'Refuerzo'}`);
+    else parts.push('4 jugadores, todos contra todos');
+    parts.push(v.rules === 'classic' ? 'Reglas clásicas' : 'Reglas de Polychess');
+    if (v.c960) parts.push(v.c960 === 'same' ? '960 igual' : '960 distinta');
+    if (v.rules !== 'classic') { parts.push(`Aviso de rey atacado: ${v.showCheck ? 'sí' : 'no'}`); parts.push(v.allowPass ? `${v.passLimit} ${v.passLimit === 1 ? 'pase' : 'pases'} por jugador` : 'sin pases'); }
+    if (v.variant === 'teams' && v.fog) parts.push('niebla (solo en línea)');
+    return parts.join(' · ');
+  }
+  function drawSummary() { if ($('wizSummary')) $('wizSummary').textContent = shortSummary(variantOpts()); }
   function showStep(n) {
     wizStep = Math.max(1, Math.min(5, n));
     document.querySelectorAll('.wizpane').forEach(p => p.classList.toggle('on', +p.dataset.pane === wizStep));
     document.querySelectorAll('#wizSteps [data-step]').forEach(b => { b.classList.toggle('on', +b.dataset.step === wizStep); b.classList.toggle('done', +b.dataset.step < wizStep); });
     $('btnWizPrev').style.visibility = wizStep === 1 ? 'hidden' : 'visible';
     $('btnWizNext').classList.toggle('hidden', wizStep === 5);
-    if (wizStep === 5) {
-      const v = variantOpts();
-      $('wizSummary').innerHTML = variantSummary(v.variant, v.teamRule, colorSel, false, v.c960, v.layout) +
-        (v.bot ? ` Contra Stockfish, nivel ${v.bot.level}; jugás con ${{ white: 'blancas', black: 'negras', random: 'un color al azar' }[v.bot.side]}.` : '') + '<br>' + esc(optsSummary(v)) +
-        (v.variant === 'teams' && v.fog ? '<br>Niebla de guerra: solo en la sala en línea.' : '');
-    }
+    drawSummary();
   }
   function openWizard() {
     quickCfg = null;
     show('wizard');
-    drawPlayers(); drawColorRows(); drawTeams(); drawVariant(); drawGameOpts(); drawWizOnline();
+    drawPlayers(); drawColorRows(); drawTeams(); drawVariant(); drawGameOpts(); drawWizOnline(); drawThemes();
     showStep(1);
   }
   $('btnWizard').onclick = openWizard;
@@ -1935,7 +1980,7 @@ const Engine = (() => {
   document.querySelectorAll('#wizSteps [data-step]').forEach(b => b.onclick = () => showStep(+b.dataset.step));
   $('btnWizOnline').onclick = () => openOnline('', true);
   // Contra Stockfish no hay sala en línea.
-  function drawWizOnline() { const b = !!variantOpts().bot; $('btnWizOnline').disabled = b; $('btnWizOnline').style.opacity = b ? .5 : 1; $('btnWizOnline').title = b ? 'Contra Stockfish se juega en este dispositivo' : ''; }
+  function drawWizOnline() { $('btnWizOnline').classList.toggle('hidden', !!variantOpts().bot); drawSummary(); } // contra Stockfish no hay sala en línea
 
   const drawStyleRows = () => drawColorRows();
   function savePrefs() {
@@ -1949,7 +1994,7 @@ const Engine = (() => {
   };
   $('btnOnline').onclick = () => openOnline('');
   $('optRotate').onchange = savePrefs;
-  $('btnMenu').onclick = () => { leaveOnline(); showMenu(); };
+  $('btnMenu').onclick = () => goHome();
   $('btnWinMenu').onclick = () => { $('winOverlay').classList.add('hidden'); leaveOnline(); showMenu(); };
   $('btnAgain').onclick = () => {
     $('winOverlay').classList.add('hidden');
@@ -2178,10 +2223,53 @@ const Engine = (() => {
     ana.cur = Math.max(0, Math.min(ana.fens.length - 1, Math.round((e.clientX - r.left) / (r.width || 1) * (ana.fens.length - 1)))); drawAnalysis();
   };
 
+
+  // ----- Colores del tablero (Jere: "me gusta el verde y blanco. Aunque azul y blanco, escala de grises y todos de madera también están buenos") -----
+  const BOARD_THEMES = {
+    verde: { name: 'Verde y blanco', light: '#eeeed2', dark: '#769656' },
+    azul: { name: 'Azul y blanco', light: '#dee3e6', dark: '#8ca2ad' },
+    grises: { name: 'Grises', light: '#e6e6e6', dark: '#9a9a9a' },
+    madera: { name: 'Madera clara', light: '#efe3c8', dark: '#b98a5e' },
+    nogal: { name: 'Nogal', light: '#e8d6bc', dark: '#8b5a3c' },
+  };
+  const themeOf = () => BOARD_THEMES[prefs.boardTheme] ? prefs.boardTheme : 'verde';
+  function applyTheme() {
+    const t = BOARD_THEMES[themeOf()];
+    document.documentElement.style.setProperty('--light', t.light);
+    document.documentElement.style.setProperty('--dark', t.dark);
+  }
+  function drawThemes() {
+    const cur = themeOf();
+    $('themeRows').innerHTML = Object.entries(BOARD_THEMES).map(([k, t]) =>
+      `<button class="themebtn ${k === cur ? 'on' : ''}" data-theme="${k}" aria-pressed="${k === cur}"><i><em style="background:${t.light}"></em><em style="background:${t.dark}"></em><em style="background:${t.dark}"></em><em style="background:${t.light}"></em></i>${t.name}</button>`).join('');
+    $('themeRows').querySelectorAll('[data-theme]').forEach(b => b.onclick = () => { prefs.boardTheme = b.dataset.theme; savePrefs(); applyTheme(); drawThemes(); });
+  }
+  applyTheme();
+
+  // ----- Escudo y vuelta al inicio en todas las pantallas (Jere: "El logo de Polychess no debería desaparecer, y debería haber un botón para volver al inicio en todo momento") -----
+  const badge = () => { const b = document.createElement('button'); b.className = 'homebadge'; b.setAttribute('aria-label', 'Volver al inicio');
+    b.innerHTML = '<img src="logo.svg" alt=""><b>Polychess</b><small>Inicio</small>'; b.onclick = () => goHome(); return b; };
+  $('panel').prepend(badge());
+  ['wizard', 'online', 'lobby'].forEach(k => { const box = $(k).firstElementChild; box.prepend(badge()); });
+  // Salir de una partida en línea en curso deja el lugar vacío: se pide confirmación. Una partida local queda guardada.
+  function goHome() {
+    const live = online() && state && !E.isOver(state) && !$('game').classList.contains('hidden');
+    const inRoom = online() && !$('lobby').classList.contains('hidden');
+    if (live || inRoom) {
+      $('confirmTitle').textContent = live ? '¿Salir de la partida en línea?' : '¿Salir de la sala?';
+      $('confirmText').textContent = live ? 'Tu lugar queda vacío y los demás siguen sin vos. Podés volver a entrar con el código de la sala.' : 'Podés volver a entrar con el código de la sala.';
+      $('confirmOverlay').classList.remove('hidden');
+      return;
+    }
+    leaveOnline(); showMenu();
+  }
+  $('btnConfirmYes').onclick = () => { $('confirmOverlay').classList.add('hidden'); leaveOnline(); showMenu(); };
+  $('btnConfirmNo').onclick = () => $('confirmOverlay').classList.add('hidden');
+
   // ----- Partida local -----
   function startLocal(saved) {
     mode = 'local';
-    rotateOpt = $('optRotate').checked;
+    rotateOpt = $('optRotate').checked && variantOpts().layout !== 'duo';
     if (saved && saved.state) {
       state = saved.state; history = saved.history || [];
       if (typeof saved.rotate === 'boolean') rotateOpt = saved.rotate;
@@ -2414,6 +2502,7 @@ const Engine = (() => {
     }).join('');
     $('log').innerHTML = state.log.slice(-30).reverse().map(s => `<div>${esc(s)}</div>`).join('');
     $('btnRotate').classList.toggle('on', rotateOpt);
+    $('btnRotate').classList.toggle('hidden', GEO.layout === 'duo');
     $('btnRotate').setAttribute('aria-pressed', rotateOpt ? 'true' : 'false');
     const allowPass = !!(state.opts && state.opts.allowPass);
     $('btnPass').classList.toggle('hidden', !allowPass);
@@ -3081,7 +3170,7 @@ const Engine = (() => {
   if (salaParam) openOnline(cleanCode(salaParam));
 
   // Para las pruebas automáticas.
-  window.__polychess = { get state() { return state; }, get mode() { return mode; }, get net() { return net; }, E, SF,
+  window.__polychess = { get state() { return state; }, get mode() { return mode; }, get net() { return net; }, E, SF, THEMES: BOARD_THEMES,
     load(st) { state = st; if (mode === 'host') hostBroadcast(); else render(); } };
 })();
 </script>
