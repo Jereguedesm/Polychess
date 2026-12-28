@@ -27,6 +27,7 @@ Cada entrada: fecha, qué se decidió, quién lo decidió y por qué. "Jere" = d
 - **Colores del tablero** (Jere: "me gusta el verde y blanco. Aunque azul y blanco, escala de grises y todos de madera también están buenos"): verde y blanco (por defecto), azul y blanco, grises, madera clara (la de antes) y nogal; se elige en "Más opciones" y vale para todos los tableros. Prueba automática de contraste: casillas claras contra oscuras al menos 1,8:1; última jugada y selección a una distancia de color de 35 o más; marca de jugada posible al menos 1,5:1.
 - **Controles de la partida**: botones con texto ("⟲ Girar", "Dar vuelta", "Girar ⟳", "Giro automático"); "Menú" pasa a "Inicio".
 - **prueba-pantalla.html**: abre el juego en 8 tamaños (de 1920×940 a 360×740) y comprueba que el inicio entra sin desplazamiento y que los tableros de 2, 3, 4 y codo a codo se ven completos. Necesita un navegador real: en este entorno no hay uno.
+  - **Verificado por Jere** (28/12 16:54, Chrome 159 en Windows, sobre la v7.9): 40 de 40 en los 8 tamaños simulados (inicio, y tableros de 2, 3, 4 y codo a codo).
 
 ## 2026-12-28 (v7.7.1: tocar y tocar, inicio simple)
 
