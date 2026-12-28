@@ -13,6 +13,13 @@ Cada entrada: fecha, qué se decidió, quién lo decidió y por qué. "Jere" = d
 - **Servidor en Cloudflare Workers + Durable Objects** (Jere aprobó Cloudflare el 2026-12-28; la propuesta es del 2026-12-28): reemplaza la conexión directa entre dispositivos (P2P), que falló en la prueba real del 2026-12-27.
 - **Criterio de terminado del servidor** (acordado el 2026-12-28): 4 dispositivos en redes distintas juegan una partida completa.
 
+## 2026-12-28 (v8.3: menús sin desplazamiento y vista previa)
+
+- **Regla general** (Jere: "un menú no debe tener scroll salvo que sea muy hardcore"): en PC ningún menú se desplaza. Crear partida pasa a dos columnas: la configuración a la izquierda y, a la derecha, el resumen, Jugar aquí, Crear sala en línea y Más opciones (Jere: "mové los botones de crear sala y jugar aquí + 'más opciones' a la derecha"). Si se abre Más opciones y no entra, se desplaza solo esa columna. En ventanas bajas (hasta 820 px de alto) la configuración se compacta, y el agrandado automático del inicio ya no se aplica a Crear partida.
+- **En teléfono** (por defecto): no entra todo en una pantalla, así que el mínimo razonable es que el botón Jugar aquí quede siempre a la vista, fijo abajo, y la configuración se desplace por encima.
+- **prueba-pantalla.html** comprueba ahora que en PC (incluidas 1366×657, una notebook de 1366×768 con las barras del navegador, y 1920×1080) el inicio, Crear partida con los 9 tipos de partida y la pantalla para unirse entren sin desplazamiento, y que en teléfono Jugar aquí quede a la vista.
+- **Vista previa de colores** (Jere: "un display de las piezas y tablero en un 6x2"): en Más opciones, una fila por ejército con sus seis piezas, en su color y estilo, sobre los colores de tablero elegidos; se actualiza con cada cambio. Las muestras de colores de tablero son un poco más grandes.
+
 ## 2026-12-28 (v8.2.2: aviso de versión nueva)
 
 - **Por qué Jere vio el selector bloqueado después de la 8.2.1**: su captura es de la 8.2. GitHub terminó de publicar la 8.2.1 a las 16:29:39 (hora de Argentina; dato del registro de publicaciones de GitHub) y su mensaje es de las 16:30; además GitHub Pages deja que el navegador use una copia guardada hasta 10 minutos.

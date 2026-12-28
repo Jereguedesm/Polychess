@@ -21,7 +21,7 @@
 <body>
 <main>
   <h1>Prueba automática de pantallas</h1>
-  <p>Abre el juego en ventanas del tamaño de PC, tableta y teléfono comunes, y comprueba que el inicio entra sin barra de desplazamiento y que los tableros de 2, 3 y 4 jugadores, codo a codo y los circulares se ven completos, también con el chat y los botones de una sala en línea. Desde la v8.1 además mide el tamaño: en vertical el tablero va arriba y ocupa al menos el 92% del ancho; acostado, al menos el 85% del espacio que le deja el panel; el escudo con Inicio se ve y las coordenadas miden al menos 8 px. Desde la v8.2 abre también el análisis con Stockfish y comprueba que entra sin desplazamiento y que, acostado, queda horizontal. Tarda unos segundos. No usa datos tuyos.</p>
+  <p>Abre el juego en ventanas del tamaño de PC, tableta y teléfono comunes, y comprueba que el inicio entra sin barra de desplazamiento y que los tableros de 2, 3 y 4 jugadores, codo a codo y los circulares se ven completos, también con el chat y los botones de una sala en línea. Desde la v8.1 además mide el tamaño: en vertical el tablero va arriba y ocupa al menos el 92% del ancho; acostado, al menos el 85% del espacio que le deja el panel; el escudo con Inicio se ve y las coordenadas miden al menos 8 px. Desde la v8.3 comprueba que en PC ningún menú tenga desplazamiento (inicio, Crear partida con los 9 tipos de partida y unirse a una sala) y que en teléfono el botón Jugar aquí quede siempre a la vista. Desde la v8.2 abre también el análisis con Stockfish y comprueba que entra sin desplazamiento y que, acostado, queda horizontal. Tarda unos segundos. No usa datos tuyos.</p>
   <button id="go">Probar</button><button class="sec" id="copy">Copiar resultado</button>
   <div id="sum"></div>
   <div id="out"></div>
@@ -30,7 +30,7 @@
 <script>
 (async () => {
   const $ = id => document.getElementById(id);
-  const SIZES = [[1920, 940, 'PC grande'], [1536, 864, 'PC'], [1366, 768, 'notebook'], [1280, 720, 'notebook chica'], [768, 1024, 'tableta'], [412, 915, 'teléfono grande'], [390, 844, 'teléfono'], [360, 740, 'teléfono chico']];
+  const SIZES = [[1920, 940, 'PC grande'], [1536, 864, 'PC'], [1366, 768, 'notebook'], [1366, 657, 'notebook con las barras del navegador'], [1920, 1080, 'pantalla completa 1920×1080'], [1280, 720, 'notebook chica'], [768, 1024, 'tableta'], [412, 915, 'teléfono grande'], [390, 844, 'teléfono'], [360, 740, 'teléfono chico']];
   let lines = [], fails = 0;
   const out = (t, cls) => { lines.push(t); const d = document.createElement('div'); if (cls) d.className = cls; d.textContent = t; $('out').appendChild(d); };
   const ok = (c, m) => { if (!c) fails++; out((c ? 'ok  : ' : 'FALLA: ') + m, c ? 'ok' : 'fail'); };
@@ -69,6 +69,23 @@
         win.localStorage.removeItem('polychess_v2');
         await wait(150);
         ok(fits(win), `${name} (${w}×${h}): el inicio entra sin desplazamiento`);
+        // Menús sin desplazamiento (Jere: "un menú no debe tener scroll salvo que sea muy hardcore"): en PC, el inicio,
+        // Crear partida con cada tipo de partida y la pantalla de unirse entran enteros; en teléfono, el botón Jugar aquí
+        // queda siempre a la vista (la configuración se desplaza por debajo).
+        { const pc = w >= 1024 && w > h, bad = [];
+          const sel = q => { const b = d.querySelector(q); if (b) b.click(); };
+          const cases = [['2 personas', 2, '[data-o="human"]'], ['contra Stockfish', 2, '[data-o="bot"]'], ['circular de 2', 2, '[data-b="circ"]'], ['hexágono', 3, '[data-t="tri"]'], ['circular de 3', 3, '[data-b="circ"]'],
+            ['4 todos contra todos', 4, '[data-t="ffa"]'], ['2 contra 2', 4, '[data-t="cross"]'], ['codo a codo', 4, '[data-t="codo"]'], ['circular de 4', 4, '[data-b="circ"]']];
+          d.getElementById('btnWizard').click();
+          for (const [nm, n, q] of cases) {
+            d.getElementById('mode' + n).click(); sel('#teamMenu ' + q); await wait(40);
+            const sb = d.getElementById('btnStart').getBoundingClientRect();
+            if (pc ? !fits(win) : !(sb.bottom <= h + 1 && sb.top >= 0)) bad.push(nm);
+          }
+          ok(!bad.length, `${name} (${w}×${h}): Crear partida ${pc ? 'entra sin desplazamiento' : 'deja Jugar aquí siempre a la vista'} en los 9 tipos de partida${bad.length ? ' (falla: ' + bad.join(', ') + ')' : ''}`);
+          d.getElementById('btnWizHome') && d.querySelector('#wizard .homebadge') && d.querySelector('#wizard .homebadge').click(); await wait(40);
+          if (pc) { d.getElementById('btnOnline').click(); await wait(40); ok(fits(win), `${name} (${w}×${h}): la pantalla para unirse a una sala entra sin desplazamiento`); d.querySelector('#online .homebadge').click(); await wait(40); }
+        }
         const games = [
           ['2 jugadores', () => d.getElementById('btnBot').click()],
           ['3 jugadores', () => { d.getElementById('btnWizard').click(); d.getElementById('mode3').click(); d.querySelector('#teamMenu [data-t="tri"]').click(); d.getElementById('btnStart').click(); }],

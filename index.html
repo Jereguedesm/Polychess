@@ -68,9 +68,9 @@
     .menu-grid .col:last-child{grid-column:auto}
   }
   /* PC grande: todo más grande para aprovechar la pantalla */
-  @media (min-width:1280px) and (min-height:760px){ .menu-wrap{zoom:1.12} }
-  @media (min-width:1440px) and (min-height:900px){ .menu-wrap{zoom:1.22} }
-  @media (min-width:1700px) and (min-height:1000px){ .menu-wrap{zoom:1.38} }
+  @media (min-width:1280px) and (min-height:760px){ #menu .menu-wrap{zoom:1.12} }
+  @media (min-width:1440px) and (min-height:900px){ #menu .menu-wrap{zoom:1.22} }
+  @media (min-width:1700px) and (min-height:1000px){ #menu .menu-wrap{zoom:1.38} }
   @media (max-width:520px){
     #menu{padding:14px 10px}
     .brand{gap:12px;margin-bottom:14px}
@@ -169,7 +169,10 @@
   .themes{display:flex;flex-wrap:wrap;gap:8px;margin:6px 0 10px}
   .themebtn{all:unset;cursor:pointer;display:flex;align-items:center;gap:8px;padding:6px 10px 6px 6px;border-radius:10px;border:2px solid var(--panel2);background:var(--panel);font-size:13px}
   .themebtn.on{border-color:var(--accent)}
-  .themebtn i{display:grid;grid-template-columns:12px 12px;grid-template-rows:12px 12px;border-radius:4px;overflow:hidden}
+  .themebtn i{display:grid;grid-template-columns:15px 15px;grid-template-rows:15px 15px;border-radius:4px;overflow:hidden}
+  .preview{display:grid;grid-template-columns:repeat(6,var(--cell));--cell:34px;border-radius:8px;overflow:hidden;width:max-content;margin:2px 0 8px;box-shadow:0 2px 8px rgba(0,0,0,.35)}
+  .preview .sq{cursor:default}
+  .preview .pc{font-size:calc(var(--cell)*.82)}
   .themebtn i em{display:block}
   #boardWrap{flex:0 0 auto;display:flex;align-items:center;justify-content:center}
   #board{display:grid;grid-template-columns:repeat(14,var(--cell));grid-template-rows:repeat(14,var(--cell));
@@ -319,6 +322,33 @@
   .fold > summary{cursor:pointer;color:var(--muted);font-weight:600;padding:2px 0}
   .fold[open] > summary{margin-bottom:8px;color:var(--text)}
   .playbar{position:sticky;bottom:0;z-index:5;background:var(--bg);padding:8px 0 10px;border-top:1px solid var(--panel2)}
+  /* Crear partida: angosto = una columna (Más opciones y después los botones, fijos abajo); ancho = configuración a la
+     izquierda y, a la derecha, resumen, botones y Más opciones, sin desplazamiento (Jere: "un menú no debe tener scroll") */
+  #wizard .menu-wrap.wiz{display:flex;flex-direction:column}
+  .wizmain{display:contents}
+  .wizside{display:contents}
+  .wizside #moreOpts{order:1}
+  .wizside .playbar{order:2}
+  @media (min-width:900px) and (min-aspect-ratio:1/1){
+    #wizard{align-items:flex-start}
+    #wizard .menu-wrap.wiz{display:grid;grid-template-columns:minmax(0,1fr) 330px;grid-template-areas:"head head" "main side";column-gap:18px;align-items:start}
+    #wizard .wizhead{grid-area:head}
+    .wizmain{display:block;grid-area:main}
+    .wizside{display:flex;flex-direction:column;gap:10px;grid-area:side;position:sticky;top:0;max-height:calc(100vh - 48px);overflow:auto}
+    .wizside .playbar{order:0;position:static;border-top:0;padding:0;background:none}
+    .wizside .playbar .wizsum{background:var(--panel);border-radius:12px;padding:10px 12px;margin-bottom:10px;line-height:1.5}
+    .wizside .playbar .playbtns{flex-direction:column}
+    .wizside #moreOpts{order:1;margin-bottom:0}
+    #wizard .wizmain .wizpane:last-child{margin-bottom:0}
+  }
+  @media (min-width:900px) and (min-aspect-ratio:1/1) and (max-height:820px){
+    #wizard.screen{padding-top:12px;padding-bottom:8px}
+    #wizard .wizhead{margin-bottom:6px} #wizard .wizhead h2{font-size:20px}
+    #wizard .col{padding:8px 12px} #wizard .wizpane{margin-bottom:8px}
+    #wizard .section-title{margin-bottom:4px}
+    #wizard .modes.compact .mode{padding:6px 10px} #wizard .modes.compact .big{font-size:22px}
+    #wizard .vopt{padding:6px 10px} #wizard .vopts{gap:8px}
+  }
   .playbar .playbtns{display:flex;gap:10px;margin:0}
   .playbar .playbtns .btn{margin:0}
   .wizsum{font-size:13px;color:var(--muted);margin-bottom:8px}
@@ -451,7 +481,7 @@
       <div>
         <h1 class="wordmark">Poly<span>chess</span></h1>
         <div class="sub">Ajedrez sin límites.</div>
-        <div class="appver" id="appVersion">v8.2.2</div>
+        <div class="appver" id="appVersion">v8.3</div>
       </div>
     </header>
     <div class="newver hidden" id="newVersion"><span id="newVersionText"></span><button class="btn primary" id="btnNewVersion">Actualizar</button></div>
@@ -517,12 +547,13 @@
     <nav class="wizsteps hidden" id="wizSteps">
       <button data-step="1">1</button><button data-step="2">2</button><button data-step="3">3</button><button data-step="4">4</button><button data-step="5">5</button>
     </nav>
+    <div class="wizmain">
     <section class="col wizpane" data-pane="1">
       <div class="section-title">Jugadores</div>
       <div class="modes three compact">
-        <button class="mode" id="mode2"><div class="big">2</div><div class="desc">8×8</div></button>
-        <button class="mode" id="mode3"><div class="big">3</div><div class="desc">Hexágono</div></button>
-        <button class="mode" id="mode4"><div class="big">4</div><div class="desc">Cruz o codo a codo</div></button>
+        <button class="mode" id="mode2"><div class="big">2</div><div class="desc">8×8 o circular</div></button>
+        <button class="mode" id="mode3"><div class="big">3</div><div class="desc">Hexágono o circular</div></button>
+        <button class="mode" id="mode4"><div class="big">4</div><div class="desc">Cruz, codo a codo o circular</div></button>
       </div>
     </section>
     <section class="col wizpane" data-pane="2" id="paneTeams">
@@ -532,8 +563,19 @@
     <section class="col wizpane" data-pane="3">
       <div class="variant" id="variantMenu"></div>
     </section>
+    </div>
+    <aside class="wizside">
+    <section class="wizpane playbar" data-pane="5">
+      <div class="wizsum" id="wizSummary"></div>
+      <div class="playbtns">
+        <button class="btn primary" id="btnStart">Jugar aquí</button>
+        <button class="btn secondary" id="btnWizOnline">Crear sala en línea</button>
+      </div>
+    </section>
     <details class="col wizpane fold" data-pane="4" id="moreOpts">
       <summary>Más opciones: ejércitos, colores del tablero y opciones de juego</summary>
+      <div class="section-title sub3">Vista previa</div>
+      <div class="preview" id="boardPreview" aria-label="Vista previa de tablero y piezas"></div>
       <div id="gameOptsMenu"></div>
       <div class="section-title sub3">Ejércitos</div>
       <div class="colors" id="colorRows"></div>
@@ -542,13 +584,7 @@
       <label class="opt" id="optRotateRow"><input type="checkbox" id="optRotate"> Girar el tablero hacia quien juega</label>
       <label class="opt" id="optCoordsRow"><input type="checkbox" id="optCoords" checked> Mostrar coordenadas en el borde del tablero</label>
     </details>
-    <section class="wizpane playbar" data-pane="5">
-      <div class="wizsum" id="wizSummary"></div>
-      <div class="playbtns">
-        <button class="btn primary" id="btnStart">Jugar aquí</button>
-        <button class="btn secondary" id="btnWizOnline">Crear sala en línea</button>
-      </div>
-    </section>
+    </aside>
     <div class="wiznav hidden">
       <button class="btn secondary" id="btnWizHome">Inicio</button>
       <button class="btn secondary" id="btnWizPrev">Atrás</button>
@@ -1975,6 +2011,15 @@ const Engine = (() => {
       const q = +b.dataset.q;
       openStyleGallery(q, PALETTE[colorSel[q]], styleSel[q], st => { styleSel[q] = st; savePrefs(); drawColorRows(); });
     });
+    drawPreview();
+  }
+  // Vista previa (Jere: "un display de las piezas y tablero en un 6x2"): una fila por ejército con sus seis piezas, en su
+  // color y estilo, sobre los colores de tablero elegidos. Se redibuja con cada cambio de color, estilo o tablero.
+  function drawPreview() {
+    const el = $('boardPreview'); if (!el) return;
+    const qs = seatsFor(variantOpts().layout);
+    el.innerHTML = qs.map((q, r) => ['K', 'Q', 'R', 'B', 'N', 'P'].map((t, c) =>
+      `<div class="sq ${(r + c) % 2 ? 'dark' : 'light'}" data-q="${q}" data-t="${t}">${pieceHTML(q, t, true, 0, styleSel[q], PALETTE[colorSel[q]])}</div>`).join('')).join('');
   }
   const styleButtonHTML = (q, cur, cls) => `<button class="pick stylebtn ${cls}" data-q="${q}" aria-label="Elegir estilo de piezas de ${posName(q, variantOpts().layout).toLowerCase()}">${STYLES[cur]} ▾</button>`;
   // Galería de estilos: una fila por estilo con las seis piezas en el color del ejército.
@@ -2457,6 +2502,7 @@ const Engine = (() => {
     $('themeRows').innerHTML = Object.entries(BOARD_THEMES).map(([k, t]) =>
       `<button class="themebtn ${k === cur ? 'on' : ''}" data-theme="${k}" aria-pressed="${k === cur}"><i><em style="background:${t.light}"></em><em style="background:${t.dark}"></em><em style="background:${t.dark}"></em><em style="background:${t.light}"></em></i>${t.name}</button>`).join('');
     $('themeRows').querySelectorAll('[data-theme]').forEach(b => b.onclick = () => { prefs.boardTheme = b.dataset.theme; savePrefs(); applyTheme(); drawThemes(); });
+    drawPreview(); // los colores del tablero llegan por las variables --light y --dark; se redibuja igual por las dudas
   }
   applyTheme();
 
@@ -3481,7 +3527,7 @@ const Engine = (() => {
   // Versión publicada: el navegador puede mostrar una copia vieja de la página (GitHub Pages la guarda hasta 10 minutos).
   // Al abrir el inicio se consulta version.json sin caché; si hay una más nueva se ofrece actualizar, y "Actualizar"
   // abre la página con ?v=<versión>, una dirección nueva que el navegador no tiene guardada.
-  const APP_VERSION = '8.2.2';
+  const APP_VERSION = '8.3';
   const newVersionUrl = (href, v) => { const u = new URL(href); u.searchParams.set('v', v); return u.toString(); }; // conserva ?sala= y ?servidor=
   async function checkVersion() {
     if (typeof fetch !== 'function' || !/^https?:$/.test(location.protocol)) return;

@@ -19,6 +19,14 @@ const sw = (q, k) => d.querySelector(`#colorRows .sw[data-q="${q}"][data-k="${k}
 ok(d.querySelectorAll('#colorRows .sw').length === 32, 'selector de colores con 8 colores por posición');
 click(sw(0, 'verde')); click(sw(0, 'azul'));
 ok(sw(0, 'azul').classList.contains('on') && sw(1, 'verde').classList.contains('on'), 'elegir un color usado intercambia colores');
+{ // vista previa de piezas y tablero (Jere: "un display de las piezas y tablero en un 6x2")
+  const pv = () => d.getElementById('boardPreview');
+  const before = pv().innerHTML;
+  ok(pv().querySelectorAll('.sq').length === 24 && pv().querySelectorAll('.sq .pc').length === 24, 'vista previa: 6 piezas por ejército (4 ejércitos × 6)');
+  const fillOf = q => (sw(q, 'verde').getAttribute('style').match(/background:([^;]+)/) || [])[1];
+  click(sw(0, 'verde'));
+  ok(pv().innerHTML !== before && pv().querySelector('.sq[data-q="0"]').innerHTML.includes(fillOf(0).trim()), 'vista previa: cambia al elegir otro color');
+}
 click(sw(0, 'blanco')); click(sw(1, 'azul'));
 ok(sw(0, 'blanco').classList.contains('on') && sw(1, 'azul').classList.contains('on'), 'vuelve a Blanco y Azul');
 // estilos de piezas
@@ -35,7 +43,8 @@ const pickStyle = (q, k) => { click(ssel(q)); click(d.querySelector(`#styleList 
 click(d.querySelector('#styleList .styleopt[data-style="letras"]'));
 ok(gal.classList.contains('hidden') && ssel(1).textContent.includes('Letras'), 'elegir una fila cierra la galería y aplica el estilo');
 pickStyle(2, 'fichas'); pickStyle(3, 'contorno');
-pickStyle(0, 'pixel'); ok(ssel(0).textContent.includes('Píxel'), 'estilo Píxel elegible'); pickStyle(0, 'clasico');
+pickStyle(0, 'pixel'); ok(ssel(0).textContent.includes('Píxel'), 'estilo Píxel elegible');
+ok(d.querySelector('#boardPreview .sq[data-q="0"] svg') && !d.querySelector('#boardPreview .sq[data-q="1"] svg'), 'vista previa: muestra el estilo de cada ejército (Píxel abajo, Letras a la izquierda)'); pickStyle(0, 'clasico');
 click(d.getElementById('btnStart'));
 ok(d.getElementById('menu').classList.contains('hidden') && !d.getElementById('game').classList.contains('hidden'), 'el botón abre el juego');
 { // coordenadas en el borde (encendidas por defecto)

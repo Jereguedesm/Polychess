@@ -115,6 +115,7 @@ Las reglas configurables están al principio del bloque `Engine` en `index.html`
 - v8.2: ajedrez circular para 2, 3 y 4 jugadores (local y en línea), con los ejércitos envueltos en peones; análisis con Stockfish horizontal y con botones chicos; en 1 contra 1, "se rindió" en vez de "eliminado".
 - v8.2.1: no se muestra ningún selector que tenga una sola opción posible.
 - v8.2.2: aviso de versión nueva en el inicio (version.json), para no quedarse con una copia vieja de la página.
+- v8.3: Crear partida en dos columnas sin desplazamiento en PC; vista previa de piezas y tablero al elegir colores.
 
 ## Decisiones
 
