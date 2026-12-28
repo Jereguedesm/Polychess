@@ -38,6 +38,17 @@ pickStyle(2, 'fichas'); pickStyle(3, 'contorno');
 pickStyle(0, 'pixel'); ok(ssel(0).textContent.includes('Píxel'), 'estilo Píxel elegible'); pickStyle(0, 'clasico');
 click(d.getElementById('btnStart'));
 ok(d.getElementById('menu').classList.contains('hidden') && !d.getElementById('game').classList.contains('hidden'), 'el botón abre el juego');
+{ // coordenadas en el borde (encendidas por defecto)
+  const txt = (r, c) => [...sq(r, c).querySelectorAll('.co b')].map(b => b.textContent).join(',');
+  const ang = w.__polychess.state && d.getElementById('board').style.transform;
+  ok(d.querySelectorAll('#board .co .cb').length === 14 && d.querySelectorAll('#board .co .cl').length === 14, `cruz: 14 letras abajo y 14 números a la izquierda (${ang})`);
+  ok(txt(13, 3).split(',').sort().join() === '1,d' && txt(3, 0) === '11' && txt(10, 0).split(',').sort().join() === '4,a' && txt(0, 3) === '14' && txt(13, 10) === 'k', 'cruz: las coordenadas siguen el borde de los brazos (d1 abajo a la izquierda, a4 y a11 en el brazo izquierdo, 14 arriba)');
+  ok(d.getElementById('optCoords').checked && !d.body.classList.contains('nocoords'), 'opción de coordenadas encendida por defecto');
+  const oc = d.getElementById('optCoords'); oc.checked = false; oc.dispatchEvent(new w.Event('change'));
+  ok(d.body.classList.contains('nocoords') && JSON.parse(w.localStorage.getItem('polychess_prefs')).coords === false, 'apagar las coordenadas las oculta y queda guardado');
+  oc.checked = true; oc.dispatchEvent(new w.Event('change'));
+  ok(!d.body.classList.contains('nocoords'), 'volver a encenderlas');
+}
 ok(d.querySelectorAll('#board .sq .pc').length === 64, '64 piezas dibujadas');
 ok(sq(7, 0).querySelector('.pc.tok.letras').textContent === 'R' && sq(0, 7).querySelector('.pc.tok.fichas') && sq(7, 13).querySelector('.pc').textContent.startsWith('\u2654') && sq(13, 7).querySelector('.pc').textContent.startsWith('\u265A'), 'cada ejército con su estilo (letras, fichas, contorno, clásico)');
 ok(d.getElementById('turnWho').textContent.includes('Blanco'), 'empieza Blanco');
@@ -245,6 +256,9 @@ ok(st3().layout === 'tri' && d.getElementById('board').classList.contains('tri')
 ok(sqs3.every(x => /clip-path:\s*polygon\(/.test(x.getAttribute('style') || '')), 'cada casilla se dibuja como un cuadrilátero recortado');
 ok(sqs3.filter(x => x.classList.contains('light')).length === 48, 'mitad de las casillas claras y mitad oscuras');
 ok(d.querySelectorAll('#players .pl').length === 3, 'el panel muestra tres jugadores');
+{ const labs = [...d.querySelectorAll('#board .tco')].map(x => x.textContent);
+  ok(labs.length === 48 && 'abcdefgh'.split('').every(l => labs.filter(x => x === l).length === 3) && Array.from({ length: 12 }, (_, k) => String(k + 1)).every(n => labs.filter(x => x === n).length === 2), 'hexágono: a–h en la primera fila de cada uno y 1–12 en los costados (48 rótulos en las 42 casillas del borde)');
+  ok([...sqs3[0].querySelectorAll('.tco')].map(x => x.textContent).sort().join() === '1,a' && [...sqs3[8 * 8 + 7].querySelectorAll('.tco')].map(x => x.textContent).sort().join() === '9,h', 'hexágono: a1 es la esquina de Blanco y h9 la de Negro'); }
 const first = st3().turn, mv3 = w.__polychess.E.allLegal(st3(), first).find(m => !m.dbl);
 click(sqs3[mv3.fr * 8 + mv3.fc]); click(sqs3[mv3.tr * 8 + mv3.tc]);
 ok(st3().moveNo === 1 && st3().turn === (first + 1) % 3, 'jugada con la interfaz y el turno pasa al siguiente en sentido horario');

@@ -208,6 +208,8 @@ const Engine = (() => {
     if (b1) { const b2 = triStep(b1[0], b1[1], di, 0); if (b2) out.push([b2[0], b2[1], b2[2] ? -di : di, b2[2] ? -df : df]); }
     return out.length === 2 && out[0][0] === out[1][0] && out[0][1] === out[1][1] ? [out[0]] : out;
   }
+  // Casilla central del hexágono: las 6 que tocan el punto del medio (fila 3, columnas 3 y 4 de cada zona).
+  function triRing(r, c) { return r % 4 === 3 && (c === 3 || c === 4); }
   // Destinos de una pieza en el hexágono. attack = true: casillas que ataca (el peón solo en diagonal hacia adelante).
   // Cada destino: { tr, tc, dbl?, ep? } (sin filtrar por ocupación salvo en las líneas, que se cortan en la primera pieza).
   function triTargets(board, r, c, pc, attack) {
@@ -217,14 +219,23 @@ const Engine = (() => {
     if ('RBQ'.includes(pc.t)) {
       const dirs = pc.t === 'R' ? O4 : pc.t === 'B' ? D4 : O4.concat(D4);
       for (const [di, df] of dirs) {
-        let front = [[r, c, di, df]];
+        const straight = !di || !df;
+        let front = [[r, c, di, df, triRing(r, c) ? 1 : 0]];
         const visited = new Set();
         while (front.length) {
           const nf = [];
-          for (const [cr, cc, a, b] of front) for (const [nr, nc, na, nb] of triNext(cr, cc, a, b)) {
-            const k = nr * 8 + nc; if (visited.has(k)) continue; visited.add(k);
+          for (const [cr, cc, a, b, run] of front) for (const [nr, nc, na, nb] of triNext(cr, cc, a, b)) {
+            const k = nr * 8 + nc, run2 = triRing(nr, nc) ? (run ? run + 1 : 1) : 0, key = k + ':' + na + ',' + nb + ':' + run2;
+            if (visited.has(key)) continue; visited.add(key);
             push(nr, nc);
-            if (!board[k]) nf.push([nr, nc, na, nb]);
+            if (board[k]) continue;
+            nf.push([nr, nc, na, nb, run2]);
+            // Línea recta por el centro (Jere, 28/12): al pasar de una casilla central a otra por una cara completa,
+            // la línea puede seguir también por la otra cara central, hasta recorrer 3 casillas centrales (media vuelta).
+            if (straight && run2 === 2) {
+              const ff = nc === 3 ? 1 : -1, viaMiddle = !na && nb === -ff;
+              nf.push(viaMiddle ? [nr, nc, 1, 0, run2] : [nr, nc, 0, ff, run2]);
+            }
           }
           front = nf;
         }
@@ -841,13 +852,16 @@ const Engine = (() => {
   }
   // Nombre de una casilla en cualquier tablero: columnas con letras de izquierda a derecha y filas desde abajo, como se ve
   // sin girar. En el hexágono, la casilla se nombra dentro de la zona de cada ejército, con la inicial de su dueño: "B·e2".
-  function sqLabel(state, r, c) {
+  // Coordenadas de una casilla: letra de columna y número de fila, las mismas que se ven en el borde del tablero.
+  // Hexágono: cada zona tiene sus columnas a–h vistas desde su dueño y sus 4 filas numeradas seguidas:
+  // Blanco 1–4, Azul 5–8, Negro 9–12 (la fila 1 de cada uno es su primera fila: 1, 5 y 9).
+  function coordOf(state, r, c) {
     const l = state.layout || 'cross';
-    if (l === 'duo') return sqName(r, c);
-    if (l === 'tri') { const p = Math.floor(r / 4); return `${(nm(state, p) || '?')[0]}·${'abcdefgh'[c]}${r % 4 + 1}`; }
-    const H = l === 'codo' ? 14 : 14;
-    return 'abcdefghijklmnop'[c] + (H - r);
+    if (l === 'duo') { const n = sqName(r, c); return { file: n[0], rank: n.slice(1) }; }
+    if (l === 'tri') return { file: 'abcdefgh'[c], rank: String(r + 1) };
+    return { file: 'abcdefghijklmnop'[c], rank: String(14 - r) };
   }
+  function sqLabel(state, r, c) { const o = coordOf(state, r, c); return o.file + o.rank; }
   // Jugada en el registro: notación algebraica en 1 contra 1 con reglas clásicas; en el resto, pieza, origen y destino.
   function moveLabel(prev, mv, promoType, san) {
     if (san) return san;
@@ -951,7 +965,7 @@ const Engine = (() => {
     resign, offerDraw, answerDraw, drawNeeded };
   const wrapped = {};
   for (const [k, f] of Object.entries(pub)) wrapped[k] = function (a, ...rest) { if (a && (Array.isArray(a) || a.board)) use(a); return f(a, ...rest); };
-  return { ...wrapped, tri: { step: triStep, next: triNext, shape: triShape }, fenBoard, analyzable, sqName, ANALYSIS, setup960, valid960, N: 14, PLAYERS, ORDER, NAMES, PROMO_PROGRESS, KING_CAPTURE, VALUE, TEAM_OF, partner, newGame, geo,
+  return { ...wrapped, tri: { step: triStep, next: triNext, shape: triShape }, fenBoard, analyzable, sqName, coordOf, sqLabel, ANALYSIS, setup960, valid960, N: 14, PLAYERS, ORDER, NAMES, PROMO_PROGRESS, KING_CAPTURE, VALUE, TEAM_OF, partner, newGame, geo,
            LAYOUTS: Object.keys(LAYOUTS),
            // compatibilidad: valid, id y homeZone del tablero en cruz
            valid: LAYOUTS.cross.valid, id: (r, c) => r * 14 + c, homeZone: LAYOUTS.cross.homeZone };

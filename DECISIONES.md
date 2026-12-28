@@ -13,6 +13,19 @@ Cada entrada: fecha, qué se decidió, quién lo decidió y por qué. "Jere" = d
 - **Servidor en Cloudflare Workers + Durable Objects** (Jere aprobó Cloudflare el 2026-12-28; la propuesta es del 2026-12-28): reemplaza la conexión directa entre dispositivos (P2P), que falló en la prueba real del 2026-12-27.
 - **Criterio de terminado del servidor** (acordado el 2026-12-28): 4 dispositivos en redes distintas juegan una partida completa.
 
+## 2026-12-28 (v8.0: líneas rectas por el centro del hexágono y coordenadas)
+
+- **Torre y dama siguen derecho por el centro del hexágono** (Jere: "torres y reina deberían poder moverse recto por todas las casillas que compartan una cara completa. Eso se contaría como paralelo"). Criterio, por defecto en el detalle:
+  - Las 6 casillas que tocan el punto del medio forman un anillo (d4, e4 de Blanco; d8, e8 de Azul; d12, e12 de Negro). Cada una comparte un lado entero con sus dos vecinas del anillo.
+  - Una línea recta que entra al anillo puede atravesar hasta **3 casillas del anillo** seguidas por sus lados enteros: eso es media vuelta alrededor del punto del medio, o sea, seguir derecho. La curva que ya existía (2 casillas del anillo) se mantiene.
+  - Ejemplo de Jere (dama blanca en e2): curva e3, e4, d12, d11, d10, d9 (hacia el alfil); recta nueva e3, e4, d12, e12, f12, g12, h12 (hacia la torre negra de enfrente). Dibujo: [docs/hexagono-centro.svg](docs/hexagono-centro.svg).
+  - No se permite una cuarta casilla del anillo (sería doblar para el otro lado). Pendiente de confirmar por Jere.
+  - Una pieza en la primera casilla del anillo corta las dos ramas; una en la segunda corta solo la recta.
+  - Cambia la torre, la parte recta de la dama y, por lo tanto, los ataques y el jaque. El rey ya llegaba a las 4 casillas con las que comparte lado. Alfil, caballo, rey y peón quedan exactamente igual que en v7.9 (comprobado casilla por casilla).
+  - Alcance de la torre en el tablero vacío: 14 casillas lejos del centro, 18 si una de sus líneas pasa por el centro, 22 en las 6 casillas del centro.
+- **Coordenadas en el borde de todos los tableros** (Jere: "Falta un sistema de numeración de casillas, en general"), por defecto: como en lichess, letras en la fila de abajo y números en la columna de la izquierda tal como se ve el tablero, dentro de las casillas y en el color contrario. Si el tablero gira, las coordenadas siguen al borde de abajo y de la izquierda. En la cruz y en codo a codo siguen el borde de los brazos. Se pueden apagar en "Más opciones"; vienen encendidas.
+- **Nombres de casillas del hexágono** (por defecto): columnas a–h vistas desde el dueño de cada zona y filas numeradas seguidas: Blanco 1–4, Azul 5–8, Negro 9–12 (la primera fila de cada uno es la 1, la 5 y la 9). Cada casilla tiene un nombre único y el registro usa los mismos nombres que el borde: la jugada que antes se leía "RN·g1xN·g4" ahora es "Rg9xg12". Motivo: la inicial del color (B de Blanco, N de Negro) se confundía con las letras de las piezas (B alfil, N caballo).
+
 ## 2026-12-28 (v7.9: notación, rendirse y tablas)
 
 - **Notación algebraica en inglés** (Jere: "Dale, notación algebraica en inglés (King, Queen, Bishop...)"): K, Q, R, B, N, con x, O-O, =Q, + y #. En 1 contra 1 con reglas clásicas el registro y el análisis usan notación algebraica (e4, Nf3, Qxf7#). En los demás tableros, pieza, origen y destino (Nd2-f4, Bc1xh6), con columnas a la izquierda y filas desde abajo tal como se ve el tablero sin girar; en el hexágono cada casilla lleva la inicial del dueño de la zona (NB·g1-B·h3). En multijugador se agrega a quién se capturó.

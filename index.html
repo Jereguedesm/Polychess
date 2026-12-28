@@ -177,6 +177,14 @@
   .sq{width:var(--cell);height:var(--cell);position:relative;display:flex;align-items:center;justify-content:center;
     user-select:none}
   .sq.void{background:transparent}
+  .co{position:absolute;inset:0;pointer-events:none;z-index:3;font:700 calc(var(--cell)*.21)/1 system-ui,-apple-system,"Segoe UI",sans-serif}
+  .co b{position:absolute;font-weight:700}
+  .co .cb{right:.2em;bottom:.15em}
+  .co .cl{left:.2em;top:.15em}
+  .tco{position:absolute;pointer-events:none;z-index:3;font:700 calc(var(--cell)*.2)/1 system-ui,-apple-system,"Segoe UI",sans-serif}
+  .sq.light .co,.sq.light .tco{color:var(--dark)}
+  .sq.dark .co,.sq.dark .tco{color:var(--light)}
+  body.nocoords .co,body.nocoords .tco{display:none}
   .sq.light{background:var(--light)}
   .sq.dark{background:var(--dark)}
   .sq.home0{box-shadow:inset 0 0 0 100px rgba(255,255,255,.14)}
@@ -439,7 +447,7 @@
         <li>Cuando un rival le captura el rey, el jugador queda eliminado. Sus piezas quedan en gris, inmóviles y capturables.</li>
         <li>Gana el último rey en pie.</li>
         <li>Tablas en todos los modos: la misma posición tres veces (con el mismo jugador por mover, los mismos jugadores en juego y los mismos pases usados), o 30 jugadas de cada jugador que sigue en juego sin capturas ni movimientos de peón (60 turnos entre 2, 90 entre 3, 120 entre 4; un pase cuenta como turno). Con reglas clásicas en 2 jugadores son 50, como en el ajedrez de siempre. En 2 contra 2, los duelos sin terminar quedan empatados: si un equipo ya había ganado el suyo, gana la partida.</li>
-        <li>3 jugadores: hexágono de 96 casillas, cada ejército en un lado y los lados de en medio libres. Turnos en sentido horario; empieza uno al azar. Cada peón avanza derecho por su carril: los cuatro de la izquierda coronan en el fondo del jugador de la izquierda y los cuatro de la derecha, en el del jugador de la derecha. Las piezas mueven como siempre, siguiendo las filas y columnas aunque se curven. Las torres pasan solo entre casillas que comparten un lado. En el centro se tocan seis casillas: la diagonal sigue por las dos del mismo color (el alfil nunca cambia de color), el rey llega a cuatro de las otras cinco, y el caballo cae en cualquier casilla a la que se llegue con dos pasos rectos y uno de costado.</li>
+        <li>3 jugadores: hexágono de 96 casillas, cada ejército en un lado y los lados de en medio libres. Turnos en sentido horario; empieza uno al azar. Cada peón avanza derecho por su carril: los cuatro de la izquierda coronan en el fondo del jugador de la izquierda y los cuatro de la derecha, en el del jugador de la derecha. Las piezas mueven como siempre, siguiendo las filas y columnas aunque se curven. Las torres pasan solo entre casillas que comparten un lado; al cruzar el centro, la torre y la dama pueden seguir la curva o seguir derecho (media vuelta alrededor del punto del medio). Las casillas van de a1 a h12: Blanco filas 1 a 4, Azul 5 a 8 y Negro 9 a 12, con columnas a–h vistas desde cada dueño. En el centro se tocan seis casillas: la diagonal sigue por las dos del mismo color (el alfil nunca cambia de color), el rey llega a cuatro de las otras cinco, y el caballo cae en cualquier casilla a la que se llegue con dos pasos rectos y uno de costado.</li>
         <li>2 jugadores: tablero de 8×8, contra otra persona o contra Stockfish (8 niveles). Al terminar una partida con reglas clásicas se puede analizar con Stockfish: evaluación de cada jugada, imprecisiones (?!), errores (?) y errores graves (??) con los mismos umbrales que lichess, y la mejor jugada en cada posición.</li>
         <li>2 contra 2 codo a codo: tablero de 16×14, una pareja abajo y otra arriba, cada ejército frente a su rival directo. Turnos: abajo a la izquierda, arriba a la derecha, arriba a la izquierda, abajo a la derecha. Cualquier pieza captura a cualquiera de los dos rivales. Se gana con las reglas de Refuerzo o Bughouse.</li>
       </ul>
@@ -480,6 +488,7 @@
       <div class="section-title sub3">Colores del tablero</div>
       <div class="themes" id="themeRows"></div>
       <label class="opt" id="optRotateRow"><input type="checkbox" id="optRotate"> Girar el tablero hacia quien juega</label>
+      <label class="opt" id="optCoordsRow"><input type="checkbox" id="optCoords" checked> Mostrar coordenadas en el borde del tablero</label>
     </details>
     <section class="wizpane playbar" data-pane="5">
       <div class="wizsum" id="wizSummary"></div>
@@ -839,6 +848,8 @@ const Engine = (() => {
     if (b1) { const b2 = triStep(b1[0], b1[1], di, 0); if (b2) out.push([b2[0], b2[1], b2[2] ? -di : di, b2[2] ? -df : df]); }
     return out.length === 2 && out[0][0] === out[1][0] && out[0][1] === out[1][1] ? [out[0]] : out;
   }
+  // Casilla central del hexágono: las 6 que tocan el punto del medio (fila 3, columnas 3 y 4 de cada zona).
+  function triRing(r, c) { return r % 4 === 3 && (c === 3 || c === 4); }
   // Destinos de una pieza en el hexágono. attack = true: casillas que ataca (el peón solo en diagonal hacia adelante).
   // Cada destino: { tr, tc, dbl?, ep? } (sin filtrar por ocupación salvo en las líneas, que se cortan en la primera pieza).
   function triTargets(board, r, c, pc, attack) {
@@ -848,14 +859,23 @@ const Engine = (() => {
     if ('RBQ'.includes(pc.t)) {
       const dirs = pc.t === 'R' ? O4 : pc.t === 'B' ? D4 : O4.concat(D4);
       for (const [di, df] of dirs) {
-        let front = [[r, c, di, df]];
+        const straight = !di || !df;
+        let front = [[r, c, di, df, triRing(r, c) ? 1 : 0]];
         const visited = new Set();
         while (front.length) {
           const nf = [];
-          for (const [cr, cc, a, b] of front) for (const [nr, nc, na, nb] of triNext(cr, cc, a, b)) {
-            const k = nr * 8 + nc; if (visited.has(k)) continue; visited.add(k);
+          for (const [cr, cc, a, b, run] of front) for (const [nr, nc, na, nb] of triNext(cr, cc, a, b)) {
+            const k = nr * 8 + nc, run2 = triRing(nr, nc) ? (run ? run + 1 : 1) : 0, key = k + ':' + na + ',' + nb + ':' + run2;
+            if (visited.has(key)) continue; visited.add(key);
             push(nr, nc);
-            if (!board[k]) nf.push([nr, nc, na, nb]);
+            if (board[k]) continue;
+            nf.push([nr, nc, na, nb, run2]);
+            // Línea recta por el centro (Jere, 28/12): al pasar de una casilla central a otra por una cara completa,
+            // la línea puede seguir también por la otra cara central, hasta recorrer 3 casillas centrales (media vuelta).
+            if (straight && run2 === 2) {
+              const ff = nc === 3 ? 1 : -1, viaMiddle = !na && nb === -ff;
+              nf.push(viaMiddle ? [nr, nc, 1, 0, run2] : [nr, nc, 0, ff, run2]);
+            }
           }
           front = nf;
         }
@@ -1472,13 +1492,16 @@ const Engine = (() => {
   }
   // Nombre de una casilla en cualquier tablero: columnas con letras de izquierda a derecha y filas desde abajo, como se ve
   // sin girar. En el hexágono, la casilla se nombra dentro de la zona de cada ejército, con la inicial de su dueño: "B·e2".
-  function sqLabel(state, r, c) {
+  // Coordenadas de una casilla: letra de columna y número de fila, las mismas que se ven en el borde del tablero.
+  // Hexágono: cada zona tiene sus columnas a–h vistas desde su dueño y sus 4 filas numeradas seguidas:
+  // Blanco 1–4, Azul 5–8, Negro 9–12 (la fila 1 de cada uno es su primera fila: 1, 5 y 9).
+  function coordOf(state, r, c) {
     const l = state.layout || 'cross';
-    if (l === 'duo') return sqName(r, c);
-    if (l === 'tri') { const p = Math.floor(r / 4); return `${(nm(state, p) || '?')[0]}·${'abcdefgh'[c]}${r % 4 + 1}`; }
-    const H = l === 'codo' ? 14 : 14;
-    return 'abcdefghijklmnop'[c] + (H - r);
+    if (l === 'duo') { const n = sqName(r, c); return { file: n[0], rank: n.slice(1) }; }
+    if (l === 'tri') return { file: 'abcdefgh'[c], rank: String(r + 1) };
+    return { file: 'abcdefghijklmnop'[c], rank: String(14 - r) };
   }
+  function sqLabel(state, r, c) { const o = coordOf(state, r, c); return o.file + o.rank; }
   // Jugada en el registro: notación algebraica en 1 contra 1 con reglas clásicas; en el resto, pieza, origen y destino.
   function moveLabel(prev, mv, promoType, san) {
     if (san) return san;
@@ -1582,7 +1605,7 @@ const Engine = (() => {
     resign, offerDraw, answerDraw, drawNeeded };
   const wrapped = {};
   for (const [k, f] of Object.entries(pub)) wrapped[k] = function (a, ...rest) { if (a && (Array.isArray(a) || a.board)) use(a); return f(a, ...rest); };
-  return { ...wrapped, tri: { step: triStep, next: triNext, shape: triShape }, fenBoard, analyzable, sqName, ANALYSIS, setup960, valid960, N: 14, PLAYERS, ORDER, NAMES, PROMO_PROGRESS, KING_CAPTURE, VALUE, TEAM_OF, partner, newGame, geo,
+  return { ...wrapped, tri: { step: triStep, next: triNext, shape: triShape }, fenBoard, analyzable, sqName, coordOf, sqLabel, ANALYSIS, setup960, valid960, N: 14, PLAYERS, ORDER, NAMES, PROMO_PROGRESS, KING_CAPTURE, VALUE, TEAM_OF, partner, newGame, geo,
            LAYOUTS: Object.keys(LAYOUTS),
            // compatibilidad: valid, id y homeZone del tablero en cruz
            valid: LAYOUTS.cross.valid, id: (r, c) => r * 14 + c, homeZone: LAYOUTS.cross.homeZone };
@@ -2081,6 +2104,7 @@ const Engine = (() => {
     try { saved = JSON.parse(localStorage.getItem(SAVE_KEY)); } catch (e) {}
     $('btnContinue').classList.toggle('hidden', !(saved && saved.state && !E.isOver(saved.state)));
     if (typeof prefs.rotate === 'boolean') $('optRotate').checked = prefs.rotate;
+    $('optCoords').checked = prefs.coords !== false; applyCoords();
     quickCfg = null;
     drawQuick();
     drawColorRows();
@@ -2293,6 +2317,22 @@ const Engine = (() => {
     madera: { name: 'Madera clara', light: '#efe3c8', dark: '#b98a5e' },
     nogal: { name: 'Nogal', light: '#e8d6bc', dark: '#8b5a3c' },
   };
+  // Coordenadas en el borde (como en lichess), encendidas por defecto.
+  function applyCoords() { document.body.classList.toggle('nocoords', prefs.coords === false); }
+  $('optCoords').onchange = e => { prefs.coords = e.target.checked; savePrefs(); applyCoords(); };
+  // Qué casillas llevan coordenada con el tablero girado `ang` grados: en la fila de abajo y la columna de la
+  // izquierda tal como las ve quien mira, la coordenada que cambia a lo largo de ese borde.
+  function edgeCoords(ang) {
+    const out = new Map(), a = Math.round((((ang % 360) + 360) % 360) / 90) * 90 * Math.PI / 180;
+    const cs = Math.round(Math.cos(a)), sn = Math.round(Math.sin(a));
+    const mark = (vr, vc, slot) => {
+      if (vr) for (let c = 0; c < GEO.W; c++) for (let k = 0; k < GEO.H; k++) { const r = vr > 0 ? GEO.H - 1 - k : k; if (GEO.valid(r, c)) { const o = out.get(GEO.id(r, c)) || {}; o[slot] = E.coordOf(state, r, c).file; out.set(GEO.id(r, c), o); break; } }
+      if (vc) for (let r = 0; r < GEO.H; r++) for (let k = 0; k < GEO.W; k++) { const c = vc > 0 ? GEO.W - 1 - k : k; if (GEO.valid(r, c)) { const o = out.get(GEO.id(r, c)) || {}; o[slot] = E.coordOf(state, r, c).rank; out.set(GEO.id(r, c), o); break; } }
+    };
+    mark(cs, sn, 'b');   // abajo de la pantalla
+    mark(sn, -cs, 'l');  // izquierda de la pantalla
+    return out;
+  }
   const themeOf = () => BOARD_THEMES[prefs.boardTheme] ? prefs.boardTheme : 'verde';
   function applyTheme() {
     const t = BOARD_THEMES[themeOf()];
@@ -2464,6 +2504,13 @@ const Engine = (() => {
         d.style.cssText = `left:calc(var(--cell)*${f(x0)});top:calc(var(--cell)*${f(y0)});width:calc(var(--cell)*${f(w)});height:calc(var(--cell)*${f(h)});` +
           `clip-path:polygon(${pts.map(([x, y]) => `${f((x - x0) / w * 100)}% ${f((y - y0) / h * 100)}%`).join(',')})`;
         d.dataset.cx = f((xs.reduce((a, b) => a + b) / 4 - x0) / w * 100); d.dataset.cy = f((ys.reduce((a, b) => a + b) / 4 - y0) / h * 100);
+        // coordenadas: la letra en las casillas de la primera fila (cerca del borde), el número en las de los costados
+        const bil = (u, v) => [0, 1].map(k => pts[0][k] * (1 - u) * (1 - v) + pts[1][k] * u * (1 - v) + pts[2][k] * u * v + pts[3][k] * (1 - u) * v);
+        const pc = ([x, y]) => `left:${f((x - x0) / w * 100)}%;top:${f((y - y0) / h * 100)}%`;
+        const co = E.coordOf(state, r, c), lab = [];
+        if (r % 4 === 0) lab.push(`<b class="tco" data-p="${pc(bil(.5, .2))}">${co.file}</b>`);
+        if (c === 0 || c === 7) lab.push(`<b class="tco" data-p="${pc(bil(c === 0 ? .2 : .8, r % 4 === 0 ? .62 : .5))}">${co.rank}</b>`);
+        d.dataset.co = lab.join('');
       }
       if (!GEO.valid(r, c)) d.classList.add('void');
       else {
@@ -2578,6 +2625,7 @@ const Engine = (() => {
     const kings = [0, 1, 2, 3].map(q => E.kingPos(state.board, q));
     const targets = new Map(moves.map(m => [GEO.id(m.tr, m.tc), m]));
     boardEl.style.transform = `rotate(${angle}deg)`;
+    const coords = GEO.layout === 'tri' ? null : edgeCoords(angle);
     const awaiting = state.awaitQueen !== null && state.awaitQueen !== undefined;
     const act = awaiting ? state.awaitQueen : state.turn;
     const t0 = !E.isOver(state) ? act : -1; // franja del color de quien juega, en su borde
@@ -2599,12 +2647,15 @@ const Engine = (() => {
       if (t) d.classList.add(t.cap ? 'cap' : 'move');
       if (GEO.layout === 'tri') { // la pieza va en el centro del cuadrilátero; la franja de turno se marca con el color de fondo
         d.classList.toggle('turnrow', t0 >= 0 && GEO.isBackRank(t0, r, c));
-        d.innerHTML = x ? `<span class="tpc" style="left:${d.dataset.cx}%;top:${d.dataset.cy}%">${pieceHTML(x.p, x.t, state.alive[x.p], -angle)}</span>` : '';
+        d.innerHTML = (d.dataset.co || '').replace(/data-p="([^"]*)"/g, (m, st) => `style="${st};transform:translate(-50%,-50%) rotate(${-angle}deg)"`) +
+          (x ? `<span class="tpc" style="left:${d.dataset.cx}%;top:${d.dataset.cy}%">${pieceHTML(x.p, x.t, state.alive[x.p], -angle)}</span>` : '');
         continue;
       }
       const edge = (t0 >= 0 && GEO.layout !== 'duo' && GEO.isBackRank(t0, r, c)) // en 1 contra 1 el turno se ve en el panel
         ? `<i class="edge e${EDGE_OF(GEO.fwd[t0])}" style="background:${colOf(t0).fill}"></i>` : '';
-      d.innerHTML = edge + (x ? pieceHTML(x.p, x.t, state.alive[x.p], -angle) : '');
+      const co = coords.get(i);
+      d.innerHTML = edge + (co ? `<span class="co" style="transform:rotate(${-angle}deg)">${co.l ? `<b class="cl">${co.l}</b>` : ''}${co.b ? `<b class="cb">${co.b}</b>` : ''}</span>` : '') +
+        (x ? pieceHTML(x.p, x.t, state.alive[x.p], -angle) : '');
     }
     const t = act;
     const mine = online() && mySeats().includes(t);
