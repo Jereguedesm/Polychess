@@ -2322,6 +2322,9 @@ const Engine = (() => {
   function shareLink() {
     const u = new URL(location.href);
     u.search = '?sala=' + net.code; u.hash = '';
+    // si el servidor no es el de la página (se eligió con ?servidor=), el link lo lleva para que los demás entren al mismo
+    const srv = serverUrl();
+    if (srv && srv !== SERVER_URL.replace(/\/+$/, '')) u.searchParams.set('servidor', srv);
     return u.toString();
   }
   function showLobby() {
