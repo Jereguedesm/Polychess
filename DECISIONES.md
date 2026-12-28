@@ -19,6 +19,9 @@ Cada entrada: fecha, qué se decidió, quién lo decidió y por qué. "Jere" = d
 - **Pruebas automatizadas primero** (Jere: "Siempre automatizá los tests en medida de lo posible, primero con código y luego con vos"). La prueba del servidor desplegado corre sola en el navegador (prueba.html); a él solo le queda lo que no se puede automatizar (dispositivos y redes reales).
 - **Las pruebas esperan por condición, no por tiempo fijo** (por defecto): la primera corrida contra el servidor real dio 5 fallas porque la prueba esperaba 100-150 ms y la latencia real es de ~200 ms. Se reproduce en local con `LAG=250 node tests/server_test.js`.
 
+- **Subdominio del servidor: jereguedesm** (Jere, 15:25): el anterior derivaba de su mail; el nuevo es su usuario de GitHub, ya público.
+- **Prueba automática contra el servidor desplegado: 33 de 33** (2026-12-28 15:31, Chrome 159 en Windows): latencia por jugada mediana 208 ms y p95 330 ms (282 jugadas), 9 a 11 pedidos facturables por partida completa. Falta solo la partida con 4 dispositivos reales en redes distintas para cerrar el hito del servidor.
+
 ## 2026-12-28 (respuestas de Jere, 14:14)
 
 - **960 combinable con cualquier modo** (Jere): confirma lo provisorio.
