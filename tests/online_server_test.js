@@ -26,10 +26,12 @@ function openWindow(name) {
 
 (async () => {
   const [A, B, C, D] = ['A', 'B', 'C', 'D'].map(openWindow);
-  A.click(A.$('btnOnline'));
-  A.click(A.d.querySelector('#variantOnline [data-m="refuerzo"]'));
-  A.click(A.d.querySelector('#variantOnline [data-s="same"]'));
-  const fg = A.d.querySelector('#variantOnline .o-fog'); fg.checked = true; fg.dispatchEvent(new A.w.Event('change'));
+  A.click(A.$('btnWizard'));
+  A.click(A.d.querySelector('#teamMenu [data-t="cross"]'));
+  A.click(A.d.querySelector('#variantMenu [data-m="refuerzo"]'));
+  A.click(A.d.querySelector('#variantMenu [data-s="same"]'));
+  const fg = A.d.querySelector('#variantMenu .o-fog'); fg.checked = true; fg.dispatchEvent(new A.w.Event('change'));
+  A.click(A.$('btnWizOnline'));
   A.$('nameInput').value = 'Ana'; A.click(A.$('btnCreate'));
   ok(await until(() => A.visible('lobby') && A.$('lobbyCode').textContent.length === 5), 'sala creada en el servidor');
   const code = A.$('lobbyCode').textContent;

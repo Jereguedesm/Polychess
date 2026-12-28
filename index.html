@@ -182,6 +182,27 @@
   .vopt.selected{border-color:var(--accent)}
   .vopt b{display:block;font-size:15px}
   .vopt span{display:block;font-size:12px;color:var(--muted);margin-top:3px;line-height:1.35}
+  .quick{display:flex;align-items:center;gap:10px;background:var(--panel);border-radius:12px;padding:10px 12px;margin-bottom:8px}
+  .quick .qtxt{flex:1 1 auto;min-width:0}
+  .quick .qtxt b{display:block;font-size:15px}
+  .quick .qtxt span{display:block;font-size:12px;color:var(--muted);line-height:1.35;margin-top:2px}
+  .quick .btn{width:auto;margin:0;padding:8px 12px;font-size:13px;flex:0 0 auto}
+  .menu-grid.home{max-width:900px;margin:0 auto}
+  @media (min-width:760px){ .menu-grid.home{grid-template-columns:1.2fr 1fr} .menu-grid.home .col:last-child{grid-column:auto} }
+  @media (min-width:1080px){ .menu-grid.home{grid-template-columns:1.2fr 1fr} }
+  .wiz{max-width:720px}
+  .wizhead{display:flex;align-items:center;gap:12px;margin-bottom:10px}
+  .wizhead h2{margin:0;font-size:24px}
+  .wizback{width:auto;margin:0;padding:8px 14px;font-size:14px}
+  .wizsteps{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px}
+  .wizsteps button{background:var(--panel);border:2px solid transparent;color:var(--muted);border-radius:999px;padding:6px 12px;font-size:13px;cursor:pointer}
+  .wizsteps button.on{border-color:var(--accent);color:var(--text)}
+  .wizsteps button.done{color:var(--text)}
+  .wizpane{display:none}
+  .wizpane.on{display:block}
+  .wiznav{display:flex;gap:10px;margin-top:12px}
+  .wiznav .btn{margin:0}
+  @media (max-width:520px){ .quick{flex-wrap:wrap} .quick .qtxt{flex-basis:100%} .quick .btn{flex:1 1 0} }
   .vopts.modelist{grid-template-columns:1fr 1fr}
   .vopts.three{grid-template-columns:1fr 1fr 1fr}
   .vopt[disabled]{opacity:.5;cursor:not-allowed}
@@ -293,38 +314,19 @@
       </div>
     </header>
 
-    <div class="menu-grid">
+    <div class="menu-grid home">
       <section class="col">
-        <div class="section-title">1 · Jugadores</div>
-        <div class="modes">
-          <button class="mode" id="mode3" disabled>
-            <span class="badge">Próximamente</span>
-            <div class="big">3</div>
-            <div class="desc">Tablero hexagonal.</div>
-          </button>
-          <button class="mode selected" id="mode4">
-            <div class="big">4</div>
-            <div class="desc">Tablero en cruz.</div>
-          </button>
-        </div>
-        <div class="section-title">2 · Modo de juego</div>
-        <div class="variant" id="variantMenu"></div>
+        <div class="section-title">Partida rápida</div>
+        <div id="quickList"></div>
+        <div class="vnote">Posición clásica y opciones por defecto, con tus colores y estilos de piezas.</div>
       </section>
-
       <section class="col">
-        <div class="section-title">Ejércitos</div>
-        <div class="colors" id="colorRows"></div>
-      </section>
-
-      <section class="col">
-        <div class="section-title">Opciones</div>
-        <label class="opt"><input type="checkbox" id="optRotate"> Girar el tablero hacia quien juega</label>
-        <div id="gameOptsMenu"></div>
-        <div class="playbtns">
-          <button class="btn primary" id="btnStart">Jugar en este dispositivo</button>
-          <button class="btn secondary" id="btnOnline">Jugar en línea</button>
-          <button class="btn secondary hidden" id="btnContinue">Continuar la partida guardada</button>
-        </div>
+        <div class="section-title">Armar una partida</div>
+        <p class="vnote">Paso a paso: cantidad de jugadores, equipos, modo y detalles, ejércitos, y dónde jugar.</p>
+        <button class="btn primary" id="btnWizard">Armar partida paso a paso</button>
+        <div class="section-title" style="margin-top:18px">Sala en línea</div>
+        <button class="btn secondary" id="btnOnline">Unirme a una sala con código</button>
+        <button class="btn secondary hidden" id="btnContinue">Continuar la partida guardada</button>
     <details>
       <summary>Reglas de esta versión</summary>
       <ul>
@@ -347,6 +349,60 @@
   </div>
 </div>
 
+<!-- ================= ASISTENTE DE PARTIDA ================= -->
+<div id="wizard" class="screen hidden">
+  <div class="menu-wrap wiz">
+    <div class="wizhead">
+      <button class="btn secondary wizback" id="btnWizHome">Inicio</button>
+      <h2>Armar partida</h2>
+    </div>
+    <nav class="wizsteps" id="wizSteps">
+      <button data-step="1">1 · Jugadores</button><button data-step="2">2 · Equipos</button><button data-step="3">3 · Modo</button><button data-step="4">4 · Ejércitos</button><button data-step="5">5 · Jugar</button>
+    </nav>
+    <section class="col wizpane" data-pane="1">
+      <div class="section-title">¿Cuántos juegan?</div>
+      <div class="modes">
+        <button class="mode" id="mode3" disabled>
+          <span class="badge">Próximamente</span>
+          <div class="big">3</div>
+          <div class="desc">Tablero hexagonal.</div>
+        </button>
+        <button class="mode selected" id="mode4">
+          <div class="big">4</div>
+          <div class="desc">Tablero en cruz.</div>
+        </button>
+      </div>
+    </section>
+    <section class="col wizpane" data-pane="2">
+      <div class="section-title">Distribución de equipos</div>
+      <div class="variant" id="teamMenu"></div>
+    </section>
+    <section class="col wizpane" data-pane="3">
+      <div class="section-title">Modo y detalles</div>
+      <div class="variant" id="variantMenu"></div>
+      <div class="section-title sub3">Opciones</div>
+      <div id="gameOptsMenu"></div>
+    </section>
+    <section class="col wizpane" data-pane="4">
+      <div class="section-title">Ejércitos</div>
+      <div class="colors" id="colorRows"></div>
+      <label class="opt"><input type="checkbox" id="optRotate"> Girar el tablero hacia quien juega</label>
+    </section>
+    <section class="col wizpane" data-pane="5">
+      <div class="section-title">Resumen</div>
+      <div class="lobbyvariant" id="wizSummary"></div>
+      <div class="playbtns">
+        <button class="btn primary" id="btnStart">Jugar en este dispositivo</button>
+        <button class="btn secondary" id="btnWizOnline">Crear sala en línea</button>
+      </div>
+    </section>
+    <div class="wiznav">
+      <button class="btn secondary" id="btnWizPrev">Atrás</button>
+      <button class="btn primary" id="btnWizNext">Siguiente</button>
+    </div>
+  </div>
+</div>
+
 <!-- ================= EN LÍNEA ================= -->
 <div id="online" class="screen hidden">
   <div class="menu-box">
@@ -354,11 +410,13 @@
     <div class="sub">Cuatro jugadores, cada uno desde su teléfono o PC.</div>
     <div class="section-title">Tu nombre</div>
     <input class="field" id="nameInput" maxlength="20" placeholder="Jugador" autocomplete="off">
-    <div class="section-title" style="margin-top:16px">Modo de juego (lo elige quien crea la sala)</div>
-    <div class="variant" id="variantOnline"></div>
-    <div id="gameOptsOnline"></div>
-    <button class="btn primary" id="btnCreate">Crear sala</button>
-    <div class="or">o unite a una sala</div>
+    <div id="createBox" class="hidden">
+      <div class="section-title" style="margin-top:16px">Sala nueva</div>
+      <div class="lobbyvariant" id="createSummary"></div>
+      <button class="btn primary" id="btnCreate">Crear sala</button>
+      <div class="or">o unite a otra sala</div>
+    </div>
+    <div class="section-title" id="joinTitle" style="margin-top:16px">Código de la sala</div>
     <input class="field code" id="codeInput" maxlength="8" placeholder="CÓDIGO" autocomplete="off" autocapitalize="characters">
     <button class="btn secondary" id="btnJoin">Unirme</button>
     <div class="status" id="onlineStatus"></div>
@@ -1198,7 +1256,7 @@ const Engine = (() => {
   const nearest = target => target + 360 * Math.round((angle - target) / 360);
 
   function show(id) {
-    ['menu', 'online', 'lobby', 'game'].forEach(x => $(x).classList.toggle('hidden', x !== id));
+    ['menu', 'wizard', 'online', 'lobby', 'game'].forEach(x => $(x).classList.toggle('hidden', x !== id));
     // El chat se muestra en la sala de espera y durante la partida en línea.
     if (id === 'lobby') $('seats').after($('chat'));
     if (id === 'game') $('log').after($('chat'));
@@ -1243,7 +1301,9 @@ const Engine = (() => {
   }
   $('styleClose').onclick = () => $('styleOverlay').classList.add('hidden');
   // ----- Tipo de partida -----
-  const variantOpts = () => ({ variant: prefs.variant === 'teams' ? 'teams' : 'ffa', teamRule: prefs.teamRule === 'bughouse' ? 'bughouse' : 'refuerzo',
+  // quickCfg: configuración de una partida rápida (pisa a la del asistente mientras dura); null = la del asistente.
+  let quickCfg = null;
+  const variantOpts = () => quickCfg ? { ...quickCfg } : ({ variant: prefs.variant === 'teams' ? 'teams' : 'ffa', teamRule: prefs.teamRule === 'bughouse' ? 'bughouse' : 'refuerzo',
     fog: !!prefs.fog, showCheck: prefs.showCheck !== false, allowPass: !!prefs.allowPass,
     passLimit: Number.isInteger(prefs.passLimit) && prefs.passLimit >= 1 && prefs.passLimit <= 10 ? prefs.passLimit : 3,
     c960: prefs.c960 === 'same' || prefs.c960 === 'mixed' ? prefs.c960 : null });
@@ -1256,7 +1316,7 @@ const Engine = (() => {
          <select class="pick o-limit" ${v.allowPass ? '' : 'disabled'} aria-label="Pases por jugador">${[1, 2, 3, 4, 5, 6, 8, 10].map(n =>
            `<option value="${n}" ${n === v.passLimit ? 'selected' : ''}>${n === 1 ? '1 pase' : n + ' pases'}</option>`).join('')}</select></label>
        <div class="vnote">Pases por jugador en toda la partida. Nadie puede pasar dos veces seguidas, y dos pases seguidos terminan la partida en empate.</div>`;
-    ['gameOptsMenu', 'gameOptsOnline'].forEach(idc => {
+    ['gameOptsMenu'].forEach(idc => {
       const el = $(idc); el.innerHTML = html;
       el.querySelector('.o-check').onchange = e => { prefs.showCheck = e.target.checked; savePrefs(); drawGameOpts(); };
       el.querySelector('.o-pass').onchange = e => { prefs.allowPass = e.target.checked; savePrefs(); drawGameOpts(); };
@@ -1277,45 +1337,87 @@ const Engine = (() => {
     if (v !== 'teams') return '<b>Todos contra todos.</b> Gana el último rey en pie.' + c960Text(c960);
     return `<b>2 contra 2, ${rule === 'bughouse' ? 'Bughouse' : 'Refuerzo'}${fog ? ', con niebla de guerra' : ''}.</b> ${teamsText(colors)} Quien pierde el rey pierde su duelo. ${RULE_TEXT[rule]} Gana el equipo que gane más duelos; si quedan iguales, es empate.${fog ? ' Cada equipo ve solo sus piezas y las casillas a las que llegan.' : ''}` + c960Text(c960);
   }
-  // Modo de juego (paso 2 del menú, después de la cantidad de jugadores) y posición inicial (clásica o 960).
-  const MODES = [
-    { k: 'ffa', title: 'Todos contra todos', desc: 'Cada uno juega solo. Gana el último rey en pie.' },
-    { k: 'refuerzo', title: '2 contra 2 · Refuerzo', desc: RULE_TEXT.refuerzo },
-    { k: 'bughouse', title: '2 contra 2 · Bughouse', desc: RULE_TEXT.bughouse },
-    { k: 'codo', title: 'Codo a codo', desc: 'Dos tableros lado a lado; cada pareja en un extremo.', soon: true },
+  // Asistente: equipos (paso 2), modo y detalles (paso 3: regla de equipo, posición inicial, niebla).
+  const TEAMS = [
+    { k: 'ffa', title: 'Cada uno por su cuenta', desc: 'Todos contra todos. Gana el último rey en pie.' },
+    { k: 'cross', title: '2 contra 2 cruzado', desc: 'Tablero en cruz: cada uno con su rival enfrente y su compañero al costado.' },
+    { k: 'codo', title: '2 contra 2 codo a codo', desc: 'Tablero de 16×14: cada pareja en un extremo, frente a la pareja rival.', soon: true },
+  ];
+  const RULES = [
+    { k: 'refuerzo', title: 'Refuerzo', desc: RULE_TEXT.refuerzo },
+    { k: 'bughouse', title: 'Bughouse', desc: RULE_TEXT.bughouse },
   ];
   const START_POS = [
     { k: null, title: 'Clásica', desc: 'La posición de siempre.' },
     { k: 'same', title: '960 igual', desc: 'Fondo sorteado, el mismo para los cuatro.' },
     { k: 'mixed', title: '960 distinta', desc: 'Un sorteo distinto para cada jugador.' },
   ];
-  const modeOf = v => v.variant === 'teams' ? v.teamRule : 'ffa';
-  function drawVariant() {
-    const v = variantOpts(), cur = modeOf(v);
-    const html =
-      `<div class="vopts modelist">` + MODES.map(m =>
-        `<button class="vopt ${m.k === cur ? 'selected' : ''}" data-m="${m.k}" ${m.soon ? 'disabled' : ''}>` +
-        `<b>${m.title}${m.soon ? ' <span class="badge">Próximamente</span>' : ''}</b><span>${m.desc}</span></button>`).join('') + `</div>` +
-      (v.variant === 'teams' ? `<div class="vnote">${teamsText(colorSel)}</div>` : '') +
-      `<div class="section-title sub3">Posición inicial</div><div class="vopts three">` + START_POS.map(o =>
-        `<button class="vopt ${o.k === v.c960 ? 'selected' : ''}" data-s="${o.k || 'clasica'}"><b>${o.title}</b><span>${o.desc}</span></button>`).join('') + `</div>` +
-      (v.c960 ? `<div class="vnote">Ajedrez 960: se sortea el orden de la primera fila con los alfiles en casillas de distinto color y el rey entre las torres. Para enrocar, tocá tu torre con el rey ya elegido: el rey y la torre terminan donde terminarían en un enroque normal.</div>` : '');
-    const fogHtml = v.variant === 'teams' ? `<label class="opt" style="margin-top:10px"><input type="checkbox" class="o-fog" ${v.fog ? 'checked' : ''}>
-      <span>Niebla de guerra<br><small style="color:var(--muted)">Cada equipo ve sus piezas y las casillas a las que pueden moverse o atacar; el resto queda tapado. Sin aviso de rey atacado.</small></span></label>` : '';
-    ['variantMenu', 'variantOnline'].forEach(idc => {
-      const el = $(idc); el.innerHTML = html + (idc === 'variantOnline' ? fogHtml : '');
-      const fg = el.querySelector('.o-fog');
-      if (fg) fg.onchange = () => { prefs.fog = fg.checked; savePrefs(); };
-      el.querySelectorAll('[data-m]').forEach(b => b.onclick = () => {
-        const m = b.dataset.m; if (b.disabled) return;
-        prefs.variant = m === 'ffa' ? 'ffa' : 'teams'; if (m !== 'ffa') prefs.teamRule = m;
-        savePrefs(); drawVariant();
-      });
-      el.querySelectorAll('[data-s]').forEach(b => b.onclick = () => {
-        prefs.c960 = b.dataset.s === 'clasica' ? null : b.dataset.s; savePrefs(); drawVariant();
-      });
+  const QUICK = [
+    { k: 'ffa', title: 'Todos contra todos', desc: 'Cuatro ejércitos, cada uno por su cuenta.', cfg: { variant: 'ffa', teamRule: 'refuerzo' } },
+    { k: 'refuerzo', title: '2 contra 2 · Refuerzo', desc: RULE_TEXT.refuerzo, cfg: { variant: 'teams', teamRule: 'refuerzo' } },
+    { k: 'bughouse', title: '2 contra 2 · Bughouse', desc: RULE_TEXT.bughouse, cfg: { variant: 'teams', teamRule: 'bughouse' } },
+  ];
+  const QUICK_BASE = { fog: false, showCheck: true, allowPass: false, passLimit: 3, c960: null };
+  const opt = (list, cur, attr) => list.map(o =>
+    `<button class="vopt ${o.k === cur ? 'selected' : ''}" data-${attr}="${o.k || 'clasica'}" ${o.soon ? 'disabled' : ''}>` +
+    `<b>${o.title}${o.soon ? ' <span class="badge">Próximamente</span>' : ''}</b><span>${o.desc}</span></button>`).join('');
+  function drawTeams() {
+    const v = variantOpts(), cur = v.variant === 'teams' ? 'cross' : 'ffa';
+    const el = $('teamMenu');
+    el.innerHTML = `<div class="vopts modelist">${opt(TEAMS, cur, 't')}</div>` + (cur === 'cross' ? `<div class="vnote">${teamsText(colorSel)}</div>` : '');
+    el.querySelectorAll('[data-t]').forEach(b => b.onclick = () => {
+      if (b.disabled) return;
+      prefs.variant = b.dataset.t === 'ffa' ? 'ffa' : 'teams'; savePrefs(); drawTeams(); drawVariant();
     });
   }
+  function drawVariant() {
+    const v = variantOpts();
+    const html =
+      (v.variant === 'teams' ? `<div class="section-title sub3">Regla de equipo</div><div class="vopts modelist">${opt(RULES, v.teamRule, 'm')}</div>` : '') +
+      `<div class="section-title sub3">Posición inicial</div><div class="vopts three">${opt(START_POS, v.c960, 's')}</div>` +
+      (v.c960 ? `<div class="vnote">Ajedrez 960: se sortea el orden de la primera fila con los alfiles en casillas de distinto color y el rey entre las torres. Para enrocar, tocá tu torre con el rey ya elegido: el rey y la torre terminan donde terminarían en un enroque normal.</div>` : '') +
+      (v.variant === 'teams' ? `<label class="opt" style="margin-top:10px"><input type="checkbox" class="o-fog" ${v.fog ? 'checked' : ''}>
+      <span>Niebla de guerra (solo en línea)<br><small style="color:var(--muted)">Cada equipo ve sus piezas y las casillas a las que pueden moverse o atacar; el resto queda tapado. Sin aviso de rey atacado.</small></span></label>` : '');
+    const el = $('variantMenu');
+    el.innerHTML = html;
+    const fg = el.querySelector('.o-fog');
+    if (fg) fg.onchange = () => { prefs.fog = fg.checked; savePrefs(); };
+    el.querySelectorAll('[data-m]').forEach(b => b.onclick = () => { prefs.teamRule = b.dataset.m; savePrefs(); drawVariant(); });
+    el.querySelectorAll('[data-s]').forEach(b => b.onclick = () => { prefs.c960 = b.dataset.s === 'clasica' ? null : b.dataset.s; savePrefs(); drawVariant(); });
+  }
+  function drawQuick() {
+    $('quickList').innerHTML = QUICK.map(m => `<div class="quick"><div class="qtxt"><b>${m.title}</b><span>${m.desc}</span></div>` +
+      `<button class="btn primary" data-ql="${m.k}">Jugar aquí</button><button class="btn secondary" data-qo="${m.k}">En línea</button></div>`).join('');
+    const cfgOf = k => ({ ...QUICK_BASE, ...QUICK.find(m => m.k === k).cfg });
+    $('quickList').querySelectorAll('[data-ql]').forEach(b => b.onclick = () => { quickCfg = cfgOf(b.dataset.ql); startLocal(null); });
+    $('quickList').querySelectorAll('[data-qo]').forEach(b => b.onclick = () => { quickCfg = cfgOf(b.dataset.qo); openOnline('', true); });
+  }
+  // Navegación del asistente
+  let wizStep = 1;
+  function showStep(n) {
+    wizStep = Math.max(1, Math.min(5, n));
+    document.querySelectorAll('.wizpane').forEach(p => p.classList.toggle('on', +p.dataset.pane === wizStep));
+    document.querySelectorAll('#wizSteps [data-step]').forEach(b => { b.classList.toggle('on', +b.dataset.step === wizStep); b.classList.toggle('done', +b.dataset.step < wizStep); });
+    $('btnWizPrev').style.visibility = wizStep === 1 ? 'hidden' : 'visible';
+    $('btnWizNext').classList.toggle('hidden', wizStep === 5);
+    if (wizStep === 5) {
+      const v = variantOpts();
+      $('wizSummary').innerHTML = variantSummary(v.variant, v.teamRule, colorSel, false, v.c960) + '<br>' + esc(optsSummary(v)) +
+        (v.variant === 'teams' && v.fog ? '<br>Niebla de guerra: solo en la sala en línea.' : '');
+    }
+  }
+  function openWizard() {
+    quickCfg = null;
+    show('wizard');
+    drawColorRows(); drawTeams(); drawVariant(); drawGameOpts();
+    showStep(1);
+  }
+  $('btnWizard').onclick = openWizard;
+  $('btnWizHome').onclick = () => showMenu();
+  $('btnWizPrev').onclick = () => showStep(wizStep - 1);
+  $('btnWizNext').onclick = () => showStep(wizStep + 1);
+  document.querySelectorAll('#wizSteps [data-step]').forEach(b => b.onclick = () => showStep(+b.dataset.step));
+  $('btnWizOnline').onclick = () => openOnline('', true);
 
   const drawStyleRows = () => drawColorRows();
   function savePrefs() {
@@ -1355,8 +1457,10 @@ const Engine = (() => {
     try { saved = JSON.parse(localStorage.getItem(SAVE_KEY)); } catch (e) {}
     $('btnContinue').classList.toggle('hidden', !(saved && saved.state && !E.isOver(saved.state)));
     if (typeof prefs.rotate === 'boolean') $('optRotate').checked = prefs.rotate;
+    quickCfg = null;
+    drawQuick();
     drawColorRows();
-    drawStyleRows();
+    drawTeams();
     drawVariant();
     drawGameOpts();
   }
@@ -1745,16 +1849,22 @@ const Engine = (() => {
   }
   function sendTo(conn, msg) { try { if (conn && conn.open) conn.send(msg); } catch (e) {} }
 
-  function openOnline(code) {
+  // create = true: viene de una partida rápida o del asistente y ofrece crear la sala con esa configuración.
+  function openOnline(code, create) {
     leaveOnline();
     show('online');
+    $('createBox').classList.toggle('hidden', !create);
+    if (create) {
+      const v = variantOpts();
+      $('createSummary').innerHTML = variantSummary(v.variant, v.teamRule, colorSel, v.variant === 'teams' && v.fog, v.c960) + '<br>' + esc(optsSummary({ ...v, showCheck: v.showCheck && !(v.variant === 'teams' && v.fog) }));
+    }
     diagReset();
     const t = prefs.turn || {}; $('turnUrl').value = t.url || ''; $('turnUser').value = t.user || ''; $('turnPass').value = t.pass || '';
     if (prefs.name) $('nameInput').value = prefs.name;
     $('codeInput').value = code || '';
     onlineStatus('');
   }
-  $('btnOnlineBack').onclick = () => { leaveOnline(); showMenu(); };
+  $('btnOnlineBack').onclick = () => { leaveOnline(); if (quickCfg || $('createBox').classList.contains('hidden')) showMenu(); else { show('wizard'); showStep(5); } };
   $('btnCreate').onclick = () => createRoom();
   $('btnJoin').onclick = () => {
     const code = cleanCode($('codeInput').value);

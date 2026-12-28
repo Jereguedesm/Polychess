@@ -22,6 +22,8 @@ Cada entrada: fecha, qué se decidió, quién lo decidió y por qué. "Jere" = d
 - **Codo a codo: cualquier pieza captura a cualquier rival, siempre** (Jere).
 - **Codo a codo: victoria con las reglas de Refuerzo o Bughouse**, elegidas en el menú (Jere).
 - **Codo a codo: turnos 1-2-2-1** (Jere): un blanco, las dos negras y el otro blanco, como en el 2 contra 2, para que sea parejo.
+- **Partidas rápidas del inicio** (por defecto, sin datos de uso todavía): todos contra todos, 2 contra 2 Refuerzo y 2 contra 2 Bughouse. Usan posición clásica y opciones por defecto (aviso sí, sin pases, sin niebla), con los colores y estilos guardados; no cambian lo elegido en el asistente.
+- **Asistente en cinco pasos** (por defecto, a partir de lo pedido por Jere): jugadores → equipos → modo y detalles → ejércitos → jugar (en este dispositivo o crear sala). La niebla se ofrece en el paso 3 marcada "solo en línea" y no se aplica en una partida local.
 - **Servidor autoritativo** (por defecto): la sala vive en el Durable Object, que valida cada jugada con el mismo motor que la página (copiado de index.html por tools/build-engine.js) y manda a cada dispositivo solo lo que ve. Así la partida no depende de que quien creó la sala siga conectado, y la niebla no se puede espiar.
 - **Guardado de la sala en cada cambio** (por defecto): una fila escrita por jugada o mensaje; con el tope gratuito de 100.000 filas por día alcanza para unas 500 partidas diarias. Si hiciera falta, se guarda cada varias jugadas.
 - **La conexión directa (P2P) queda como respaldo** hasta que el servidor pase la prueba de 4 dispositivos; después se retira.

@@ -75,8 +75,8 @@ function openWindow(name, url = 'http://localhost/') {
 (async () => {
   const A = openWindow('A'), B = openWindow('B'), C = openWindow('C'), D = openWindow('D');
   // Anfitrión crea la sala
-  A.click(A.$('btnOnline'));
-  ok(A.visible('online'), 'pantalla de juego en línea');
+  A.click(A.$('btnWizOnline'));
+  ok(A.visible('online') && A.visible('createBox'), 'pantalla de juego en línea, con la sala por crear');
   A.$('nameInput').value = 'Ana';
   A.click(A.$('btnCreate'));
   await tick(60);
@@ -193,10 +193,11 @@ function openWindow(name, url = 'http://localhost/') {
 
   // ---------- Sala 2 contra 2 ----------
   const [A2, B2, C2, D2] = ['A2', 'B2', 'C2', 'D2'].map(n => openWindow(n));
-  A2.click(A2.$('btnOnline'));
-  A2.click(A2.d.querySelector('#variantOnline [data-m="bughouse"]'));
-  A2.click(A2.d.querySelector('#variantOnline [data-s="mixed"]'));
-  const p2 = A2.d.querySelector('#gameOptsOnline .o-pass'); p2.checked = true; p2.dispatchEvent(new A2.w.Event('change'));
+  A2.click(A2.d.querySelector('#teamMenu [data-t="cross"]'));
+  A2.click(A2.d.querySelector('#variantMenu [data-m="bughouse"]'));
+  A2.click(A2.d.querySelector('#variantMenu [data-s="mixed"]'));
+  const p2 = A2.d.querySelector('#gameOptsMenu .o-pass'); p2.checked = true; p2.dispatchEvent(new A2.w.Event('change'));
+  A2.click(A2.$('btnWizOnline'));
   A2.$('nameInput').value = 'Ana'; A2.click(A2.$('btnCreate')); await tick(60);
   const code2 = A2.$('lobbyCode').textContent;
   ok(A2.$('lobbyVariant').textContent.includes('2 contra 2, Bughouse') && A2.$('lobbyVariant').textContent.includes('un sorteo distinto para cada jugador'), 'la sala muestra el tipo de partida y la posición 960');
@@ -245,10 +246,10 @@ function openWindow(name, url = 'http://localhost/') {
 
   // ---------- Sala 2 contra 2 con niebla ----------
   const [A3, B3, C3, D3] = ['A3', 'B3', 'C3', 'D3'].map(n => openWindow(n));
-  A3.click(A3.$('btnOnline'));
-  A3.click(A3.d.querySelector('#variantOnline [data-m="refuerzo"]'));
-  const fg = A3.d.querySelector('#variantOnline .o-fog'); fg.checked = true; fg.dispatchEvent(new A3.w.Event('change'));
-  ok(!A3.d.querySelector('#variantMenu .o-fog'), 'la niebla solo se ofrece en línea');
+  A3.click(A3.d.querySelector('#teamMenu [data-t="cross"]'));
+  const fg = A3.d.querySelector('#variantMenu .o-fog'); fg.checked = true; fg.dispatchEvent(new A3.w.Event('change'));
+  A3.click(A3.$('btnWizOnline'));
+  ok(A3.$('createSummary').textContent.includes('niebla de guerra'), 'la sala por crear muestra la niebla');
   A3.$('nameInput').value = 'Ana'; A3.click(A3.$('btnCreate')); await tick(60);
   const code3 = A3.$('lobbyCode').textContent;
   for (const P of [B3, C3, D3]) { P.click(P.$('btnOnline')); P.$('codeInput').value = code3; P.click(P.$('btnJoin')); }

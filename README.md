@@ -34,7 +34,7 @@ Si no conecta, la pantalla de juego en línea tiene un **Diagnóstico de conexi�
 
 ## Modos de juego
 
-El menú se recorre en orden: primero la cantidad de jugadores, después el modo de juego y la posición inicial.
+El inicio ofrece tres partidas rápidas (todos contra todos, 2 contra 2 Refuerzo y 2 contra 2 Bughouse), cada una para jugar en este dispositivo o en línea, con posición clásica y opciones por defecto. Para todo lo demás está el asistente paso a paso: 1) cantidad de jugadores, 2) distribución de equipos, 3) modo y detalles (regla de equipo, posición inicial, niebla, aviso de rey atacado y pases), 4) ejércitos (colores y estilos) y 5) jugar en este dispositivo o crear la sala en línea.
 
 - **Todos contra todos:** cada uno juega solo; gana el último rey en pie.
 - **2 contra 2 (Refuerzo o Bughouse):** abajo y derecha contra izquierda y arriba (con los colores por defecto, Blanco y Rojo contra Azul y Negro), para que cada equipo tenga a uno que abre su duelo y a otro que responde; el orden de turnos queda equipo 1, 2, 2, 1. Cada uno tiene a su rival enfrente y a su compañero al costado, así que hay dos duelos cruzados. No se captura al compañero; al rival del otro duelo se lo puede capturar, dar jaque y bloquear. Quien pierde el rey pierde su duelo. Dos variantes, a elección de quien crea la partida o la sala:
@@ -97,6 +97,7 @@ Las reglas configurables están al principio del bloque `Engine` en `index.html`
 - v6.4: arrastrar piezas con mouse o dedo (además de tocar y tocar); galería de estilos con las seis piezas de cada uno en el color del ejército; tres estilos nuevos dibujados en SVG (geométrico, insignias, píxel).
 - v7.0: menú por pasos (jugadores, modo de juego, posición inicial); ajedrez 960 con el mismo sorteo para todos o uno distinto por jugador, con enroque 960.
 - v7.1: servidor de salas propio (Cloudflare Workers + Durable Objects, carpeta `server/`): la partida vive en el servidor, que valida las jugadas y aplica la niebla; reconexión automática; quien crea la sala puede irse sin cortar la partida. La conexión directa (P2P) queda como respaldo hasta que el servidor esté desplegado.
+- v7.2: inicio con tres partidas rápidas y asistente de partida en cinco pasos (jugadores, equipos, modo y detalles, ejércitos, jugar).
 
 ## Decisiones
 
