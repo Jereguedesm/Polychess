@@ -20,6 +20,23 @@
   #menu,.screen{min-height:100%;display:flex;align-items:center;justify-content:center;padding:24px 16px}
   #menu{background:radial-gradient(1200px 600px at 15% -10%,rgba(224,178,90,.10),transparent 60%),radial-gradient(900px 500px at 110% 110%,rgba(61,123,230,.08),transparent 60%)}
   .menu-wrap{width:100%;max-width:1180px}
+  #menu{box-sizing:border-box;height:100%;min-height:0;overflow:hidden}
+  #menu .menu-wrap{max-width:560px;display:flex;flex-direction:column;align-items:stretch}
+  #menu .brand{justify-content:center}
+  .home-actions{display:flex;flex-direction:column;gap:12px}
+  .hbtn{display:flex;flex-direction:column;align-items:flex-start;gap:3px;text-align:left;background:var(--panel);color:var(--text);border:2px solid var(--panel2);border-radius:16px;padding:14px 18px;cursor:pointer}
+  .hbtn b{font-size:19px}
+  .hbtn span{font-size:13.5px;color:var(--muted);line-height:1.35}
+  .hbtn.primary{background:var(--accent);border-color:var(--accent);color:#1d1f24}
+  .hbtn.primary span{color:#3b3222}
+  .hbtn:hover{border-color:var(--accent)}
+  .hbtn.slim{padding:10px 18px}
+  .hbtn.slim b{font-size:15px}
+  .linkbtn{all:unset;cursor:pointer;align-self:center;color:var(--accent);font-weight:700;padding:6px 10px;text-decoration:underline;text-underline-offset:3px}
+  .rulesdlg{max-height:88vh;overflow:auto;text-align:left}
+  .rulesdlg .rulesfull{margin-top:12px}
+  @media (max-width:520px){ #menu .brand{gap:10px;margin-bottom:16px} #menu .logo{width:64px;height:64px} #menu .wordmark{font-size:32px;letter-spacing:2px} #menu .brand .sub{font-size:13px} .hbtn{padding:12px 14px} .hbtn b{font-size:17px} .hbtn span{font-size:12.5px} }
+  @media (max-height:560px){ #menu .brand{margin-bottom:10px} #menu .logo{width:56px;height:56px} .home-actions{gap:8px} .hbtn{padding:9px 14px} .hbtn span{display:none} }
   .brand{display:flex;align-items:center;gap:16px;margin-bottom:22px}
   .logo{width:96px;height:96px;flex:0 0 auto;filter:drop-shadow(0 6px 14px rgba(0,0,0,.5))}
   .wordmark{margin:0;font-size:48px;letter-spacing:4px;line-height:1;font-weight:800;text-transform:uppercase;
@@ -137,7 +154,8 @@
   details li{margin-bottom:6px}
 
   /* ---------- Juego ---------- */
-  #game{height:100%;display:flex;gap:16px;align-items:center;justify-content:center;padding:8px}
+  #game{height:100%;box-sizing:border-box;display:flex;gap:16px;align-items:center;justify-content:center;padding:8px;overflow:hidden}
+  .log:empty{display:none}
   #boardWrap{flex:0 0 auto;display:flex;align-items:center;justify-content:center}
   #board{display:grid;grid-template-columns:repeat(14,var(--cell));grid-template-rows:repeat(14,var(--cell));
     transition:transform .6s ease}
@@ -186,9 +204,10 @@
   #board.tri{display:block;position:relative;width:calc(var(--cell)*16);height:calc(var(--cell)*13.86)}
   #board.tri .sq{position:absolute}
   #board.tri .sq.turnrow{box-shadow:inset 0 0 0 100px rgba(224,178,90,.28)}
-  #board.tri .tpc{position:absolute;transform:translate(-50%,-50%);width:calc(var(--cell)*.86);height:calc(var(--cell)*.86);display:flex;align-items:center;justify-content:center;z-index:2;pointer-events:none}
-  #board.tri .pc{font-size:calc(var(--cell)*.66)}
-  #board.tri .pc.tok{width:86%;height:86%}
+  #board.tri .tpc{position:absolute;transform:translate(-50%,-50%);width:calc(var(--cell)*1.05);height:calc(var(--cell)*1.05);display:flex;align-items:center;justify-content:center;z-index:2;pointer-events:none}
+  #board.tri .pc{font-size:calc(var(--cell)*.9)}
+  #board.tri .pc.svgpc{width:92%;height:92%}
+  #board.tri .pc.tok{width:80%;height:80%}
   .anadlg{max-width:760px;width:96vw;max-height:94vh;overflow:auto;text-align:left}
   .anagrid{display:flex;gap:16px;flex-wrap:wrap;align-items:flex-start}
   .miniwrap{position:relative;--cell:38px;flex:0 0 auto}
@@ -342,18 +361,22 @@
 </defs><g transform="rotate(45 64 64)"><path d="M60.5 12 L64 4 L67.5 12 V96 H60.5 Z" fill="url(#pcSteel)" stroke="#2a2d33" stroke-width="1.5"/><rect x="46" y="94" width="36" height="7" rx="3" fill="url(#pcGold)" stroke="#3a2a10" stroke-width="1.5"/><rect x="60.5" y="101" width="7" height="14" fill="#5a3b22" stroke="#2a1a0c" stroke-width="1.2"/><circle cx="64" cy="119" r="5" fill="url(#pcGold)" stroke="#3a2a10" stroke-width="1.5"/></g><g transform="rotate(-45 64 64)"><path d="M60.5 12 L64 4 L67.5 12 V96 H60.5 Z" fill="url(#pcSteel)" stroke="#2a2d33" stroke-width="1.5"/><rect x="46" y="94" width="36" height="7" rx="3" fill="url(#pcGold)" stroke="#3a2a10" stroke-width="1.5"/><rect x="60.5" y="101" width="7" height="14" fill="#5a3b22" stroke="#2a1a0c" stroke-width="1.2"/><circle cx="64" cy="119" r="5" fill="url(#pcGold)" stroke="#3a2a10" stroke-width="1.5"/></g><g clip-path="url(#pcShield)"><rect x="20" y="30" width="44" height="36" fill="#f3efe4"/><rect x="64" y="30" width="44" height="36" fill="#d8393a"/><rect x="20" y="66" width="44" height="60" fill="#2f6fd6"/><rect x="64" y="66" width="44" height="60" fill="#1c1c1f"/><rect x="57" y="30" width="14" height="96" fill="url(#pcGold)"/><rect x="20" y="59" width="90" height="14" fill="url(#pcGold)"/></g><path d="M64 34 L102 42 V70 C102 94 86 110 64 120 C42 110 26 94 26 70 V42 Z" fill="none" stroke="#14100a" stroke-width="7" stroke-linejoin="round"/><path d="M64 34 L102 42 V70 C102 94 86 110 64 120 C42 110 26 94 26 70 V42 Z" fill="none" stroke="url(#pcGold)" stroke-width="4" stroke-linejoin="round"/><circle cx="64" cy="66" r="11" fill="#1d1f24" stroke="url(#pcGold)" stroke-width="2.5"/><path d="M62.6 56.5h2.8v2.4h2.4v2.6h-2.4v2.2h-2.8v-2.2h-2.4v-2.6h2.4z M58.5 74.5h11l-1.4-2.6h-8.2z M60.6 71.4c-.6-3.2.8-5.6 3.4-6.6 2.6 1 4 3.4 3.4 6.6z" fill="url(#pcGold)"/><path d="M41 36 L44 15 L54 25 L64 8 L74 25 L84 15 L87 36 Z" fill="url(#pcGold)" stroke="#3a2a10" stroke-width="2" stroke-linejoin="round"/><rect x="40" y="32" width="48" height="7" rx="2" fill="url(#pcGold)" stroke="#3a2a10" stroke-width="2"/><circle cx="44" cy="15" r="3.2" fill="#d8393a" stroke="#3a2a10" stroke-width="1.2"/><circle cx="64" cy="8" r="3.6" fill="#2f6fd6" stroke="#3a2a10" stroke-width="1.2"/><circle cx="84" cy="15" r="3.2" fill="#d8393a" stroke="#3a2a10" stroke-width="1.2"/><circle cx="52" cy="35.5" r="1.8" fill="#f3efe4"/><circle cx="64" cy="35.5" r="1.8" fill="#1c1c1f"/><circle cx="76" cy="35.5" r="1.8" fill="#f3efe4"/></svg>
       <div>
         <h1 class="wordmark">Poly<span>chess</span></h1>
-        <div class="sub">Cuatro ejércitos en un mismo campo de batalla: todos contra todos o por equipos.</div>
+        <div class="sub">Ajedrez sin límites.</div>
       </div>
     </header>
 
-    <div class="menu-grid home">
-      <section class="col">
-        <div class="section-title">Partida rápida</div>
-        <div id="quickList"></div>
-        <div class="vnote">Posición clásica y opciones por defecto, con tus colores y estilos de piezas.</div>
-      </section>
-      <section class="col">
-        <div class="section-title">Reglas de Polychess en 30 segundos</div>
+    <div class="home-actions">
+      <button class="hbtn primary" id="btnWizard"><b>Crear partida</b><span>Elegís jugadores, modo y reglas; después jugás en este dispositivo o creás una sala en línea.</span></button>
+      <button class="hbtn" id="btnOnline"><b>Unirse con código</b><span>Entrar a una sala que creó otra persona.</span></button>
+      <button class="hbtn" id="btnBot"><b>Jugar contra Stockfish</b><span>1 contra 1 con reglas clásicas, contra el motor.</span></button>
+      <button class="hbtn slim hidden" id="btnContinue"><b>Continuar la partida guardada</b></button>
+      <button class="linkbtn" id="btnRules">Reglas</button>
+    </div>
+  </div>
+</div>
+<div class="overlay hidden" id="rulesOverlay">
+  <div class="dialog widedlg rulesdlg">
+    <h2>Reglas de Polychess en 30 segundos</h2>
         <ul class="rulesum" id="rulesSummary">
           <li>Las piezas mueven como en el ajedrez de siempre, en tableros para 2, 4 jugadores o parejas.</li>
           <li>No hay restricción de jaque: podés dejar tu rey atacado, pero perdés cuando te lo comen.</li>
@@ -361,13 +384,7 @@
           <li>Todos contra todos: gana el último rey en pie. En 2 contra 2, el equipo que gane más duelos. La triple repetición y 30 jugadas de cada uno sin capturas ni peones son tablas.</li>
           <li>Opcionales: pasar el turno, posición 960 y niebla de guerra en línea. Las reglas clásicas también se pueden elegir.</li>
         </ul>
-        <div class="section-title" style="margin-top:14px">Armar una partida</div>
-        <p class="vnote">Paso a paso: cantidad de jugadores, equipos, modo y detalles, ejércitos, y dónde jugar.</p>
-        <button class="btn primary" id="btnWizard">Armar partida paso a paso</button>
-        <div class="section-title" style="margin-top:18px">Sala en línea</div>
-        <button class="btn secondary" id="btnOnline">Unirme a una sala con código</button>
-        <button class="btn secondary hidden" id="btnContinue">Continuar la partida guardada</button>
-    <details>
+    <details class="rulesfull">
       <summary>Reglas de esta versión</summary>
       <ul>
         <li>Tablero de 14×14 sin las esquinas de 3×3. Cuatro ejércitos completos: abajo, izquierda, arriba y derecha. Por defecto, Blanco, Azul, Negro y Rojo; los colores se eligen arriba.</li>
@@ -388,8 +405,7 @@
         <li>2 contra 2 codo a codo: tablero de 16×14, una pareja abajo y otra arriba, cada ejército frente a su rival directo. Turnos: abajo a la izquierda, arriba a la derecha, arriba a la izquierda, abajo a la derecha. Cualquier pieza captura a cualquiera de los dos rivales. Se gana con las reglas de Refuerzo o Bughouse.</li>
       </ul>
     </details>
-      </section>
-    </div>
+    <button class="btn secondary" id="btnRulesClose">Cerrar</button>
   </div>
 </div>
 
@@ -1879,7 +1895,12 @@ const Engine = (() => {
       prefs.rules = { ...(prefs.rules || {}), [nPlayers()]: b.dataset.rules }; savePrefs(); drawVariant(); drawGameOpts();
     });
   }
+  const quickCfgOf = k => { const c = { ...QUICK_BASE, ...QUICK.find(m => m.k === k).cfg }; if (k === 'bot') c.bot = { level: botLevel(), side: ['white', 'black', 'random'].includes(prefs.botSide) ? prefs.botSide : 'white' }; return c; };
+  $('btnBot').onclick = () => { quickCfg = quickCfgOf('bot'); startLocal(null); };
+  $('btnRules').onclick = () => $('rulesOverlay').classList.remove('hidden');
+  $('btnRulesClose').onclick = () => $('rulesOverlay').classList.add('hidden');
   function drawQuick() {
+    if (!$('quickList')) return; // el inicio ya no muestra partidas rápidas (Jere, 28/12: "dejemos los controles básicos")
     $('quickList').innerHTML = QUICK.map(m => `<div class="quick"><div class="qtxt"><b>${m.title}</b><span>${m.desc}</span></div>` +
       `<button class="btn primary" data-ql="${m.k}">Jugar aquí</button>${m.local ? '' : `<button class="btn secondary" data-qo="${m.k}">En línea</button>`}</div>`).join('');
     const cfgOf = k => { const c = { ...QUICK_BASE, ...QUICK.find(m => m.k === k).cfg }; if (k === 'bot') c.bot = { level: botLevel(), side: ['white', 'black', 'random'].includes(prefs.botSide) ? prefs.botSide : 'white' }; return c; };
@@ -2293,10 +2314,12 @@ const Engine = (() => {
   });
   function dropDrag(e) {
     if (!drag.on || e.pointerId !== drag.id) return;
-    const moved = drag.moved;
+    const moved = drag.moved, r0 = drag.r, c0 = drag.c;
     const at = moved && e.type === 'pointerup' ? sqAt(e.clientX, e.clientY) : null;
     endDrag();
-    if (!moved) return; // fue un toque: lo resuelve el click
+    drag.skipClick = true; // el click que sigue (que con el puntero capturado llega al tablero, no a la casilla) ya está resuelto acá
+    setTimeout(() => { drag.skipClick = false; }, 400);
+    if (!moved) { if (e.type === 'pointerup') onSquare(r0, c0); return; } // fue un toque sobre una pieza propia: se selecciona ya
     drag.skipClick = true;
     setTimeout(() => { drag.skipClick = false; }, 400);
     const mv = at && moves.find(m => m.tr === at[0] && m.tc === at[1]);
@@ -2312,10 +2335,10 @@ const Engine = (() => {
     let size;
     if (narrow) {
       const panelH = $('panel').getBoundingClientRect().height || 150;
-      size = Math.min((window.innerWidth - 12) / bw, (window.innerHeight - panelH - 24) / bh);
+      size = Math.min((window.innerWidth - 16) / bw, (window.innerHeight - panelH - 32) / bh);
     } else {
       const panelW = ($('panel').getBoundingClientRect().width || 280) + 40;
-      size = Math.min((window.innerWidth - panelW) / bw, (window.innerHeight - 16) / bh);
+      size = Math.min((window.innerWidth - panelW) / bw, (window.innerHeight - 28) / bh); // 8 px de margen arriba y abajo, y un poco de aire
     }
     size = Math.max(18, Math.floor(size));
     document.documentElement.style.setProperty('--cell', size + 'px');
@@ -2367,7 +2390,7 @@ const Engine = (() => {
         d.innerHTML = x ? `<span class="tpc" style="left:${d.dataset.cx}%;top:${d.dataset.cy}%">${pieceHTML(x.p, x.t, state.alive[x.p], -angle)}</span>` : '';
         continue;
       }
-      const edge = (t0 >= 0 && GEO.isBackRank(t0, r, c))
+      const edge = (t0 >= 0 && GEO.layout !== 'duo' && GEO.isBackRank(t0, r, c)) // en 1 contra 1 el turno se ve en el panel
         ? `<i class="edge e${EDGE_OF(GEO.fwd[t0])}" style="background:${colOf(t0).fill}"></i>` : '';
       d.innerHTML = edge + (x ? pieceHTML(x.p, x.t, state.alive[x.p], -angle) : '');
     }

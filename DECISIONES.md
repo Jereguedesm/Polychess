@@ -13,6 +13,13 @@ Cada entrada: fecha, qué se decidió, quién lo decidió y por qué. "Jere" = d
 - **Servidor en Cloudflare Workers + Durable Objects** (Jere aprobó Cloudflare el 2026-12-28; la propuesta es del 2026-12-28): reemplaza la conexión directa entre dispositivos (P2P), que falló en la prueba real del 2026-12-27.
 - **Criterio de terminado del servidor** (acordado el 2026-12-28): 4 dispositivos en redes distintas juegan una partida completa.
 
+## 2026-12-28 (v7.7.1: tocar y tocar, inicio simple)
+
+- **Error corregido: tocar y tocar no seleccionaba la pieza** (Jere: "El click and click parece haberse roto en todos los modos"). Venía de la v6.4 (arrastre de piezas): al tocar una pieza propia el tablero captura el puntero para poder arrastrarla, y en Chrome el "click" que sigue llega al tablero en lugar de a la casilla, así que la pieza no se seleccionaba salvo que se la arrastrara un poco. Las pruebas no lo vieron porque simulaban el click directo sobre la casilla. Ahora el toque se resuelve al soltar el dedo o el botón, y hay una prueba que reproduce la secuencia de Chrome en el tablero en cruz y en el hexágono.
+- **Inicio** (Jere: "Quedó muy congestionado, simplifiquemos y dejemos los controles básicos: crear sala, unirse a partida, jugar contra bot"): tres botones (Crear partida, Unirse con código, Jugar contra Stockfish), "Continuar" si hay una partida guardada, y las reglas detrás del enlace "Reglas". Se quitan las partidas rápidas.
+- **Título** (Jere): "Polychess" y debajo "Ajedrez sin límites."
+- **Tablero**: piezas más grandes en el hexágono; el tablero deja 10 px de margen para no quedar cortado; en 1 contra 1 no se marca la franja de turno en la fila de fondo (con piezas negras parecía un borde cortado; el turno se ve en el panel); el recuadro del registro no aparece vacío.
+
 ## 2026-12-28 (ajedrez de 3 en hexágono, v7.7)
 
 - **Tablero**: el de la foto que mandó Jere (27/12): hexágono de 96 casillas en 6 cuadriláteros de 4×4, dos por jugador, jugadores en lados alternos (abajo, arriba a la izquierda, arriba a la derecha) y los otros tres lados libres. Dibujado deformado como en la foto: cada cuadrilátero se reparte en partes iguales.

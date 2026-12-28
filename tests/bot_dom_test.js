@@ -71,8 +71,8 @@ const until = async (f, ms = 20000) => { const t = Date.now(); while (Date.now()
   ok(Q.w.__polychess.state.opts.bot.seat === 0 && Q.$('board').style.transform.includes('rotate(180deg)'), 'con negras: tu ejército abajo (tablero girado)');
   ok(await until(() => Q.w.__polychess.state.moveNo === 1), 'con negras: Stockfish juega primero solo');
   // Partida rápida contra Stockfish
-  Q.click(Q.$('btnMenu')); Q.click(Q.d.querySelector('#quickList [data-ql="bot"]'));
-  ok(Q.w.__polychess.state.opts.bot && Q.w.__polychess.state.opts.rules === 'classic' && Q.w.__polychess.state.layout === 'duo', 'partida rápida contra Stockfish');
+  Q.click(Q.$('btnMenu')); Q.click(Q.$('btnBot'));
+  ok(Q.w.__polychess.state.opts.bot && Q.w.__polychess.state.opts.rules === 'classic' && Q.w.__polychess.state.layout === 'duo', 'botón del inicio: Jugar contra Stockfish');
 
   // Análisis: partida de dos personas, mate del loco, y análisis al final
   const A = makeWindow({ players: 2, opponent: 'human' });

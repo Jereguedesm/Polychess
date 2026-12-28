@@ -64,6 +64,22 @@ ptr('pointerdown', 12, 5); ptr('pointermove', 11, 5); ptr('pointermove', 10, 5);
 ok(sq(10, 5).querySelector('.pc') && !sq(12, 5).querySelector('.pc') && d.getElementById('turnWho').textContent.includes('Azul'), 'arrastrar a una casilla legal mueve la pieza');
 ptr('pointerdown', 13, 4); ptr('pointermove', 11, 4); ptr('pointerup', 11, 4);
 ok(!d.querySelector('.dragghost') && sq(13, 4).querySelector('.pc'), 'no se puede arrastrar una pieza ajena al turno');
+// Tocar y tocar como en Chrome: al tocar una pieza propia el tablero captura el puntero, así que el "click" llega al
+// tablero y no a la casilla (bug que vio Jere en el hexágono). La selección tiene que salir del toque mismo.
+{
+  const board = d.getElementById('board'), st0 = w.__polychess.state;
+  const mv0 = w.__polychess.E.allLegal(st0, st0.turn).find(m => !m.cap);
+  const tapChrome = (r, c, captures) => { ptr('pointerdown', r, c); ptr('pointerup', r, c);
+    (captures ? board : sq(r, c)).dispatchEvent(new w.MouseEvent('click', { bubbles: true })); };
+  tapChrome(mv0.fr, mv0.fc, true);
+  ok(sq(mv0.fr, mv0.fc).classList.contains('sel'), 'tocar una pieza propia la selecciona aunque el click llegue al tablero (como en Chrome)');
+  tapChrome(mv0.tr, mv0.tc, false);
+  ok(w.__polychess.state.moveNo === st0.moveNo + 1, 'tocar la casilla de destino mueve la pieza');
+  click(d.getElementById('btnUndo'));
+  tapChrome(mv0.fr, mv0.fc, true); sq(mv0.fr, mv0.fc).dispatchEvent(new w.MouseEvent('click', { bubbles: true }));
+  ok(sq(mv0.fr, mv0.fc).classList.contains('sel'), 'si el navegador manda además el click a la casilla, no se deselecciona dos veces');
+  click(sq(mv0.fr, mv0.fc));
+}
 click(d.getElementById('btnUndo'));
 click(d.getElementById('btnUndo'));
 ok(d.getElementById('turnWho').textContent.includes('Rojo') && sq(6, 12).querySelector('.pc'), 'deshacer devuelve la última jugada');
@@ -205,8 +221,8 @@ click(s8(0, 3)); click(s8(4, 7));
 ok(!d.getElementById('winOverlay').classList.contains('hidden') && d.getElementById('winText').textContent.includes('Ganó Negro'), 'mate del loco jugado con la interfaz: ganan negras');
 ok(d.querySelectorAll('#statsTable th').length === 3, 'estadísticas solo de los dos jugadores');
 click(d.getElementById('btnWinMenu'));
-click(d.querySelector('#quickList [data-ql="duo"]'));
-ok(w.__polychess.state.layout === 'duo' && w.__polychess.state.opts.rules === 'classic', 'partida rápida clásica 1 contra 1');
+click(d.getElementById('btnWizard')); click(d.getElementById('mode2')); click(d.getElementById('btnStart'));
+ok(w.__polychess.state.layout === 'duo' && w.__polychess.state.opts.rules === 'classic', 'crear partida de 2: 1 contra 1 con reglas clásicas');
 click(d.getElementById('btnMenu')); click(d.getElementById('btnWizard')); click(d.getElementById('mode4'));
 ok(vbtn('[data-rules="polychess"]').classList.contains('selected'), 'en 4 jugadores las reglas por defecto son las de Polychess');
 // 3 jugadores en el hexágono (asistente)
@@ -227,22 +243,31 @@ const first = st3().turn, mv3 = w.__polychess.E.allLegal(st3(), first).find(m =>
 click(sqs3[mv3.fr * 8 + mv3.fc]); click(sqs3[mv3.tr * 8 + mv3.tc]);
 ok(st3().moveNo === 1 && st3().turn === (first + 1) % 3, 'jugada con la interfaz y el turno pasa al siguiente en sentido horario');
 ok(!d.getElementById('btnView180').classList.contains('hidden') === false && !d.getElementById('btnViewL').classList.contains('hidden'), 'giro de la vista de a 120° (sin el de 180°)');
-click(d.getElementById('btnMenu'));
-click(d.querySelector('#quickList [data-ql="tri"]'));
-ok(w.__polychess.state.layout === 'tri' && w.__polychess.state.players.length === 3, 'partida rápida de 3');
+{ // tocar y tocar en el hexágono, con el click retenido por el tablero como en Chrome
+  const cells3 = [...d.querySelectorAll('#board .sq')], board = d.getElementById('board');
+  const efp = d.elementFromPoint; d.elementFromPoint = x => cells3[x];
+  const ptrI = (type, k) => { const e = new w.MouseEvent(type, { bubbles: true, cancelable: true, clientX: k, clientY: 0, button: 0 }); Object.defineProperty(e, 'pointerId', { value: 1 }); board.dispatchEvent(e); };
+  const st = st3(), mv = w.__polychess.E.allLegal(st, st.turn).find(m => !m.cap), from = mv.fr * 8 + mv.fc, to = mv.tr * 8 + mv.tc;
+  ptrI('pointerdown', from); ptrI('pointerup', from); board.dispatchEvent(new w.MouseEvent('click', { bubbles: true }));
+  ok(cells3[from].classList.contains('sel'), 'hexágono: tocar una pieza la selecciona sin arrastrar');
+  ptrI('pointerdown', to); ptrI('pointerup', to); cells3[to].dispatchEvent(new w.MouseEvent('click', { bubbles: true }));
+  ok(st3().moveNo === st.moveNo + 1, 'hexágono: tocar el destino mueve la pieza');
+  d.elementFromPoint = efp;
+}
 click(d.getElementById('btnMenu')); click(d.getElementById('btnWizard')); click(d.getElementById('mode4'));
 // Partida rápida y navegación del asistente
 click(d.getElementById('btnMenu'));
-ok(d.querySelectorAll('#quickList .quick').length === 6 && d.getElementById('quickList').textContent.includes('De a 3') && d.getElementById('quickList').textContent.includes('Bughouse') && d.getElementById('quickList').textContent.includes('1 contra 1') && d.getElementById('quickList').textContent.includes('Contra Stockfish'), 'inicio con seis partidas rápidas (incluidas la de 3, la clásica de 2 y contra Stockfish)');
-ok(!d.querySelector('#quickList [data-qo="bot"]') && d.querySelector('#quickList [data-ql="bot"]'), 'contra Stockfish solo se juega en este dispositivo');
-ok(d.querySelectorAll('#rulesSummary li').length === 5 && d.getElementById('rulesSummary').textContent.includes('te lo comen'), 'resumen de las reglas de Polychess en el inicio');
-click(d.querySelector('#quickList [data-ql="bughouse"]'));
-const qs = w.__polychess.state;
-ok(!d.getElementById('game').classList.contains('hidden') && qs.teams && qs.teamRule === 'bughouse' && qs.opts.c960 === null && !qs.opts.allowPass, 'partida rápida Bughouse: posición clásica y opciones por defecto, aunque el asistente tenga otras');
+const homeBtns = [...d.querySelectorAll('#menu .hbtn')].filter(b => !b.classList.contains('hidden') && b.id !== 'btnContinue');
+ok(!d.getElementById('quickList') && homeBtns.map(b => b.id).join() === 'btnWizard,btnOnline,btnBot', 'inicio simple: Crear partida, Unirse con código y Jugar contra Stockfish');
+ok(d.querySelector('#menu .wordmark').textContent === 'Polychess' && d.querySelector('#menu .sub').textContent === 'Ajedrez sin límites.', 'título Polychess y subtítulo "Ajedrez sin límites." (Jere)');
+ok(d.getElementById('rulesOverlay').classList.contains('hidden'), 'las reglas no ocupan el inicio');
+click(d.getElementById('btnRules'));
+ok(!d.getElementById('rulesOverlay').classList.contains('hidden') && d.querySelectorAll('#rulesSummary li').length === 5 && d.getElementById('rulesSummary').textContent.includes('te lo comen') && d.querySelector('#rulesOverlay details'), 'el botón Reglas abre el resumen y las reglas completas');
+click(d.getElementById('btnRulesClose'));
+ok(d.getElementById('rulesOverlay').classList.contains('hidden'), 'Cerrar oculta las reglas');
+click(d.getElementById('btnBot'));
+ok(w.__polychess.state.opts.bot && w.__polychess.state.layout === 'duo', 'Jugar contra Stockfish empieza una partida contra el motor');
 click(d.getElementById('btnMenu'));
-click(d.querySelector('#quickList [data-qo="ffa"]'));
-ok(!d.getElementById('online').classList.contains('hidden') && !d.getElementById('createBox').classList.contains('hidden') && d.getElementById('createSummary').textContent.includes('Todos contra todos'), 'partida rápida en línea: ofrece crear la sala con ese modo');
-click(d.getElementById('btnOnlineBack'));
 click(d.getElementById('btnOnline'));
 ok(d.getElementById('createBox').classList.contains('hidden'), 'unirse con código no ofrece crear sala');
 click(d.getElementById('btnOnlineBack'));

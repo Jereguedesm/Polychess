@@ -103,7 +103,7 @@ function openWindow(name) {
   [A4, B4, C4, D4].forEach(P => P.close());
   // Sala de 1 contra 1 (partida rápida clásica, en línea)
   const [A5, B5] = ['A5', 'B5'].map(openWindow);
-  A5.click(A5.d.querySelector('#quickList [data-qo="duo"]')); A5.$('nameInput').value = 'Ana'; A5.click(A5.$('btnCreate'));
+  A5.click(A5.$('btnWizard')); A5.click(A5.$('mode2')); A5.click(A5.$('btnWizOnline')); A5.$('nameInput').value = 'Ana'; A5.click(A5.$('btnCreate'));
   ok(await until(() => A5.visible('lobby') && A5.$('lobbyVariant').textContent.includes('1 contra 1') && A5.$('lobbyVariant').textContent.includes('Reglas clásicas')), 'sala de 1 contra 1 con reglas clásicas');
   const code5 = A5.$('lobbyCode').textContent;
   B5.click(B5.$('btnOnline')); B5.$('codeInput').value = code5; B5.click(B5.$('btnJoin'));
@@ -122,7 +122,7 @@ function openWindow(name) {
   [A5, B5].forEach(P => P.close());
   // Sala de 3 en el hexágono
   const [A6, B6, C6] = ['A6', 'B6', 'C6'].map(openWindow);
-  A6.click(A6.d.querySelector('#quickList [data-qo="tri"]')); A6.$('nameInput').value = 'Ana'; A6.click(A6.$('btnCreate'));
+  A6.click(A6.$('btnWizard')); A6.click(A6.$('mode3')); A6.click(A6.$('btnWizOnline')); A6.$('nameInput').value = 'Ana'; A6.click(A6.$('btnCreate'));
   ok(await until(() => A6.visible('lobby') && A6.$('lobbyVariant').textContent.includes('3 jugadores')), 'sala de 3 jugadores');
   const code6 = A6.$('lobbyCode').textContent;
   for (const P of [B6, C6]) { P.click(P.$('btnOnline')); P.$('codeInput').value = code6; P.click(P.$('btnJoin')); }
