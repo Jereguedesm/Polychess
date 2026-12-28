@@ -365,7 +365,7 @@ ok(/const SERVER_URL = 'https:\/\/polychess\.jereguedesm\.workers\.dev'/.test(ht
   ok(!!cb, '4 jugadores: la opción de tablero circular está');
   click(cb);
   ok(cb && d.querySelector('#teamMenu [data-b="circ"]').classList.contains('selected') && d.getElementById('wizSummary').textContent.includes('tablero circular'), 'elegir el circular se ve en el resumen');
-  ok(d.querySelector('#variantMenu [data-rules="classic"]').disabled, 'en el circular solo hay reglas de Polychess');
+  ok(!d.querySelector('#variantMenu [data-rules]') && d.getElementById('wizSummary').textContent.includes('Reglas de Polychess'), 'en el circular solo hay reglas de Polychess: no se muestra el selector');
   click(d.getElementById('btnStart'));
   const P = w.__polychess, bd = d.getElementById('board'), cells4 = [...d.querySelectorAll('#board .sq')];
   ok(P.state.layout === 'circ4' && bd.classList.contains('circ') && cells4.length === 44 * 8 && d.querySelectorAll('#board .sq .pc').length === 80 && d.querySelector('#board .island'), 'circular de 4: 352 casillas, 80 piezas e isla en el medio');
@@ -383,6 +383,35 @@ ok(/const SERVER_URL = 'https:\/\/polychess\.jereguedesm\.workers\.dev'/.test(ht
   click(d.getElementById('btnMenu')); click(d.getElementById('btnWizard')); click(d.getElementById('mode2')); click(d.querySelector('#teamMenu [data-o="human"]'));
   ok(!d.querySelector('#teamMenu [data-b="circ"]').classList.contains('selected'), 'elegir otro tablero quita el circular');
   click(d.getElementById('btnStart'));
+}
+{ // Ningún selector con una sola opción posible (Jere, 28/12: "esto aplica para todo")
+  click(d.getElementById('btnMenu')); const cf = d.getElementById('confirmOverlay'); if (cf && !cf.classList.contains('hidden')) click(cf.querySelector('.btn.primary'));
+  click(d.getElementById('btnWizard'));
+  const hidden = el => { for (let x = el; x && x !== d.body; x = x.parentElement) if (x.classList && x.classList.contains('hidden')) return true; return false; };
+  const bad = [];
+  const check = name => {
+    d.querySelectorAll('#wizard .vopts').forEach(g => { if (hidden(g)) return; const n = [...g.querySelectorAll('button')].filter(b => !b.disabled).length; if (n < 2) bad.push(`${name}: grupo con ${n} opción (${g.textContent.slice(0, 40)})`); });
+    d.querySelectorAll('#wizard select').forEach(x => { if (hidden(x)) return; const n = [...x.options].filter(o => !o.disabled).length; if (n < 2) bad.push(`${name}: lista con ${n} opción`); });
+  };
+  const sel = q => { const b = d.querySelector(q); if (b) click(b); return !!b; };
+  const cases = [
+    ['2 personas', () => { click(d.getElementById('mode2')); sel('#teamMenu [data-o="human"]'); }],
+    ['contra Stockfish', () => { click(d.getElementById('mode2')); sel('#teamMenu [data-o="bot"]'); }],
+    ['circular de 2', () => { click(d.getElementById('mode2')); sel('#teamMenu [data-b="circ"]'); }],
+    ['hexágono', () => { click(d.getElementById('mode3')); sel('#teamMenu [data-t="tri"]'); }],
+    ['circular de 3', () => { click(d.getElementById('mode3')); sel('#teamMenu [data-b="circ"]'); }],
+    ['4 todos contra todos', () => { click(d.getElementById('mode4')); sel('#teamMenu [data-t="ffa"]'); }],
+    ['2 contra 2', () => { click(d.getElementById('mode4')); sel('#teamMenu [data-t="cross"]'); }],
+    ['codo a codo', () => { click(d.getElementById('mode4')); sel('#teamMenu [data-t="codo"]'); }],
+    ['circular de 4', () => { click(d.getElementById('mode4')); sel('#teamMenu [data-b="circ"]'); }],
+  ];
+  for (const [name, go] of cases) for (const rules of ['polychess', 'classic']) { go(); sel(`#variantMenu [data-rules="${rules}"]`); const pz = d.querySelector('#gameOptsMenu .o-pass'); if (pz) { pz.checked = true; pz.dispatchEvent(new w.Event('change')); } check(`${name}, ${rules}`); }
+  ok(bad.length === 0, 'en crear partida no aparece ningún selector con una sola opción (9 tipos de partida × 2 reglas)' + (bad.length ? ': ' + bad.slice(0, 4).join('; ') : ''));
+  click(d.getElementById('mode2')); sel('#teamMenu [data-b="circ"]');
+  ok(!d.querySelector('#variantMenu [data-rules]'), 'circular: sin selector de reglas (solo Polychess)');
+  sel('#teamMenu [data-o="bot"]');
+  ok(!d.querySelector('#variantMenu [data-rules]') && d.getElementById('wizSummary').textContent.includes('Reglas clásicas'), 'contra Stockfish: sin selector de reglas; el resumen dice reglas clásicas');
+  sel('#teamMenu [data-o="human"]'); click(d.getElementById('btnStart'));
 }
 { // teléfono vertical: el tablero manda el ancho (el panel va abajo y se desplaza solo)
   const pc = w.__polychess; Object.defineProperty(w, 'innerWidth', { value: 412, configurable: true }); Object.defineProperty(w, 'innerHeight', { value: 915, configurable: true });

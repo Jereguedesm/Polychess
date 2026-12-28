@@ -58,6 +58,7 @@ function openWindow(name) {
   A.move(12, 7, 10, 7);
   ok(await until(() => [A, B, C, D].every(P => P.pc().state.moveNo === 1)), 'la jugada de Blanco llega a todos');
   ok(B.$('turnWho').textContent.includes('te toca'), 'Azul ve que le toca');
+  ok(!A.$('chatScope').classList.contains('hidden'), 'en 2 contra 2 aparece el selector de chat (general o equipo)');
   // Azul intenta mover una pieza ajena: no pasa nada
   B.click(B.sq(12, 6)); ok(!B.sq(12, 6).classList.contains('sel'), 'no se puede tocar una pieza ajena');
   // chat de equipo (Blanco y Rojo)
@@ -188,6 +189,7 @@ function openWindow(name) {
     const cl = (P, r, c) => P.d.querySelectorAll('#board .sq')[r * 36 + c];
     PP.click(cl(PP, mv.fr, mv.fc)); PP.click(cl(PP, mv.tr, mv.tc));
     ok(await until(() => [A7, B7, C7].every(P => P.pc().state.moveNo === 1 && P.pc().state.turn === (who + 1) % 3)), 'circular: la jugada llega a los tres y el turno sigue en sentido horario');
+    ok([A7, B7, C7].every(P => P.$('chatScope').classList.contains('hidden')), 'sin equipos no aparece el selector de chat (una sola opción)');
     ok([A7, B7, C7].every(P => P.errors.length === 0), 'sin errores de JavaScript en la sala circular');
     [A7, B7, C7].forEach(P => P.close()); }
   console.log(fails ? `\n${fails} FALLAS` : '\nTodo OK');

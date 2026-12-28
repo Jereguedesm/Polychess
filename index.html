@@ -448,7 +448,7 @@
       <div>
         <h1 class="wordmark">Poly<span>chess</span></h1>
         <div class="sub">Ajedrez sin límites.</div>
-        <div class="appver" id="appVersion">v8.2</div>
+        <div class="appver" id="appVersion">v8.2.1</div>
       </div>
     </header>
 
@@ -2123,8 +2123,8 @@ const Engine = (() => {
     drawSummary();
     const v = variantOpts();
     const html =
-      `<div class="section-title sub3">Reglas</div><div class="vopts modelist">${opt(v.bot ? RULESETS.map(o => o.k === 'polychess' ? { ...o, soonText: 'No disponible contra Stockfish' } : o) : isCirc(v.layout) ? RULESETS.map(o => o.k === 'classic' ? { ...o, soonText: 'Solo Polychess en el circular' } : o) : RULESETS, v.rules, 'rules')}</div>` +
-      (v.bot ? `<div class="vnote">Contra Stockfish se juega con reglas clásicas: el motor no conoce las de Polychess.</div>` : '') +
+      // Un selector con una sola opción posible no se muestra (Jere, 28/12: "esto aplica para todo")
+      (v.bot || isCirc(v.layout) ? '' : `<div class="section-title sub3">Reglas</div><div class="vopts modelist">${opt(RULESETS, v.rules, 'rules')}</div>`) +
       (v.variant === 'teams' ? `<div class="section-title sub3">Regla de equipo</div><div class="vopts modelist">${opt(RULES, v.teamRule, 'm')}</div>` : '') +
       `<div class="section-title sub3">Posición inicial</div><div class="vopts three">${opt(START_POS.map(o => o.k === 'same' ? { ...o, desc: `Fondo sorteado, el mismo para ${['', '', 'los dos', 'los tres', 'los cuatro'][nPlayers()]}.` } : o), v.c960, 's')}</div>` +
       (v.c960 ? `<div class="vnote">Ajedrez 960: se sortea el orden de la primera fila con los alfiles en casillas de distinto color y el rey entre las torres. Para enrocar, tocá tu torre con el rey ya elegido: el rey y la torre terminan donde terminarían en un enroque normal.</div>` : '') +
@@ -3281,7 +3281,8 @@ const Engine = (() => {
     const msgs = net.chatView || [];
     const teamOpt = $('chatScope').querySelector('option[value="team"]');
     teamOpt.disabled = !teamsNow();
-    teamOpt.textContent = teamsNow() ? 'Equipo' : 'Equipo (con el modo 2 contra 2)';
+    teamOpt.textContent = 'Equipo';
+    $('chatScope').classList.toggle('hidden', !teamsNow()); // sin equipos hay un solo chat: no se muestra el selector
     if (!teamsNow()) $('chatScope').value = 'all';
     if (chatOpen) chatSeen = msgs.length;
     $('chatBody').classList.toggle('hidden', !chatOpen);

@@ -113,6 +113,7 @@ Las reglas configurables están al principio del bloque `Engine` en `index.html`
 - v8.0: en el hexágono, torre y dama también siguen derecho por el centro (además de la curva); coordenadas en el borde de todos los tableros (se pueden apagar); casillas del hexágono a–h con filas 1–12.
 - v8.1: en teléfono vertical el tablero va arriba a todo el ancho y el panel es compacto; coordenadas legibles; la prueba de pantallas mide el tamaño del tablero; el servidor informa su versión; prueba de dos dispositivos con dos lugares cada uno.
 - v8.2: ajedrez circular para 2, 3 y 4 jugadores (local y en línea), con los ejércitos envueltos en peones; análisis con Stockfish horizontal y con botones chicos; en 1 contra 1, "se rindió" en vez de "eliminado".
+- v8.2.1: no se muestra ningún selector que tenga una sola opción posible.
 
 ## Decisiones
 

@@ -13,6 +13,10 @@ Cada entrada: fecha, qué se decidió, quién lo decidió y por qué. "Jere" = d
 - **Servidor en Cloudflare Workers + Durable Objects** (Jere aprobó Cloudflare el 2026-12-28; la propuesta es del 2026-12-28): reemplaza la conexión directa entre dispositivos (P2P), que falló en la prueba real del 2026-12-27.
 - **Criterio de terminado del servidor** (acordado el 2026-12-28): 4 dispositivos en redes distintas juegan una partida completa.
 
+## 2026-12-28 (v8.2.1: selectores de una sola opción)
+
+- **Regla general** (Jere: "No debería aparecer el seleccionador de reglas si solo se puede elegir una. Esto aplica para todo, tenelo presente"): ningún selector con una sola opción posible se muestra. Aplicado a las reglas contra Stockfish (solo clásicas) y en el circular (solo Polychess), y al selector de chat General/Equipo cuando no hay equipos. El resumen de la partida sigue diciendo qué reglas se usan. Una prueba automática recorre los 9 tipos de partida con las dos reglas y falla si aparece un grupo de opciones o una lista con una sola opción disponible.
+
 ## 2026-12-28 (v8.2: ajedrez circular y análisis horizontal)
 
 - **v8.1 verificada por Jere** (28/12, teléfono): "Ahora se ve mejor. Estoy en la 8.1. Ya funciona todo bien". El error "quien crea la sala mueve todo" era una versión vieja (caché del navegador o despliegue atrasado); con la 8.1 no aparece. Tablero arriba en el teléfono: aprobado.

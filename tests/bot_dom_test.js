@@ -39,7 +39,7 @@ const until = async (f, ms = 20000) => { const t = Date.now(); while (Date.now()
   click(d.querySelector('#teamMenu [data-o="bot"]'));
   ok(d.querySelector('#teamMenu .o-level') && d.querySelector('#teamMenu .o-level').value === '3', 'contra Stockfish: selector de nivel (3 por defecto)');
   const lv = d.querySelector('#teamMenu .o-level'); lv.value = '2'; lv.dispatchEvent(new w.Event('change'));
-  ok(d.querySelector('#variantMenu [data-rules="polychess"]').disabled && d.querySelector('#variantMenu [data-rules="polychess"] .badge').textContent === 'No disponible contra Stockfish' && d.querySelector('#variantMenu [data-rules="classic"]').classList.contains('selected'), 'contra Stockfish: solo reglas clásicas; la de Polychess dice "No disponible contra Stockfish"');
+  ok(!d.querySelector('#variantMenu [data-rules]') && d.getElementById('wizSummary').textContent.includes('Reglas clásicas'), 'contra Stockfish: solo reglas clásicas, sin selector (una sola opción no se muestra)');
   ok($('btnWizOnline').classList.contains('hidden'), 'contra Stockfish: no aparece "Crear sala en línea"');
   click(d.querySelector('#wizSteps [data-step="5"]'));
   ok($('wizSummary').textContent.includes('Contra Stockfish, nivel 2') && $('wizSummary').textContent.includes('blancas'), 'el resumen dice el nivel y el color');
