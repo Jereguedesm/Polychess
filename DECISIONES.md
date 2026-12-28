@@ -13,6 +13,13 @@ Cada entrada: fecha, qué se decidió, quién lo decidió y por qué. "Jere" = d
 - **Servidor en Cloudflare Workers + Durable Objects** (Jere aprobó Cloudflare el 2026-12-28; la propuesta es del 2026-12-28): reemplaza la conexión directa entre dispositivos (P2P), que falló en la prueba real del 2026-12-27.
 - **Criterio de terminado del servidor** (acordado el 2026-12-28): 4 dispositivos en redes distintas juegan una partida completa.
 
+## 2026-12-28 (v8.3.1: arreglos de la prueba de pantallas de Jere)
+
+- **Prueba de Jere** (Chrome 159, Windows, 19:41): 3 fallas. (1) Crear partida con desplazamiento: 2 contra 2 y codo a codo en las 6 resoluciones de PC; 4 todos contra todos, 2 personas, contra Stockfish y hexágono en las más bajas. (2) Análisis con desplazamiento en las 6 de PC. (3) Teléfono de 360 px: el circular de 4 se salía 9 px por cada lado.
+- **Causas** (verificado en un Chromium real sin ventana, que reprodujo las mismas fallas): (1) la configuración iba apilada en una columna de ~720 px; (2) la regla general de las ventanas (`.dialog{max-width:460px}`) le ganaba a la del análisis y lo dejaba de 460 px de ancho, con desplazamiento lateral; (3) la casilla tenía un mínimo fijo de 18 px, y 21 casillas × 18 = 378 px > 360.
+- **Arreglos** (por defecto): desde 1100 px de ancho, Crear partida en tres columnas (jugadores y modo | reglas | jugar y más opciones), con el escudo y el título en una fila; el análisis usa todo el ancho (hasta 1180 px) y la lista de jugadas ya no estira las filas; en teléfono la casilla puede bajar a 10 px (el ancho manda). Tras un mate, el análisis muestra "Mate" en vez de "−M0".
+- **Pruebas en navegador real desde acá**: tests/pantalla_chromium_test.js corre prueba-pantalla.html en Chromium (paquete @sparticuz/chromium de npm, gratuito). Resultado: 316 comprobaciones OK. Sigue valiendo la prueba de Jere en su navegador, porque las fuentes de Windows ocupan distinto.
+
 ## 2026-12-28 (v8.3: menús sin desplazamiento y vista previa)
 
 - **Regla general** (Jere: "un menú no debe tener scroll salvo que sea muy hardcore"): en PC ningún menú se desplaza. Crear partida pasa a dos columnas: la configuración a la izquierda y, a la derecha, el resumen, Jugar aquí, Crear sala en línea y Más opciones (Jere: "mové los botones de crear sala y jugar aquí + 'más opciones' a la derecha"). Si se abre Más opciones y no entra, se desplaza solo esa columna. En ventanas bajas (hasta 820 px de alto) la configuración se compacta, y el agrandado automático del inicio ya no se aplica a Crear partida.

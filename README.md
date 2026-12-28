@@ -116,6 +116,7 @@ Las reglas configurables están al principio del bloque `Engine` en `index.html`
 - v8.2.1: no se muestra ningún selector que tenga una sola opción posible.
 - v8.2.2: aviso de versión nueva en el inicio (version.json), para no quedarse con una copia vieja de la página.
 - v8.3: Crear partida en dos columnas sin desplazamiento en PC; vista previa de piezas y tablero al elegir colores.
+- v8.3.1: Crear partida en tres columnas en PC; análisis a todo el ancho sin desplazamiento; circular de 4 completo en teléfonos de 360 px; prueba de pantallas en Chromium real (tests/pantalla_chromium_test.js).
 
 ## Decisiones
 

@@ -80,7 +80,8 @@
           for (const [nm, n, q] of cases) {
             d.getElementById('mode' + n).click(); sel('#teamMenu ' + q); await wait(40);
             const sb = d.getElementById('btnStart').getBoundingClientRect();
-            if (pc ? !fits(win) : !(sb.bottom <= h + 1 && sb.top >= 0)) bad.push(nm);
+            const de = d.documentElement, over = Math.max(de.scrollHeight - win.innerHeight, de.scrollWidth - win.innerWidth);
+            if (pc ? !fits(win) : !(sb.bottom <= h + 1 && sb.top >= 0)) bad.push(pc ? `${nm} +${over} px` : nm);
           }
           ok(!bad.length, `${name} (${w}×${h}): Crear partida ${pc ? 'entra sin desplazamiento' : 'deja Jugar aquí siempre a la vista'} en los 9 tipos de partida${bad.length ? ' (falla: ' + bad.join(', ') + ')' : ''}`);
           d.getElementById('btnWizHome') && d.querySelector('#wizard .homebadge') && d.querySelector('#wizard .homebadge').click(); await wait(40);
@@ -119,7 +120,8 @@
           P.load(st); await wait(100);
           d.getElementById('btnAnalyze').click(); await wait(250);
           const dlg = d.querySelector('#anaOverlay .anadlg'), mb = d.getElementById('miniBoard').getBoundingClientRect(), side = d.querySelector('.anaside').getBoundingClientRect(), bad = [];
-          if (dlg.scrollHeight > dlg.clientHeight + 1 || dlg.scrollWidth > dlg.clientWidth + 1) bad.push('la ventana tiene desplazamiento');
+          if (dlg.scrollHeight > dlg.clientHeight + 1 || dlg.scrollWidth > dlg.clientWidth + 1) bad.push(`la ventana tiene desplazamiento (+${Math.max(dlg.scrollHeight - dlg.clientHeight, dlg.scrollWidth - dlg.clientWidth)} px)`);
+          if (w > h && dlg.getBoundingClientRect().width < Math.min(w - 40, 1100)) bad.push(`la ventana mide ${Math.round(dlg.getBoundingClientRect().width)} px de ancho`);
           if (mb.bottom > h + 1 || mb.right > w + 1 || mb.width < 8 * 24) bad.push(`tablero ${Math.round(mb.width)} px`);
           if (w > h && side.left < mb.right) bad.push('no queda horizontal');
           ok(!bad.length, `${name} (${w}×${h}): análisis${bad.length ? ': ' + bad.join('; ') : ' horizontal y sin desplazamiento'}`);
