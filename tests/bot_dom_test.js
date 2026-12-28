@@ -85,7 +85,7 @@ const until = async (f, ms = 20000) => { const t = Date.now(); while (Date.now()
   ok(await until(() => A.$('anaStatus').textContent.startsWith('Listo'), 60000), `análisis terminado: ${A.$('anaStatus').textContent} (${Date.now() - ta} ms)`);
   const moves = [...A.d.querySelectorAll('#moveList [data-ply]')];
   const tx = moves.map(b => b.textContent);
-  ok(tx.length === 4 && tx[1] === 'e5' && tx[2] === 'g4??' && tx[3] === 'Dh4#', `jugadas con marcas (g4 error grave, el mate sin marca): ${tx.join(' ')}`);
+  ok(tx.length === 4 && tx[1] === 'e5' && tx[2] === 'g4??' && tx[3] === 'Qh4#', `jugadas con marcas (g4 error grave, el mate sin marca): ${tx.join(' ')}`);
   ok(A.$('anaSum').textContent.includes('Errores graves') && /Precisión/.test(A.$('anaSum').textContent), 'resumen por jugador con errores y precisión');
   ok(A.d.querySelectorAll('#evalGraph path').length === 1 && A.d.querySelectorAll('#evalGraph circle').length >= 1, 'gráfico de evaluación con el error grave marcado');
   A.click(moves[2]);

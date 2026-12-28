@@ -583,6 +583,7 @@ const Engine = (() => {
     const state = JSON.parse(JSON.stringify(prev));
     state.passesUsed = state.passesUsed || [0, 0, 0, 0];
     state.passesUsed[p]++;
+    state.drawOffer = null;
     state.justPassed = state.justPassed || [false, false, false, false];
     state.justPassed[p] = true;
     addLog(state, `${nm(state, p)} pasa el turno.`, -1);
@@ -653,12 +654,10 @@ const Engine = (() => {
     state.ep[p] = null;
     if (mv.dbl) state.ep[p] = { r: (mv.fr + mv.tr) / 2, c: (mv.fc + mv.tc) / 2, pr: mv.tr, pc: mv.tc };
 
-    let txt = `${nm(state, p)}: ${NAMES[pc.t]}`;
-    if (mv.castle) txt = `${nm(state, p)}: enroque`;
-    if (captured) txt += ` captura ${NAMES[captured.t]} ${state.alive[captured.p] ? 'de ' + nm(state, captured.p) : 'gris'}`;
-    if (mv.ep) txt += ' al paso';
-    if (mv.promo) txt += `, corona ${NAMES[promoType || 'Q']}`;
-    addLog(state, txt + '.', p);
+    let txt = `${nm(state, p)}: ${moveLabel(prev, mv, promoType, rec && rec.san)}`;
+    if (mv.castle) txt += ' (enroque)';
+    if (captured && (state.players || [0, 1, 2, 3]).length > 2) txt += `, captura ${NAMES[captured.t]} ${state.alive[captured.p] ? 'de ' + nm(state, captured.p) : 'gris'}`;
+    addLog(state, txt, p);
 
     // Estadísticas
     if (!state.stats) state.stats = blankStats();
@@ -685,6 +684,7 @@ const Engine = (() => {
 
     const lt = mv.castle && mv.kto ? mv.kto : [mv.tr, mv.tc];
     state.last = { fr: mv.fr, fc: mv.fc, tr: lt[0], tc: lt[1] };
+    if (state.drawOffer) { state.drawOffer = null; addLog(state, 'La oferta de tablas se cae con la jugada.', -1); }
     state.moveNo++;
     state.passStreak = 0;
     if (state.justPassed) state.justPassed[p] = false;
@@ -697,6 +697,40 @@ const Engine = (() => {
       state.ucis = (state.ucis || []).concat([rec.uci]);
       state.sans = (state.sans || []).concat([rec.san]);
     }
+    return state;
+  }
+
+  // ----- Rendirse y tablas de común acuerdo (Jere, 28/12: "Faltan botones para rendirse y ofrecer tablas") -----
+  // Rendirse: en todos contra todos, el jugador queda eliminado (sus piezas quedan en gris, como cuando le comen el rey);
+  // en 2 contra 2 pierde su duelo. Se puede rendir en cualquier momento, también fuera de su turno.
+  function resign(prev, p) {
+    if (isOver(prev) || !prev.alive[p]) return null;
+    const state = JSON.parse(JSON.stringify(prev));
+    state.drawOffer = null;
+    addLog(state, `${nm(state, p)} se rinde.`, -1);
+    if (state.teams) resolveDuel(state, p, 'abandono');
+    else eliminate(state, p, 'abandono');
+    if (!isOver(state) && (!state.alive[state.turn] || state.turn === p)) advanceTurn(state);
+    else if (!state.teams && [0, 1, 2, 3].filter(q => state.alive[q]).length <= 1) advanceTurn(state);
+    return state;
+  }
+  // Tablas de común acuerdo: las ofrece un jugador en juego y tienen que aceptarlas todos los demás que siguen en juego
+  // (en 2 contra 2, los otros tres). La oferta se cae con la próxima jugada o si alguien la rechaza.
+  const drawNeeded = state => [0, 1, 2, 3].filter(q => state.alive[q] && (!state.drawOffer || q !== state.drawOffer.by));
+  function offerDraw(prev, p) {
+    if (isOver(prev) || !prev.alive[p] || prev.drawOffer) return null;
+    const state = JSON.parse(JSON.stringify(prev));
+    state.drawOffer = { by: p, yes: [] };
+    addLog(state, `${nm(state, p)} ofrece tablas.`, -1);
+    return state;
+  }
+  function answerDraw(prev, p, yes) {
+    const o = prev.drawOffer;
+    if (isOver(prev) || !o || !drawNeeded(prev).includes(p) || o.yes.includes(p)) return null;
+    const state = JSON.parse(JSON.stringify(prev));
+    if (!yes) { state.drawOffer = null; addLog(state, `${nm(state, p)} rechaza las tablas.`, -1); return state; }
+    state.drawOffer.yes.push(p);
+    if (drawNeeded(state).every(q => state.drawOffer.yes.includes(q))) { state.drawOffer = null; drawGame(state, 'acuerdo entre los jugadores'); }
     return state;
   }
 
@@ -805,6 +839,23 @@ const Engine = (() => {
     const mover = state.turn === 0 ? 2 : 0, e = state.ep[mover];
     return `${rows.join('/')} ${state.turn === 0 ? 'w' : 'b'} ${cast || '-'} ${e ? sqName(e.r, e.c) : '-'} ${state.halfmove || 0} ${Math.floor((state.moveNo || 0) / 2) + 1}`;
   }
+  // Nombre de una casilla en cualquier tablero: columnas con letras de izquierda a derecha y filas desde abajo, como se ve
+  // sin girar. En el hexágono, la casilla se nombra dentro de la zona de cada ejército, con la inicial de su dueño: "B·e2".
+  function sqLabel(state, r, c) {
+    const l = state.layout || 'cross';
+    if (l === 'duo') return sqName(r, c);
+    if (l === 'tri') { const p = Math.floor(r / 4); return `${(nm(state, p) || '?')[0]}·${'abcdefgh'[c]}${r % 4 + 1}`; }
+    const H = l === 'codo' ? 14 : 14;
+    return 'abcdefghijklmnop'[c] + (H - r);
+  }
+  // Jugada en el registro: notación algebraica en 1 contra 1 con reglas clásicas; en el resto, pieza, origen y destino.
+  function moveLabel(prev, mv, promoType, san) {
+    if (san) return san;
+    const pc = prev.board[id(mv.fr, mv.fc)];
+    if (mv.castle) return mv.castle.fc > mv.fc ? 'O-O' : 'O-O-O';
+    const cap = !!(prev.board[id(mv.tr, mv.tc)] || mv.ep);
+    return SAN_LETTER[pc.t] + sqLabel(prev, mv.fr, mv.fc) + (cap ? 'x' : '-') + sqLabel(prev, mv.tr, mv.tc) + (mv.promo ? '=' + (promoType || 'Q') : '') + (mv.ep ? ' e.p.' : '');
+  }
   // Tablero a partir de una FEN (solo para mostrar posiciones en el análisis).
   function fenBoard(fen) {
     const b = new Array(64).fill(null);
@@ -832,8 +883,8 @@ const Engine = (() => {
     }
     return null;
   }
-  const SAN_LETTER = { K: 'R', Q: 'D', R: 'T', B: 'A', N: 'C', P: '' };
-  // Notación algebraica en español (R rey, D dama, T torre, A alfil, C caballo), con + y #.
+  const SAN_LETTER = { K: 'K', Q: 'Q', R: 'R', B: 'B', N: 'N', P: '' };
+  // Notación algebraica en inglés (K king, Q queen, R rook, B bishop, N knight), con + y # (Jere, 28/12).
   function sanOf(state, mv, promoType) {
     use(state);
     const pc = state.board[mv.fr * 8 + mv.fc];
@@ -896,7 +947,8 @@ const Engine = (() => {
   };
   // Cada función pública toma la geometría del estado o tablero que recibe como primer argumento.
   const pub = { nm, fogView, visibleSquares, passTurn, canPass, passLeft, standings, isOver, placeQueen,
-    queenSquares, legalMoves, allLegal, applyMove, inCheck, kingPos, isAttacked, advanceTurn, toFen, toUci, fromUci, sanOf };
+    queenSquares, legalMoves, allLegal, applyMove, inCheck, kingPos, isAttacked, advanceTurn, toFen, toUci, fromUci, sanOf,
+    resign, offerDraw, answerDraw, drawNeeded };
   const wrapped = {};
   for (const [k, f] of Object.entries(pub)) wrapped[k] = function (a, ...rest) { if (a && (Array.isArray(a) || a.board)) use(a); return f(a, ...rest); };
   return { ...wrapped, tri: { step: triStep, next: triNext, shape: triShape }, fenBoard, analyzable, sqName, ANALYSIS, setup960, valid960, N: 14, PLAYERS, ORDER, NAMES, PROMO_PROGRESS, KING_CAPTURE, VALUE, TEAM_OF, partner, newGame, geo,

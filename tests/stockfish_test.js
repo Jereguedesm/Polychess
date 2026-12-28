@@ -43,11 +43,11 @@ function startSF() {
   ok(E.toFen(s) === 'rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq e3 0 1', 'FEN después de 1.e4 (captura al paso posible en e3)');
   ok(s.sans[0] === 'e4' && s.ucis[0] === 'e2e4' && s.fens.length === 2, 'registro de la partida: notación, UCI y posiciones');
   for (const u of ['g8f6', 'g1f3', 'e7e5', 'f1c4', 'f8c5', 'e1g1']) s = E.applyMove(s, E.fromUci(s, u).mv);
-  ok(s.sans.join(' ') === 'e4 Cf6 Cf3 e5 Ac4 Ac5 O-O' && E.toFen(s).split(' ')[2] === 'kq', 'notación en español y enroque: pierde los derechos de las blancas');
+  ok(s.sans.join(' ') === 'e4 Nf6 Nf3 e5 Bc4 Bc5 O-O' && E.toFen(s).split(' ')[2] === 'kq', 'notación algebraica en inglés y enroque: pierde los derechos de las blancas');
   // Mate del loco con notación
   let f = E.newGame(['B', 'N'], { layout: 'duo', rules: 'classic' });
   for (const u of ['f2f3', 'e7e5', 'g2g4', 'd8h4']) f = E.applyMove(f, E.fromUci(f, u).mv);
-  ok(f.sans[3] === 'Dh4#' && f.winner === 2, 'mate del loco: Dh4# y ganan las negras');
+  ok(f.sans[3] === 'Qh4#' && f.winner === 2, 'mate del loco: Qh4# y ganan las negras');
 
   const sf = startSF();
   const loadMs = await sf.init();
@@ -107,10 +107,10 @@ function startSF() {
   nodes.forEach((n, i) => { perftN++; if (n === counts[i]) perftOk++; else console.log('  perft distinto:', fens[i], 'juego', counts[i], 'stockfish', n); });
   ok(perftN === fens.length && perftOk === perftN, `cantidad de jugadas legales igual a la de Stockfish en ${perftOk}/${perftN} posiciones al azar (clásicas y 960)`);
 
-  // Análisis: un error grave conocido. 1.e4 e5 2.Dh5 Cc6 3.Ac4 Cf6?? 4.Dxf7#
+  // Análisis: un error grave conocido. 1.e4 e5 2.Qh5 Nc6 3.Bc4 Nf6?? 4.Qxf7#
   let a = E.newGame(['B', 'N'], { layout: 'duo', rules: 'classic' });
   for (const u of ['e2e4', 'e7e5', 'd1h5', 'b8c6', 'f1c4', 'g8f6', 'h5f7']) a = E.applyMove(a, E.fromUci(a, u).mv);
-  ok(a.winner === 0 && a.sans.join(' ') === 'e4 e5 Dh5 Cc6 Ac4 Cf6 Dxf7#', 'partida de prueba: mate pastor');
+  ok(a.winner === 0 && a.sans.join(' ') === 'e4 e5 Qh5 Nc6 Bc4 Nf6 Qxf7#', 'partida de prueba: mate pastor');
   const ta = Date.now(), evals = [], bests = [];
   for (let i = 0; i < a.fens.length; i++) {
     const fen = a.fens[i], wtm = fen.split(' ')[1] === 'w';
@@ -120,8 +120,8 @@ function startSF() {
     bests.push(res.best === '(none)' ? null : res.best);
   }
   const rev = E.ANALYSIS.review(evals, a.ucis, bests);
-  ok(rev.moves[5].kind === 'blunder' && ['g7g6', 'd8e7', 'd8f6'].includes(rev.moves[5].best), `Cf6 es error grave; Stockfish propone una defensa de f7 (${rev.moves[5].best}), caída ${rev.moves[5].loss.toFixed(1)} puntos`);
-  ok(rev.moves[6].kind === null && rev.sum[2].blunder >= 1 && rev.sum[0].blunder === 0, 'Dxf7# no se marca; el resumen cuenta el error de las negras');
+  ok(rev.moves[5].kind === 'blunder' && ['g7g6', 'd8e7', 'd8f6'].includes(rev.moves[5].best), `Nf6 es error grave; Stockfish propone una defensa de f7 (${rev.moves[5].best}), caída ${rev.moves[5].loss.toFixed(1)} puntos`);
+  ok(rev.moves[6].kind === null && rev.sum[2].blunder >= 1 && rev.sum[0].blunder === 0, 'Qxf7# no se marca; el resumen cuenta el error de las negras');
   ok(rev.sum[0].accuracy > rev.sum[2].accuracy, `precisión: blancas ${rev.sum[0].accuracy.toFixed(0)}%, negras ${rev.sum[2].accuracy.toFixed(0)}%`);
   console.log(`  análisis de ${a.fens.length} posiciones a profundidad 12: ${Date.now() - ta} ms`);
   // Clasificación por umbrales de lichess

@@ -78,7 +78,7 @@
         }
       }
       ok(bad === 0, `${plies} jugadas del motor en una partida clásica y una 960: todas legales en el juego`);
-      // análisis: mate pastor, Cf6 tiene que ser error grave
+      // análisis: mate pastor, Nf6 tiene que ser error grave
       let a = E.newGame(['B', 'N'], { layout: 'duo', rules: 'classic' });
       for (const u of ['e2e4', 'e7e5', 'd1h5', 'b8c6', 'f1c4', 'g8f6', 'h5f7']) a = E.applyMove(a, E.fromUci(a, u).mv);
       const t2 = performance.now(), evals = [], bests = [];
@@ -87,7 +87,7 @@
         evals.push(E.ANALYSIS.whiteCp(none ? { mate: 0 } : (r.score || { cp: 0 }), fen.split(' ')[1] === 'w')); bests.push(none ? null : r.best);
       }
       const rev = E.ANALYSIS.review(evals, a.ucis, bests);
-      ok(rev.moves[5].kind === 'blunder', `análisis: Cf6 marcado como error grave (${a.fens.length} posiciones en ${Math.round(performance.now() - t2)} ms)`);
+      ok(rev.moves[5].kind === 'blunder', `análisis: Nf6 marcado como error grave (${a.fens.length} posiciones en ${Math.round(performance.now() - t2)} ms)`);
       w.terminate();
       $('sum').textContent = fails ? `${fails} fallas` : 'Todo OK'; $('sum').className = fails ? 'fail' : 'ok';
     } catch (e) {

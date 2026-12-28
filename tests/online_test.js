@@ -267,6 +267,15 @@ function openWindow(name, url = 'http://localhost/?servidor=') { // ?servidor= v
   ok(!C3.pc().state.log.some(l => l.startsWith('Blanco')) && D3.pc().state.log.some(l => l.startsWith('Blanco')), 'el registro de jugadas también llega filtrado');
   B3.move(7, 1, 7, 3); await tick(40);
   ok(C3.pc().state.turn === 2 && A3.pc().state.turn === 2, 'la partida avanza con niebla');
+  // Tablas y rendición por P2P: ofrece un invitado, aceptan los otros tres, incluido el anfitrión
+  B3.click(B3.$('btnDrawOffer')); await tick(60);
+  ok(!A3.$('drawBox').classList.contains('hidden') && !A3.$('btnDrawYes').classList.contains('hidden') && B3.$('btnDrawYes').classList.contains('hidden'), 'P2P: la oferta de tablas llega; quien la hizo no la puede aceptar');
+  for (const P of [A3, C3]) { P.click(P.$('btnDrawYes')); await tick(50); }
+  ok(!A3.pc().E.isOver(A3.pc().state) && A3.pc().state.drawOffer.yes.length === 2, 'P2P: con dos de tres todavía no hay tablas');
+  D3.click(D3.$('btnDrawNo')); await tick(60);
+  ok(!A3.pc().state.drawOffer && A3.$('drawBox').classList.contains('hidden'), 'P2P: un rechazo anula la oferta');
+  C3.click(C3.$('btnResign')); C3.click(C3.$('btnConfirmYes')); await tick(60);
+  ok(A3.pc().state.duels.some(x => x.result !== null), 'P2P: quien se rinde pierde su duelo');
 
   const errs = [A, B, C, D, Z, L, X, A2, B2, C2, D2, A3, B3, C3, D3].flatMap(P => P.errors);
   ok(errs.length === 0, 'sin errores de JavaScript ' + JSON.stringify(errs));

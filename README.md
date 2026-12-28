@@ -109,6 +109,7 @@ Las reglas configurables están al principio del bloque `Engine` en `index.html`
 - v7.7: ajedrez de 3 en un hexágono de 96 casillas (local y en línea), con carriles de peones que coronan a izquierda y derecha; tablas por 30 jugadas de cada uno (50 en 2 jugadores con reglas clásicas).
 - v7.7.1: corrige tocar y tocar (roto desde la v6.4 en Chrome); inicio simple con tres botones y reglas aparte; título "Ajedrez sin límites."
 - v7.8: crear partida en una sola pantalla (2 toques para empezar), escudo e Inicio en todas las pantallas, colores de tablero (verde y blanco por defecto), opciones según las reglas, controles con texto, prueba-pantalla.html.
+- v7.9: notación algebraica en inglés; rendirse y ofrecer tablas, en el dispositivo y en línea.
 
 ## Decisiones
 

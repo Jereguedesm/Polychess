@@ -156,6 +156,9 @@
   /* ---------- Juego ---------- */
   #game{height:100%;box-sizing:border-box;display:flex;gap:16px;align-items:center;justify-content:center;padding:8px;overflow:hidden}
   .log:empty{display:none}
+  .drawbox{background:var(--panel);border:2px solid var(--accent);border-radius:12px;padding:10px 12px;font-size:14px;display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+  .drawbox span{flex:1 1 100%}
+  .drawbox .btn{flex:1 1 0;margin:0;padding:8px;font-size:14px}
   .homebadge{all:unset;cursor:pointer;display:flex;align-items:center;gap:8px;padding:4px 10px 4px 4px;border-radius:12px;align-self:flex-start}
   .homebadge img{width:34px;height:34px;filter:drop-shadow(0 2px 4px rgba(0,0,0,.5))}
   .homebadge b{font-size:17px;font-weight:800;letter-spacing:2px;text-transform:uppercase;background:linear-gradient(#ffe29a,#e0b25a 55%,#a8792c);-webkit-background-clip:text;background-clip:text;color:transparent}
@@ -569,6 +572,12 @@
       <button class="btn secondary vbtn" id="btnView180" title="Dar vuelta la vista" aria-label="Dar vuelta la vista">Dar vuelta</button>
       <button class="btn secondary vbtn" id="btnViewR" title="Girar la vista a la derecha" aria-label="Girar la vista a la derecha">Girar ⟳</button>
       <button class="btn secondary vbtn" id="btnRotate" title="Girar el tablero hacia quien juega" aria-label="Girar el tablero hacia quien juega" aria-pressed="false">Giro automático</button>
+    </div>
+    <div class="drawbox hidden" id="drawBox"><span id="drawText"></span>
+      <button class="btn primary" id="btnDrawYes">Aceptar tablas</button><button class="btn secondary" id="btnDrawNo">Rechazar</button></div>
+    <div class="actions">
+      <button class="btn secondary" id="btnResign">Rendirse</button>
+      <button class="btn secondary" id="btnDrawOffer">Ofrecer tablas</button>
     </div>
     <div class="actions">
       <button class="btn secondary" id="btnUndo">Deshacer</button>
@@ -1205,6 +1214,7 @@ const Engine = (() => {
     const state = JSON.parse(JSON.stringify(prev));
     state.passesUsed = state.passesUsed || [0, 0, 0, 0];
     state.passesUsed[p]++;
+    state.drawOffer = null;
     state.justPassed = state.justPassed || [false, false, false, false];
     state.justPassed[p] = true;
     addLog(state, `${nm(state, p)} pasa el turno.`, -1);
@@ -1275,12 +1285,10 @@ const Engine = (() => {
     state.ep[p] = null;
     if (mv.dbl) state.ep[p] = { r: (mv.fr + mv.tr) / 2, c: (mv.fc + mv.tc) / 2, pr: mv.tr, pc: mv.tc };
 
-    let txt = `${nm(state, p)}: ${NAMES[pc.t]}`;
-    if (mv.castle) txt = `${nm(state, p)}: enroque`;
-    if (captured) txt += ` captura ${NAMES[captured.t]} ${state.alive[captured.p] ? 'de ' + nm(state, captured.p) : 'gris'}`;
-    if (mv.ep) txt += ' al paso';
-    if (mv.promo) txt += `, corona ${NAMES[promoType || 'Q']}`;
-    addLog(state, txt + '.', p);
+    let txt = `${nm(state, p)}: ${moveLabel(prev, mv, promoType, rec && rec.san)}`;
+    if (mv.castle) txt += ' (enroque)';
+    if (captured && (state.players || [0, 1, 2, 3]).length > 2) txt += `, captura ${NAMES[captured.t]} ${state.alive[captured.p] ? 'de ' + nm(state, captured.p) : 'gris'}`;
+    addLog(state, txt, p);
 
     // Estadísticas
     if (!state.stats) state.stats = blankStats();
@@ -1307,6 +1315,7 @@ const Engine = (() => {
 
     const lt = mv.castle && mv.kto ? mv.kto : [mv.tr, mv.tc];
     state.last = { fr: mv.fr, fc: mv.fc, tr: lt[0], tc: lt[1] };
+    if (state.drawOffer) { state.drawOffer = null; addLog(state, 'La oferta de tablas se cae con la jugada.', -1); }
     state.moveNo++;
     state.passStreak = 0;
     if (state.justPassed) state.justPassed[p] = false;
@@ -1319,6 +1328,40 @@ const Engine = (() => {
       state.ucis = (state.ucis || []).concat([rec.uci]);
       state.sans = (state.sans || []).concat([rec.san]);
     }
+    return state;
+  }
+
+  // ----- Rendirse y tablas de común acuerdo (Jere, 28/12: "Faltan botones para rendirse y ofrecer tablas") -----
+  // Rendirse: en todos contra todos, el jugador queda eliminado (sus piezas quedan en gris, como cuando le comen el rey);
+  // en 2 contra 2 pierde su duelo. Se puede rendir en cualquier momento, también fuera de su turno.
+  function resign(prev, p) {
+    if (isOver(prev) || !prev.alive[p]) return null;
+    const state = JSON.parse(JSON.stringify(prev));
+    state.drawOffer = null;
+    addLog(state, `${nm(state, p)} se rinde.`, -1);
+    if (state.teams) resolveDuel(state, p, 'abandono');
+    else eliminate(state, p, 'abandono');
+    if (!isOver(state) && (!state.alive[state.turn] || state.turn === p)) advanceTurn(state);
+    else if (!state.teams && [0, 1, 2, 3].filter(q => state.alive[q]).length <= 1) advanceTurn(state);
+    return state;
+  }
+  // Tablas de común acuerdo: las ofrece un jugador en juego y tienen que aceptarlas todos los demás que siguen en juego
+  // (en 2 contra 2, los otros tres). La oferta se cae con la próxima jugada o si alguien la rechaza.
+  const drawNeeded = state => [0, 1, 2, 3].filter(q => state.alive[q] && (!state.drawOffer || q !== state.drawOffer.by));
+  function offerDraw(prev, p) {
+    if (isOver(prev) || !prev.alive[p] || prev.drawOffer) return null;
+    const state = JSON.parse(JSON.stringify(prev));
+    state.drawOffer = { by: p, yes: [] };
+    addLog(state, `${nm(state, p)} ofrece tablas.`, -1);
+    return state;
+  }
+  function answerDraw(prev, p, yes) {
+    const o = prev.drawOffer;
+    if (isOver(prev) || !o || !drawNeeded(prev).includes(p) || o.yes.includes(p)) return null;
+    const state = JSON.parse(JSON.stringify(prev));
+    if (!yes) { state.drawOffer = null; addLog(state, `${nm(state, p)} rechaza las tablas.`, -1); return state; }
+    state.drawOffer.yes.push(p);
+    if (drawNeeded(state).every(q => state.drawOffer.yes.includes(q))) { state.drawOffer = null; drawGame(state, 'acuerdo entre los jugadores'); }
     return state;
   }
 
@@ -1427,6 +1470,23 @@ const Engine = (() => {
     const mover = state.turn === 0 ? 2 : 0, e = state.ep[mover];
     return `${rows.join('/')} ${state.turn === 0 ? 'w' : 'b'} ${cast || '-'} ${e ? sqName(e.r, e.c) : '-'} ${state.halfmove || 0} ${Math.floor((state.moveNo || 0) / 2) + 1}`;
   }
+  // Nombre de una casilla en cualquier tablero: columnas con letras de izquierda a derecha y filas desde abajo, como se ve
+  // sin girar. En el hexágono, la casilla se nombra dentro de la zona de cada ejército, con la inicial de su dueño: "B·e2".
+  function sqLabel(state, r, c) {
+    const l = state.layout || 'cross';
+    if (l === 'duo') return sqName(r, c);
+    if (l === 'tri') { const p = Math.floor(r / 4); return `${(nm(state, p) || '?')[0]}·${'abcdefgh'[c]}${r % 4 + 1}`; }
+    const H = l === 'codo' ? 14 : 14;
+    return 'abcdefghijklmnop'[c] + (H - r);
+  }
+  // Jugada en el registro: notación algebraica en 1 contra 1 con reglas clásicas; en el resto, pieza, origen y destino.
+  function moveLabel(prev, mv, promoType, san) {
+    if (san) return san;
+    const pc = prev.board[id(mv.fr, mv.fc)];
+    if (mv.castle) return mv.castle.fc > mv.fc ? 'O-O' : 'O-O-O';
+    const cap = !!(prev.board[id(mv.tr, mv.tc)] || mv.ep);
+    return SAN_LETTER[pc.t] + sqLabel(prev, mv.fr, mv.fc) + (cap ? 'x' : '-') + sqLabel(prev, mv.tr, mv.tc) + (mv.promo ? '=' + (promoType || 'Q') : '') + (mv.ep ? ' e.p.' : '');
+  }
   // Tablero a partir de una FEN (solo para mostrar posiciones en el análisis).
   function fenBoard(fen) {
     const b = new Array(64).fill(null);
@@ -1454,8 +1514,8 @@ const Engine = (() => {
     }
     return null;
   }
-  const SAN_LETTER = { K: 'R', Q: 'D', R: 'T', B: 'A', N: 'C', P: '' };
-  // Notación algebraica en español (R rey, D dama, T torre, A alfil, C caballo), con + y #.
+  const SAN_LETTER = { K: 'K', Q: 'Q', R: 'R', B: 'B', N: 'N', P: '' };
+  // Notación algebraica en inglés (K king, Q queen, R rook, B bishop, N knight), con + y # (Jere, 28/12).
   function sanOf(state, mv, promoType) {
     use(state);
     const pc = state.board[mv.fr * 8 + mv.fc];
@@ -1518,7 +1578,8 @@ const Engine = (() => {
   };
   // Cada función pública toma la geometría del estado o tablero que recibe como primer argumento.
   const pub = { nm, fogView, visibleSquares, passTurn, canPass, passLeft, standings, isOver, placeQueen,
-    queenSquares, legalMoves, allLegal, applyMove, inCheck, kingPos, isAttacked, advanceTurn, toFen, toUci, fromUci, sanOf };
+    queenSquares, legalMoves, allLegal, applyMove, inCheck, kingPos, isAttacked, advanceTurn, toFen, toUci, fromUci, sanOf,
+    resign, offerDraw, answerDraw, drawNeeded };
   const wrapped = {};
   for (const [k, f] of Object.entries(pub)) wrapped[k] = function (a, ...rest) { if (a && (Array.isArray(a) || a.board)) use(a); return f(a, ...rest); };
   return { ...wrapped, tri: { step: triStep, next: triNext, shape: triShape }, fenBoard, analyzable, sqName, ANALYSIS, setup960, valid960, N: 14, PLAYERS, ORDER, NAMES, PROMO_PROGRESS, KING_CAPTURE, VALUE, TEAM_OF, partner, newGame, geo,
@@ -2256,15 +2317,78 @@ const Engine = (() => {
     const live = online() && state && !E.isOver(state) && !$('game').classList.contains('hidden');
     const inRoom = online() && !$('lobby').classList.contains('hidden');
     if (live || inRoom) {
-      $('confirmTitle').textContent = live ? '¿Salir de la partida en línea?' : '¿Salir de la sala?';
-      $('confirmText').textContent = live ? 'Tu lugar queda vacío y los demás siguen sin vos. Podés volver a entrar con el código de la sala.' : 'Podés volver a entrar con el código de la sala.';
-      $('confirmOverlay').classList.remove('hidden');
+      askConfirm(live ? '¿Salir de la partida en línea?' : '¿Salir de la sala?',
+        live ? 'Tu lugar queda vacío y los demás siguen sin vos. Podés volver a entrar con el código de la sala.' : 'Podés volver a entrar con el código de la sala.',
+        'Salir', live ? 'Seguir jugando' : 'Quedarme', () => { leaveOnline(); showMenu(); });
       return;
     }
     leaveOnline(); showMenu();
   }
-  $('btnConfirmYes').onclick = () => { $('confirmOverlay').classList.add('hidden'); leaveOnline(); showMenu(); };
-  $('btnConfirmNo').onclick = () => $('confirmOverlay').classList.add('hidden');
+  $('btnConfirmYes').onclick = () => { $('confirmOverlay').classList.add('hidden'); const f = confirmAction; confirmAction = null; if (f) f(); };
+  $('btnConfirmNo').onclick = () => { confirmAction = null; $('confirmOverlay').classList.add('hidden'); };
+
+
+  // ----- Rendirse y tablas -----
+  // Aplica la acción de un jugador (en este dispositivo o en el anfitrión P2P). seats: lugares de quien la pide.
+  function applyGameAction(seats, type, yes) {
+    if (!state || E.isOver(state)) return;
+    const alive = seats.filter(q => state.alive[q]);
+    let next = null;
+    if (type === 'resign' && alive.length) next = E.resign(state, alive[0]);
+    if (type === 'drawOffer' && alive.length) next = E.offerDraw(state, alive[0]);
+    if (type === 'drawAnswer') { const q = alive.find(x => state.drawOffer && E.drawNeeded(state).includes(x) && !state.drawOffer.yes.includes(x)); if (q !== undefined) next = E.answerDraw(state, q, yes); }
+    if (!next) return;
+    if (mode === 'local') history.push(state);
+    setState(next);
+    if (mode === 'host') hostBroadcast();
+    save();
+  }
+  // Quién actúa desde este dispositivo: en una partida local, quien tiene el turno (contra Stockfish, la persona).
+  const actorSeats = () => mode === 'local' ? (botOf() ? [botOf().seat === 0 ? 2 : 0] : [state.turn]) : mySeats();
+  function gameAction(type, yes) {
+    if (mode === 'guest') { sendTo(net.hostConn, { type, yes: !!yes }); return; }
+    applyGameAction(actorSeats(), type, yes);
+  }
+  function askConfirm(title, text, yesLabel, noLabel, onYes) {
+    $('confirmTitle').textContent = title; $('confirmText').textContent = text;
+    $('btnConfirmYes').textContent = yesLabel; $('btnConfirmNo').textContent = noLabel;
+    confirmAction = onYes; $('confirmOverlay').classList.remove('hidden');
+  }
+  let confirmAction = null;
+  $('btnResign').onclick = () => {
+    const q = actorSeats().find(x => state.alive[x]); if (q === undefined) return;
+    const n = state.players.filter(x => state.alive[x]).length;
+    askConfirm(`¿Rendirse${mode === 'local' && !botOf() ? ' ' + E.nm(state, q) : ''}?`,
+      state.teams ? 'Perdés tu duelo.' : n > 2 ? 'Quedás eliminado; tus piezas quedan en gris y la partida sigue entre los demás.' : 'La partida termina y gana el rival.',
+      'Rendirse', 'Seguir jugando', () => gameAction('resign'));
+  };
+  $('btnDrawOffer').onclick = () => {
+    if (mode === 'local') { // todos juegan en este dispositivo: se confirma una vez por todos
+      askConfirm('¿Tablas de común acuerdo?', 'Confirmá solo si todos los que siguen en juego están de acuerdo.', 'Son tablas', 'Seguir jugando', () => {
+        const by = state.turn; let next = E.offerDraw(state, by);
+        for (const q of next ? E.drawNeeded(next) : []) next = next && E.answerDraw(next, q, true);
+        if (next) { history.push(state); setState(next); save(); }
+      });
+      return;
+    }
+    gameAction('drawOffer');
+  };
+  $('btnDrawYes').onclick = () => gameAction('drawAnswer', true);
+  $('btnDrawNo').onclick = () => gameAction('drawAnswer', false);
+  function renderGameActions() {
+    const over = E.isOver(state), canMine = actorSeats().some(q => state.alive[q]);
+    $('btnResign').classList.toggle('hidden', over || !canMine);
+    $('btnDrawOffer').classList.toggle('hidden', over || !canMine || !!botOf() || !!state.drawOffer);
+    const o = state.drawOffer;
+    let box = '';
+    if (o && !over) {
+      const need = E.drawNeeded(state), mineToAnswer = mode !== 'local' && mySeats().some(q => need.includes(q) && !o.yes.includes(q));
+      box = mineToAnswer ? `${E.nm(state, o.by)} ofrece tablas. Tienen que aceptar todos los que siguen en juego.`
+        : `Oferta de tablas de ${E.nm(state, o.by)}: aceptaron ${o.yes.length} de ${need.length}. Se cae con la próxima jugada.`;
+      $('btnDrawYes').classList.toggle('hidden', !mineToAnswer); $('btnDrawNo').classList.toggle('hidden', !mineToAnswer);
+    }
+    $('drawText').textContent = box; $('drawBox').classList.toggle('hidden', !box);
+  }
 
   // ----- Partida local -----
   function startLocal(saved) {
@@ -2515,6 +2639,7 @@ const Engine = (() => {
     $('btnUndo').disabled = history.length === 0;
     $('btnUndo').style.opacity = history.length ? 1 : .5;
     renderBanner();
+    renderGameActions();
     if (E.isOver(state)) {
       $('winText').textContent = resultText();
       $('btnAnalyze').classList.toggle('hidden', !(E.analyzable(state) && state.fens && state.fens.length > 1));
@@ -2877,6 +3002,8 @@ const Engine = (() => {
     } else if (msg.type === 'release' && !net.started && seat >= 0 && net.seats[seat] && net.seats[seat].token === conn.token) {
       net.seats[seat] = null;
       hostBroadcast();
+    } else if ((msg.type === 'resign' || msg.type === 'drawOffer' || msg.type === 'drawAnswer') && net.started && state && !E.isOver(state)) {
+      applyGameAction([0, 1, 2, 3].filter(q => net.seats[q] && net.seats[q].token === conn.token), msg.type, !!msg.yes);
     } else if (msg.type === 'pass' && net.started && state && !E.isOver(state)) {
       const s = net.seats[state.turn];
       if (!s || s.token !== conn.token || !E.canPass(state, state.turn)) return;

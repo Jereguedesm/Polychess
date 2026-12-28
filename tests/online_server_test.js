@@ -122,6 +122,10 @@ function openWindow(name) {
   ok(!B5.$('confirmOverlay').classList.contains('hidden') && B5.$('confirmTitle').textContent.includes('partida en línea'), 'salir de una partida en línea en curso pide confirmación');
   B5.click(B5.$('btnConfirmNo'));
   ok(B5.visible('game') && B5.$('confirmOverlay').classList.contains('hidden'), '"Seguir jugando" se queda en la partida');
+  B5.click(B5.$('btnDrawOffer'));
+  ok(await until(() => !A5.$('drawBox').classList.contains('hidden') && !A5.$('btnDrawYes').classList.contains('hidden')), 'servidor: la oferta de tablas llega al rival');
+  A5.click(A5.$('btnDrawYes'));
+  ok(await until(() => [A5, B5].every(P => P.pc().E.isOver(P.pc().state) && P.pc().state.drawReason === 'acuerdo entre los jugadores')), 'servidor: tablas de común acuerdo');
   ok([A5, B5].every(P => P.errors.length === 0), 'sin errores de JavaScript en 1 contra 1');
   [A5, B5].forEach(P => P.close());
   // Sala de 3 en el hexágono
@@ -140,6 +144,10 @@ function openWindow(name) {
   const sq6 = (P, r, c) => P.d.querySelectorAll('#board .sq')[r * 8 + c];
   PP.click(sq6(PP, mv6.fr, mv6.fc)); PP.click(sq6(PP, mv6.tr, mv6.tc));
   ok(await until(() => [A6, B6, C6].every(P => P.pc().state.moveNo === 1 && P.pc().state.turn === (who + 1) % 3)), 'la jugada llega a los tres y el turno sigue en sentido horario');
+  C6.click(C6.$('btnResign')); C6.click(C6.$('btnConfirmYes'));
+  ok(await until(() => [A6, B6].every(P => !P.pc().state.alive[2]) && !A6.pc().E.isOver(A6.pc().state)), 'servidor: de a 3, quien se rinde queda eliminado y la partida sigue');
+  B6.click(B6.$('btnResign')); B6.click(B6.$('btnConfirmYes'));
+  ok(await until(() => A6.pc().state.winner === 0 && !A6.$('winOverlay').classList.contains('hidden')), 'servidor: cuando se rinden dos, gana el tercero');
   ok([A6, B6, C6].every(P => P.errors.length === 0), 'sin errores de JavaScript en la sala de 3');
   [A6, B6, C6].forEach(P => P.close());
   console.log(fails ? `\n${fails} FALLAS` : '\nTodo OK');

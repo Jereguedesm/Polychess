@@ -294,6 +294,20 @@ ok(!d.getElementById('game').classList.contains('hidden') && taps === 2, 'una pa
 click(d.getElementById('btnMenu')); taps = 0; tap(d.getElementById('btnBot'));
 ok(!d.getElementById('game').classList.contains('hidden') && w.__polychess.state.opts.bot && taps === 1, 'contra Stockfish empieza en 1 toque');
 click(d.getElementById('btnMenu')); click(d.getElementById('btnWizard'));
+// Rendirse y tablas en una partida local
+click(d.getElementById('btnOnlineBack')); click(d.getElementById('btnWizard')); click(d.getElementById('mode4')); click(d.querySelector('#teamMenu [data-t="ffa"]')); click(d.getElementById('btnStart'));
+{ const t0 = w.__polychess.state.turn;
+  click(d.getElementById('btnResign'));
+  ok(!d.getElementById('confirmOverlay').classList.contains('hidden') && d.getElementById('confirmText').textContent.includes('gris'), 'rendirse pide confirmación y explica qué pasa');
+  click(d.getElementById('btnConfirmYes'));
+  ok(!w.__polychess.state.alive[t0] && w.__polychess.state.turn !== t0, 'en una partida local se rinde quien tiene el turno');
+  click(d.getElementById('btnDrawOffer')); click(d.getElementById('btnConfirmYes'));
+  ok(w.__polychess.E.isOver(w.__polychess.state) && d.getElementById('winText').textContent.includes('acuerdo'), 'tablas de común acuerdo en una partida local');
+  click(d.getElementById('btnWinMenu')); click(d.getElementById('btnBot'));
+  ok(d.getElementById('btnDrawOffer').classList.contains('hidden') && !d.getElementById('btnResign').classList.contains('hidden'), 'contra Stockfish: se puede rendir pero no ofrecer tablas');
+  click(d.getElementById('btnResign')); click(d.getElementById('btnConfirmYes'));
+  ok(w.__polychess.state.winner === 2 && !d.getElementById('winOverlay').classList.contains('hidden'), 'rendirse contra Stockfish termina la partida (el análisis aparece si hubo jugadas)');
+  click(d.getElementById('btnWinMenu')); click(d.getElementById('btnOnline')); }
 // Escudo con vuelta al inicio en todas las pantallas
 ok(d.querySelectorAll('.homebadge').length === 4 && ['panel', 'wizard', 'online', 'lobby'].every(k => d.getElementById(k).querySelector('.homebadge')), 'escudo y botón de inicio en la partida, el asistente, la pantalla en línea y la sala');
 click(d.getElementById('btnOnlineBack')); click(d.getElementById('btnWizard')); click(d.querySelector('#wizard .homebadge'));

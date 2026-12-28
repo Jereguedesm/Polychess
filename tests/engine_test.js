@@ -464,6 +464,32 @@ ok(true, `${games} partidas aleatorias, ${plies} jugadas, ${ends} terminadas con
   put8(pk, 7, 4, 0, 'K'); put8(pk, 4, 4, 0, 'Q'); put8(pk, 0, 4, 2, 'K'); pk.turn = 0;
   pk = P8(pk, 4, 4, 0, 4);
   ok(E.isOver(pk) && pk.winner === 0, 'Polychess en 8×8: gana quien come el rey');
+  // Registro de jugadas en notación en inglés (Jere, 28/12)
+  { let g = E.newGame(['Blanco', 'Azul', 'Negro', 'Rojo'], {});
+    const m1 = E.legalMoves(g, 12, 3).find(m => m.dbl); g = E.applyMove(g, m1);
+    ok(g.log.slice(-1)[0] === 'Blanco: d2-d4', `4 jugadores: peón con origen y destino (${g.log.slice(-1)[0]})`);
+    let d2 = E.newGame(['Blanco', 'Negro'], { layout: 'duo', rules: 'classic' });
+    d2 = E.applyMove(d2, E.legalMoves(d2, 7, 6).find(m => m.tr === 5 && m.tc === 5));
+    ok(d2.log.slice(-1)[0] === 'Blanco: Nf3', `1 contra 1 clásico: notación algebraica (${d2.log.slice(-1)[0]})`); }
+  // Rendirse y tablas de común acuerdo
+  { let g = E.newGame(['Blanco', 'Azul', 'Negro', 'Rojo'], {});
+    g = E.resign(g, 2);
+    ok(!g.alive[2] && g.out[2] === 'abandono' && g.board.some(x => x && x.p === 2) && !E.isOver(g), '4 jugadores: rendirse elimina (piezas en gris) y la partida sigue');
+    g = E.resign(g, 0); ok(!g.alive[0] && g.turn !== 0 && g.alive[g.turn], 'quien se rinde en su turno pasa el turno al siguiente en juego');
+    g = E.resign(g, 1); ok(E.isOver(g) && g.winner === 3, 'cuando queda uno solo, gana');
+    let d = E.newGame(['Blanco', 'Negro'], { layout: 'duo', rules: 'classic' }); d = E.resign(d, 0);
+    ok(E.isOver(d) && d.winner === 2, '1 contra 1: rendirse da la victoria al rival');
+    let t = E.newGame(null, { variant: 'teams', teamRule: 'refuerzo', layout: 'codo' }); t = E.resign(t, 1);
+    ok(t.duels.find(x => x.a === 1 || x.b === 1).result === 3, '2 contra 2: quien se rinde pierde su duelo');
+    let f = E.newGame(null, {}); f = E.offerDraw(f, 0);
+    ok(f.drawOffer && f.drawOffer.by === 0 && E.drawNeeded(f).join() === '1,2,3', 'oferta de tablas: la tienen que aceptar los otros tres en juego');
+    f = E.answerDraw(f, 1, true); f = E.answerDraw(f, 2, true); ok(!E.isOver(f), 'con dos de tres aceptaciones todavía no hay tablas');
+    ok(E.answerDraw(f, 1, true) === null && E.offerDraw(f, 3) === null, 'no se acepta dos veces ni se ofrece con otra oferta pendiente');
+    f = E.answerDraw(f, 3, true); ok(E.isOver(f) && f.drawReason === 'acuerdo entre los jugadores', 'con todos de acuerdo: tablas');
+    let r = E.offerDraw(E.newGame(null, {}), 1); r = E.answerDraw(r, 0, false); ok(!r.drawOffer && !E.isOver(r), 'un rechazo anula la oferta');
+    let m = E.offerDraw(E.newGame(null, {}), 2); m = E.applyMove(m, E.allLegal(m, m.turn)[0]); ok(!m.drawOffer, 'la oferta se cae con la próxima jugada');
+    let tt = E.newGame(null, { variant: 'teams', teamRule: 'bughouse' }); tt = E.offerDraw(tt, 0); for (const q of [1, 2, 3]) tt = E.answerDraw(tt, q, true);
+    ok(E.isOver(tt) && tt.winTeam === null, '2 contra 2: tablas de común acuerdo = empate general'); }
   // Tablas en todos los modos (pedido de Jere del 28/12): triple repetición y 50 jugadas de cada uno
   {
     const knightDance = (st, rounds) => { // cada jugador saca un caballo y lo vuelve a poner, `rounds` veces

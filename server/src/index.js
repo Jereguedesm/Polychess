@@ -170,6 +170,12 @@ export class Room extends DurableObject {
         if (!mv) { err('Jugada no válida.'); this.send(ws, this.snapshot(token)); return; }
         const promo = ['Q', 'R', 'B', 'N'].includes(msg.promo) ? msg.promo : 'Q';
         r.state = E.applyMove(st, mv, mv.promo ? promo : null); changed = true;
+      } else if (msg.type === 'resign' || msg.type === 'drawOffer' || msg.type === 'drawAnswer') { // rendirse y tablas de común acuerdo
+        const mine = [0, 1, 2, 3].filter(x => owns(x) && st.alive[x]);
+        const q = msg.type === 'drawAnswer' ? mine.find(x => st.drawOffer && E.drawNeeded(st).includes(x) && !st.drawOffer.yes.includes(x)) : mine[0];
+        if (q === undefined) return;
+        const next = msg.type === 'resign' ? E.resign(st, q) : msg.type === 'drawOffer' ? E.offerDraw(st, q) : E.answerDraw(st, q, !!msg.yes);
+        if (next) { r.state = next; changed = true; }
       } else if (msg.type === 'pass' && !awaiting && owns(st.turn) && E.canPass(st, st.turn)) {
         const next = E.passTurn(st); if (next) { r.state = next; changed = true; }
       } else if (msg.type === 'queen' && awaiting && owns(st.awaitQueen)) {

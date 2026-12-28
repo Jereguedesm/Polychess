@@ -104,6 +104,10 @@ for (const [f, to, lbl] of [[1, 1, 'izquierda'], [6, 2, 'derecha']]) {
   ok(cs && cs.kto[0] === 4 && cs.kto[1] === 6, 'enroque corto del jugador de arriba a la izquierda');
   const a = E.applyMove(s, cs); ok(a.board[key(...cell(1, 0, 6))].t === 'K' && a.board[key(...cell(1, 0, 5))].t === 'R', 'rey en g y torre en f de su fila'); }
 
+// Registro de jugadas: pieza, origen y destino con la inicial de la zona
+{ let s = E.newGame(['Blanco', 'Azul', 'Negro'], { layout: 'tri', rand: () => 0 });
+  s = E.applyMove(s, E.legalMoves(s, ...cell(0, 0, 6)).find(m => m.tr === 2 && m.tc === 7));
+  ok(s.log.slice(-1)[0] === 'Blanco: NB·g1-B·h3', `registro en el hexágono: ${s.log.slice(-1)[0]}`); }
 // Turnos: sentido horario y jugador inicial al azar
 { const starts = new Set(); for (let k = 0; k < 30; k++) starts.add(E.newGame(null, { layout: 'tri', rand: rnd }).turn);
   ok(starts.size === 3, 'el jugador que empieza es al azar (aparecen los 3)');

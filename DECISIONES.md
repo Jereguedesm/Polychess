@@ -13,6 +13,12 @@ Cada entrada: fecha, qué se decidió, quién lo decidió y por qué. "Jere" = d
 - **Servidor en Cloudflare Workers + Durable Objects** (Jere aprobó Cloudflare el 2026-12-28; la propuesta es del 2026-12-28): reemplaza la conexión directa entre dispositivos (P2P), que falló en la prueba real del 2026-12-27.
 - **Criterio de terminado del servidor** (acordado el 2026-12-28): 4 dispositivos en redes distintas juegan una partida completa.
 
+## 2026-12-28 (v7.9: notación, rendirse y tablas)
+
+- **Notación algebraica en inglés** (Jere: "Dale, notación algebraica en inglés (King, Queen, Bishop...)"): K, Q, R, B, N, con x, O-O, =Q, + y #. En 1 contra 1 con reglas clásicas el registro y el análisis usan notación algebraica (e4, Nf3, Qxf7#). En los demás tableros, pieza, origen y destino (Nd2-f4, Bc1xh6), con columnas a la izquierda y filas desde abajo tal como se ve el tablero sin girar; en el hexágono cada casilla lleva la inicial del dueño de la zona (NB·g1-B·h3). En multijugador se agrega a quién se capturó.
+- **Rendirse** (Jere: "Faltan botones para rendirse y ofrecer tablas"), por defecto: con confirmación; en todos contra todos el jugador queda eliminado y sus piezas quedan en gris (como cuando le comen el rey), y si queda uno solo, gana; en 1 contra 1 gana el rival; en 2 contra 2 pierde su duelo. Se puede rendir fuera de turno. En una partida local se rinde quien tiene el turno; contra Stockfish, la persona.
+- **Tablas de común acuerdo**, por defecto: las ofrece un jugador en juego y tienen que aceptarlas todos los demás que siguen en juego (en 2 contra 2, los otros tres); un rechazo anula la oferta y la oferta se cae con la próxima jugada o pase. En una partida local se confirma una vez por todos. Contra Stockfish no hay oferta de tablas. Funciona en línea con el servidor y entre pares.
+
 ## 2026-12-28 (v7.8: interfaz)
 
 - **Crear partida en una sola pantalla** (Jere: "Está un poco apelotonado el menú y es tedioso tocar 5 botones para empezar una partida"): jugadores, modo y reglas a la vista; ejércitos, colores del tablero y opciones de juego plegados en "Más opciones"; "Jugar aquí" y "Crear sala en línea" fijos abajo, con un resumen de una línea. Se recuerda lo último elegido. Desde el inicio: 2 toques para empezar (Crear partida, Jugar aquí) y 1 toque contra Stockfish (con el nivel y el color recordados). En las tarjetas se ve la descripción solo de la opción elegida.
