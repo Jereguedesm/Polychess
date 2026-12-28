@@ -32,14 +32,24 @@ Si no conecta, la pantalla de juego en línea tiene un **Diagnóstico de conexi�
 - **4 jugadores** (disponible): tablero en cruz de 14×14 sin las esquinas de 3×3.
 - **3 jugadores** (próximamente): tablero hexagonal.
 
-## Tipos de partida
+## Modos de juego
+
+El menú se recorre en orden: primero la cantidad de jugadores, después el modo de juego y la posición inicial.
 
 - **Todos contra todos:** cada uno juega solo; gana el último rey en pie.
-- **2 contra 2:** abajo y derecha contra izquierda y arriba (con los colores por defecto, Blanco y Rojo contra Azul y Negro), para que cada equipo tenga a uno que abre su duelo y a otro que responde; el orden de turnos queda equipo 1, 2, 2, 1. Cada uno tiene a su rival enfrente y a su compañero al costado, así que hay dos duelos cruzados. No se captura al compañero; al rival del otro duelo se lo puede capturar, dar jaque y bloquear. Quien pierde el rey pierde su duelo. Dos variantes, a elección de quien crea la partida o la sala:
+- **2 contra 2 (Refuerzo o Bughouse):** abajo y derecha contra izquierda y arriba (con los colores por defecto, Blanco y Rojo contra Azul y Negro), para que cada equipo tenga a uno que abre su duelo y a otro que responde; el orden de turnos queda equipo 1, 2, 2, 1. Cada uno tiene a su rival enfrente y a su compañero al costado, así que hay dos duelos cruzados. No se captura al compañero; al rival del otro duelo se lo puede capturar, dar jaque y bloquear. Quien pierde el rey pierde su duelo. Dos variantes, a elección de quien crea la partida o la sala:
   - **Refuerzo:** al terminar un duelo salen sus dos ejércitos y el compañero del ganador recibe una dama, que coloca en una casilla libre de su primera fila. El otro duelo sigue uno contra uno.
   - **Bughouse:** la primera captura de un rey gana la partida para el equipo.
   - Gana el equipo que gane más duelos; un duelo para cada uno es empate.
   - **Niebla de guerra** (opcional, solo en línea): cada equipo ve sus piezas y las casillas a las que pueden moverse o atacar; lo que descubre el compañero también lo ve uno. Cada dispositivo recibe solo lo que puede ver, así que no se puede espiar. Sin aviso de rey atacado.
+- **Codo a codo** (próximamente): dos tableros lado a lado; cada pareja en un extremo, frente a la pareja rival.
+
+## Posición inicial
+
+- **Clásica:** la de siempre.
+- **960 igual:** se sortea el orden de la primera fila (alfiles en casillas de distinto color, rey entre las torres) y es el mismo para los cuatro ejércitos, así cada pieza queda frente a su igual.
+- **960 distinta:** un sorteo aparte para cada jugador.
+- En 960 se enroca tocando la propia torre con el rey elegido. Rey y torre terminan donde terminarían en un enroque normal (hacia un lado, rey en la g y torre en la f; hacia el otro, rey en la c y torre en la d), con las mismas condiciones: casillas libres y el rey sin pasar ni llegar a una casilla atacada. En línea, el sorteo lo hace quien crea la sala.
 
 ## Reglas del modo de 4
 
@@ -85,6 +95,11 @@ Las reglas configurables están al principio del bloque `Engine` en `index.html`
 - v6.2: conexión en línea con más servidores STUN y relevo TURN, mensajes de error precisos, diagnóstico de conexión y aviso para Brave.
 - v6.3: parejas del 2 contra 2 más parejas: Blanco y Rojo contra Azul y Negro.
 - v6.4: arrastrar piezas con mouse o dedo (además de tocar y tocar); galería de estilos con las seis piezas de cada uno en el color del ejército; tres estilos nuevos dibujados en SVG (geométrico, insignias, píxel).
+- v7.0: menú por pasos (jugadores, modo de juego, posición inicial); ajedrez 960 con el mismo sorteo para todos o uno distinto por jugador, con enroque 960.
+
+## Decisiones
+
+El registro de decisiones de diseño, con fecha y motivo, está en [DECISIONES.md](DECISIONES.md).
 
 ## Pruebas
 

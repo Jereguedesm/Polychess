@@ -194,12 +194,12 @@ function openWindow(name, url = 'http://localhost/') {
   // ---------- Sala 2 contra 2 ----------
   const [A2, B2, C2, D2] = ['A2', 'B2', 'C2', 'D2'].map(n => openWindow(n));
   A2.click(A2.$('btnOnline'));
-  A2.click(A2.d.querySelector('#variantOnline [data-v="teams"]'));
-  A2.click(A2.d.querySelector('#variantOnline [data-r="bughouse"]'));
+  A2.click(A2.d.querySelector('#variantOnline [data-m="bughouse"]'));
+  A2.click(A2.d.querySelector('#variantOnline [data-s="mixed"]'));
   const p2 = A2.d.querySelector('#gameOptsOnline .o-pass'); p2.checked = true; p2.dispatchEvent(new A2.w.Event('change'));
   A2.$('nameInput').value = 'Ana'; A2.click(A2.$('btnCreate')); await tick(60);
   const code2 = A2.$('lobbyCode').textContent;
-  ok(A2.$('lobbyVariant').textContent.includes('2 contra 2, Bughouse'), 'la sala muestra el tipo de partida elegido');
+  ok(A2.$('lobbyVariant').textContent.includes('2 contra 2, Bughouse') && A2.$('lobbyVariant').textContent.includes('un sorteo distinto para cada jugador'), 'la sala muestra el tipo de partida y la posición 960');
   for (const [P, n] of [[B2, 'Beto'], [C2, 'Caro'], [D2, 'Dani']]) {
     P.click(P.$('btnOnline')); P.$('nameInput').value = n; P.$('codeInput').value = code2; P.click(P.$('btnJoin'));
   }
@@ -212,6 +212,7 @@ function openWindow(name, url = 'http://localhost/') {
   claim(A2, 0); await tick(30); claim(B2, 1); await tick(30); claim(C2, 2); await tick(30); claim(D2, 3); await tick(50);
   A2.click(A2.$('btnLobbyStart')); await tick(60);
   ok(B2.pc().state.teams && B2.pc().state.teamRule === 'bughouse', 'la partida arranca en 2 contra 2 para todos');
+  ok(A2.pc().state.opts.c960 === 'mixed' && [B2, C2, D2].every(P => JSON.stringify(P.pc().state.board) === JSON.stringify(A2.pc().state.board)), '960 en línea: todos reciben el mismo sorteo del anfitrión');
   // chat de equipo: Blanco (A2) y Azul (B2) son equipo
   say(A2, 'vamos por Rojo', true); await tick(40);
   ok(D2.$('chatLog').textContent.includes('vamos por Rojo') && !B2.$('chatLog').textContent.includes('vamos por Rojo') && !C2.$('chatLog').textContent.includes('vamos por Rojo'), 'chat de equipo: solo lo ve el compañero (Rojo)');
@@ -245,7 +246,7 @@ function openWindow(name, url = 'http://localhost/') {
   // ---------- Sala 2 contra 2 con niebla ----------
   const [A3, B3, C3, D3] = ['A3', 'B3', 'C3', 'D3'].map(n => openWindow(n));
   A3.click(A3.$('btnOnline'));
-  A3.click(A3.d.querySelector('#variantOnline [data-v="teams"]'));
+  A3.click(A3.d.querySelector('#variantOnline [data-m="refuerzo"]'));
   const fg = A3.d.querySelector('#variantOnline .o-fog'); fg.checked = true; fg.dispatchEvent(new A3.w.Event('change'));
   ok(!A3.d.querySelector('#variantMenu .o-fog'), 'la niebla solo se ofrece en línea');
   A3.$('nameInput').value = 'Ana'; A3.click(A3.$('btnCreate')); await tick(60);

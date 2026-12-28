@@ -292,5 +292,59 @@ for (let g = 0; g < 30; g++) {
 }
 ok(true, `${games} partidas aleatorias, ${plies} jugadas, ${ends} terminadas con ganador`);
 
+
+// 960
+{
+  let sd = 7; const rnd = () => (sd = (sd * 16807) % 2147483647) / 2147483647;
+  const seen = new Set(); let bad = 0;
+  for (let i = 0; i < 20000; i++) { const o = E.setup960(rnd); if (!E.valid960(o)) bad++; seen.add(o.join('')); }
+  ok(bad === 0, '20.000 sorteos 960 válidos (alfiles en colores distintos, rey entre torres)');
+  ok(seen.size === 960, `aparecen las 960 posiciones posibles (${seen.size})`);
+  ok(!E.valid960(['R','B','Q','B','K','N','N','R']) && !E.valid960(['K','R','B','Q','R','B','N','N']) && E.valid960(E.ORDER), 'el validador rechaza alfiles del mismo color y rey fuera de las torres');
+  const g1 = E.newGame(null, { c960: 'same', rand: rnd });
+  const rowOf = (g, q) => [0,1,2,3,4,5,6,7].map(i => { const sq = q === 0 ? [13, 3 + i] : q === 1 ? [3 + i, 0] : q === 2 ? [0, 3 + i] : [3 + i, 13]; return g.board[E.id(...sq)].t; }).join('');
+  ok([1,2,3].every(q => rowOf(g1, q) === rowOf(g1, 0)) && g1.setup.length === 4 && g1.opts.c960 === 'same', '960 misma configuración: los cuatro iguales, cada pieza frente a su igual');
+  let diff = 0; for (let k = 0; k < 20; k++) { const g = E.newGame(null, { c960: 'mixed', rand: rnd }); if (new Set([0,1,2,3].map(q => rowOf(g, q))).size > 1) diff++; }
+  ok(diff === 20, '960 distinta configuración: los ejércitos difieren');
+  ok([0,1,2,3].every(q => E.valid960(rowOf(g1, q).split(''))), 'el tablero 960 respeta las reglas');
+  const g2 = E.newGame(null, { setup: g1.setup });
+  ok(rowOf(g2, 2) === rowOf(g1, 2), 'la configuración se puede reproducir (para la sala en línea)');
+  // enroques 960 de Blanco (fila 13, índice i = columna 3 + i)
+  const base = () => { const g = empty(); g.opts.c960 = 'same'; [1,2,3].forEach(q => put(g, ...[[0,0],[7,0],[0,7],[7,13]][q], q, 'K')); return g; };
+  let g = base(); put(g, 13, 4, 0, 'K', false); put(g, 13, 3, 0, 'R', false); put(g, 13, 10, 0, 'R', false);
+  ok(!!find(g, 13, 4, 13, 3) && !!find(g, 13, 4, 13, 10), '960: se enroca tocando la propia torre, a ambos lados');
+  let h = play(g, 13, 4, 13, 3);
+  ok(at(h, 13, 5).t === 'K' && at(h, 13, 6).t === 'R' && !at(h, 13, 3) && !at(h, 13, 4) && h.log.slice(-1)[0].includes('enroque'), '960 largo: rey a la c y torre a la d');
+  h = play(g, 13, 4, 13, 10);
+  ok(at(h, 13, 9).t === 'K' && at(h, 13, 8).t === 'R' && !at(h, 13, 10), '960 corto: rey a la g y torre a la f');
+  g = base(); put(g, 13, 5, 0, 'K', false); put(g, 13, 3, 0, 'R', false);
+  h = play(g, 13, 5, 13, 3);
+  ok(at(h, 13, 5).t === 'K' && at(h, 13, 6).t === 'R', '960: el rey puede quedarse en su casilla y solo se mueve la torre');
+  g = base(); put(g, 13, 8, 0, 'K', false); put(g, 13, 9, 0, 'R', false);
+  h = play(g, 13, 8, 13, 9);
+  ok(at(h, 13, 9).t === 'K' && at(h, 13, 8).t === 'R', '960: rey y torre pueden intercambiar casillas');
+  g = base(); put(g, 13, 4, 0, 'K', false); put(g, 13, 3, 0, 'R', false); put(g, 13, 10, 0, 'R', false); put(g, 5, 7, 2, 'R');
+  ok(!find(g, 13, 4, 13, 10) && !!find(g, 13, 4, 13, 3), '960: no se enroca si el rey pasa por una casilla atacada');
+  g = base(); put(g, 13, 4, 0, 'K', false); put(g, 13, 10, 0, 'R', false); put(g, 13, 7, 0, 'N', false);
+  ok(!find(g, 13, 4, 13, 10), '960: no se enroca con una pieza en el camino');
+  const cl = E.newGame(); ok(cl.opts.c960 === null && cl.setup.every(o => o.join() === E.ORDER.join()), 'sin 960 la posición es la clásica');
+  // partidas aleatorias en 960
+  let ends960 = 0, castles960 = 0;
+  for (let k = 0; k < 30; k++) {
+    let st = E.newGame(null, { c960: k % 2 ? 'same' : 'mixed', rand: rnd });
+    for (let ply = 0; ply < 600 && st.winner === null; ply++) {
+      const ms = E.allLegal(st, st.turn);
+      if (!ms.length) throw new Error('jugador activo sin jugadas');
+      const caps = ms.filter(x => x.cap), cas = ms.filter(x => x.castle);
+      const kc = caps.filter(x => st.board[E.id(x.tr, x.tc)] && st.board[E.id(x.tr, x.tc)].t === 'K');
+      const mv = kc.length ? kc[0] : cas.length && rnd() < .5 ? cas[0] : (caps.length && rnd() < .6) ? caps[Math.floor(rnd() * caps.length)] : ms[Math.floor(rnd() * ms.length)];
+      if (mv.castle) castles960++;
+      st = E.applyMove(st, mv, 'Q');
+      for (let q = 0; q < 4; q++) if (st.alive[q] && !E.kingPos(st.board, q)) throw new Error('vivo sin rey en 960');
+    }
+    if (st.winner !== null) ends960++;
+  }
+  ok(ends960 >= 20 && castles960 > 0, `30 partidas aleatorias en 960 sin errores (${ends960} terminadas, ${castles960} enroques)`);
+}
 console.log(fails ? `\n${fails} FALLAS` : '\nTodo OK');
 process.exit(fails ? 1 : 0);

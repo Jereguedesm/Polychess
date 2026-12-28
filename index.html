@@ -182,6 +182,12 @@
   .vopt.selected{border-color:var(--accent)}
   .vopt b{display:block;font-size:15px}
   .vopt span{display:block;font-size:12px;color:var(--muted);margin-top:3px;line-height:1.35}
+  .vopts.modelist{grid-template-columns:1fr 1fr}
+  .vopts.three{grid-template-columns:1fr 1fr 1fr}
+  .vopt[disabled]{opacity:.5;cursor:not-allowed}
+  .vopt .badge{font-size:10px;vertical-align:middle}
+  .section-title.sub3{margin-top:12px}
+  @media (max-width:520px){ .vopts.three{grid-template-columns:1fr} .vopts.modelist{grid-template-columns:1fr} }
   .vnote{font-size:12px;color:var(--muted);margin:8px 2px;line-height:1.4}
   .lobbyvariant{background:var(--panel);border-radius:12px;padding:10px 12px;margin-top:12px;font-size:13px;line-height:1.4;color:#cfd5df}
   .pl small.team{color:var(--muted);margin-left:4px}
@@ -289,19 +295,19 @@
 
     <div class="menu-grid">
       <section class="col">
-        <div class="section-title">Modo de juego</div>
+        <div class="section-title">1 · Jugadores</div>
         <div class="modes">
           <button class="mode" id="mode3" disabled>
             <span class="badge">Próximamente</span>
-            <div class="big">3 jugadores</div>
+            <div class="big">3</div>
             <div class="desc">Tablero hexagonal.</div>
           </button>
           <button class="mode selected" id="mode4">
-            <div class="big">4 jugadores</div>
+            <div class="big">4</div>
             <div class="desc">Tablero en cruz.</div>
           </button>
         </div>
-        <div class="section-title">Tipo de partida</div>
+        <div class="section-title">2 · Modo de juego</div>
         <div class="variant" id="variantMenu"></div>
       </section>
 
@@ -329,6 +335,7 @@
         <li>No hay restricción de jaque: se puede dejar el propio rey atacado. Se pierde cuando un rival captura el rey. Un rey atacado se marca en rojo como aviso.</li>
         <li>Si alguien no tiene ninguna jugada posible, pasa el turno.</li>
         <li>Enroque como en el ajedrez normal: el rey puede salir de una casilla atacada, pero no pasar por una ni terminar en una.</li>
+        <li>Ajedrez 960 (opcional): se sortea el orden de la primera fila, con alfiles en casillas de distinto color y el rey entre las torres; puede ser el mismo para los cuatro o distinto para cada uno. Para enrocar se toca la propia torre con el rey elegido: rey y torre terminan donde terminarían en un enroque normal.</li>
         <li>Captura al paso: después de un avance doble, cualquier rival puede capturar ese peón al paso hasta que su dueño vuelva a mover.</li>
         <li>El peón corona al llegar a la primera fila del ejército de enfrente.</li>
         <li>Cuando un rival le captura el rey, el jugador queda eliminado. Sus piezas quedan en gris, inmóviles y capturables.</li>
@@ -347,7 +354,7 @@
     <div class="sub">Cuatro jugadores, cada uno desde su teléfono o PC.</div>
     <div class="section-title">Tu nombre</div>
     <input class="field" id="nameInput" maxlength="20" placeholder="Jugador" autocomplete="off">
-    <div class="section-title" style="margin-top:16px">Tipo de partida (lo elige quien crea la sala)</div>
+    <div class="section-title" style="margin-top:16px">Modo de juego (lo elige quien crea la sala)</div>
     <div class="variant" id="variantOnline"></div>
     <div id="gameOptsOnline"></div>
     <button class="btn primary" id="btnCreate">Crear sala</button>
@@ -511,14 +518,41 @@ const Engine = (() => {
     return -1;
   }
 
-  // opts: { variant: 'ffa' | 'teams', teamRule: 'refuerzo' | 'bughouse' }
+  // Posición en el fondo propio (0..7) de una casilla de la primera fila.
+  const rankIdx = (p, r, c) => (p === 0 || p === 2) ? c - 3 : r - 3;
+  // Ajedrez 960: alfiles en casillas de distinto color (índices de distinta paridad), rey entre las torres.
+  function setup960(rand) {
+    rand = rand || Math.random;
+    const o = new Array(8).fill(null);
+    const pick = list => list[Math.floor(rand() * list.length)];
+    const free = () => o.map((x, i) => x ? -1 : i).filter(i => i >= 0);
+    o[pick([0, 2, 4, 6])] = 'B';
+    o[pick([1, 3, 5, 7])] = 'B';
+    o[pick(free())] = 'Q';
+    o[pick(free())] = 'N';
+    o[pick(free())] = 'N';
+    const rest = free();
+    o[rest[0]] = 'R'; o[rest[1]] = 'K'; o[rest[2]] = 'R';
+    return o;
+  }
+  const valid960 = o => Array.isArray(o) && o.length === 8 &&
+    ['K', 'Q', 'R', 'R', 'B', 'B', 'N', 'N'].sort().join() === o.slice().sort().join() &&
+    o.indexOf('B') % 2 !== o.lastIndexOf('B') % 2 && o.indexOf('R') < o.indexOf('K') && o.indexOf('K') < o.lastIndexOf('R');
+
+  // opts: { variant: 'ffa' | 'teams', teamRule: 'refuerzo' | 'bughouse', c960: null | 'same' | 'mixed', setup: [4 órdenes] }
   function newGame(names, opts) {
     opts = opts || {};
     const board = new Array(N * N).fill(null);
+    const c960 = opts.c960 === 'same' || opts.c960 === 'mixed' ? opts.c960 : null;
+    let setup;
+    if (Array.isArray(opts.setup) && opts.setup.length === 4 && opts.setup.every(valid960)) setup = opts.setup.map(o => o.slice());
+    else if (c960 === 'same') { const o = setup960(opts.rand); setup = [o, o, o, o].map(x => x.slice()); }
+    else if (c960 === 'mixed') setup = [0, 1, 2, 3].map(() => setup960(opts.rand));
+    else setup = [0, 1, 2, 3].map(() => ORDER.slice());
     for (let p = 0; p < 4; p++) {
       for (let i = 0; i < 8; i++) {
         const [r, c] = home(p, i, 0);
-        board[id(r, c)] = { p, t: ORDER[i], m: false };
+        board[id(r, c)] = { p, t: setup[p][i], m: false };
         const [pr, pc] = home(p, i, 1);
         board[id(pr, pc)] = { p, t: 'P', m: false };
       }
@@ -533,7 +567,8 @@ const Engine = (() => {
              awaitQueen: null, over: false, winTeam: null,
              opts: { fog: opts.variant === 'teams' && !!opts.fog,
                      showCheck: opts.showCheck !== false && !(opts.variant === 'teams' && opts.fog), allowPass: !!opts.allowPass,
-                     passLimit: Number.isInteger(opts.passLimit) && opts.passLimit >= 0 ? opts.passLimit : 3 },
+                     passLimit: Number.isInteger(opts.passLimit) && opts.passLimit >= 0 ? opts.passLimit : 3, c960 },
+             setup,
              passesUsed: [0, 0, 0, 0], passStreak: 0 };
   }
 
@@ -643,13 +678,16 @@ const Engine = (() => {
   // Tablero resultante de una jugada (copia superficial; no modifica el original).
   function simulate(board, mv) {
     const b = board.slice();
+    if (mv.castle) { // rey y torre salen y entran a la vez (en 960 pueden cruzarse o quedarse)
+      const k = b[id(mv.fr, mv.fc)], rook = b[id(mv.castle.fr, mv.castle.fc)];
+      const kt = mv.kto || [mv.tr, mv.tc];
+      b[id(mv.fr, mv.fc)] = null; b[id(mv.castle.fr, mv.castle.fc)] = null;
+      b[id(kt[0], kt[1])] = k; b[id(mv.castle.tr, mv.castle.tc)] = rook;
+      return b;
+    }
     b[id(mv.tr, mv.tc)] = b[id(mv.fr, mv.fc)];
     b[id(mv.fr, mv.fc)] = null;
     if (mv.ep) b[id(mv.ep.r, mv.ep.c)] = null;
-    if (mv.castle) {
-      b[id(mv.castle.tr, mv.castle.tc)] = b[id(mv.castle.fr, mv.castle.fc)];
-      b[id(mv.castle.fr, mv.castle.fc)] = null;
-    }
     return b;
   }
 
@@ -659,27 +697,31 @@ const Engine = (() => {
     const p = pc.p;
     let moves = pseudoMoves(state, r, c);
 
-    // Enroque: rey y torre sin mover, casillas intermedias vacías y el rey sin pasar por casillas
-    // atacadas. Con CASTLE_IN_CHECK se puede enrocar estando en jaque. El rey se desplaza dos casillas hacia la torre.
-    if (pc.t === 'K' && !pc.m && (CASTLE_IN_CHECK || !isAttacked(state.board, state.alive, r, c, p, state.teams))) {
-      const a = perp(p);
-      for (const d of [1, -1]) {
-        let k = 1, rr = r + a[0] * d, cc = c + a[1] * d;
-        while (valid(rr, cc)) {
-          const x = state.board[id(rr, cc)];
-          if (x) {
-            if (x.p === p && x.t === 'R' && !x.m && k >= 3) {
-              const s1 = [r + a[0] * d, c + a[1] * d], s2 = [r + 2 * a[0] * d, c + 2 * a[1] * d];
-              if (!isAttacked(state.board, state.alive, s1[0], s1[1], p, state.teams) &&
-                  !isAttacked(state.board, state.alive, s2[0], s2[1], p, state.teams)) {
-                moves.push({ fr: r, fc: c, tr: s2[0], tc: s2[1], cap: false,
-                             castle: { fr: rr, fc: cc, tr: s1[0], tc: s1[1] } });
-              }
-            }
-            break;
-          }
-          k++; rr += a[0] * d; cc += a[1] * d;
-        }
+    // Enroque (regla general de Chess960, que en la posición clásica coincide con la de siempre): rey y torre sin
+    // mover; hacia el lado de índice alto el rey termina en el índice 6 y la torre en el 5, hacia el bajo en 2 y 3.
+    // Todas las casillas que recorren deben estar libres (salvo ellos dos) y el rey no puede pasar ni llegar a una
+    // casilla atacada. Con CASTLE_IN_CHECK se puede enrocar estando en jaque. En la posición clásica se marca la
+    // casilla de llegada del rey; en 960 se enroca tocando la propia torre.
+    if (pc.t === 'K' && !pc.m && progress(p, r, c) === 0 && (CASTLE_IN_CHECK || !isAttacked(state.board, state.alive, r, c, p, state.teams))) {
+      const ki = rankIdx(p, r, c), is960 = !!(state.opts && state.opts.c960);
+      for (let ri = 0; ri < 8; ri++) {
+        if (ri === ki) continue;
+        const [rr, rc] = home(p, ri, 0), x = state.board[id(rr, rc)];
+        if (!x || x.p !== p || x.t !== 'R' || x.m) continue;
+        const kd = ri > ki ? 6 : 2, rd = ri > ki ? 5 : 3;
+        const lo = Math.min(ki, ri, kd, rd), hi = Math.max(ki, ri, kd, rd);
+        let ok = true;
+        for (let j = lo; j <= hi && ok; j++) if (j !== ki && j !== ri && state.board[id(...home(p, j, 0))]) ok = false;
+        if (!ok) continue;
+        const b2 = state.board.slice(); b2[id(r, c)] = null; b2[id(rr, rc)] = null;
+        const path = [];
+        if (kd === ki) path.push(ki);
+        else for (let j = ki + Math.sign(kd - ki); ; j += Math.sign(kd - ki)) { path.push(j); if (j === kd) break; }
+        if (path.some(j => { const [a, b] = home(p, j, 0); return isAttacked(b2, state.alive, a, b, p, state.teams); })) continue;
+        const kto = home(p, kd, 0), rto = home(p, rd, 0);
+        const target = is960 ? [rr, rc] : kto;
+        moves.push({ fr: r, fc: c, tr: target[0], tc: target[1], cap: false, kto,
+                     castle: { fr: rr, fc: rc, tr: rto[0], tc: rto[1] } });
       }
     }
     if (KING_CAPTURE) return moves;
@@ -882,15 +924,17 @@ const Engine = (() => {
   function applyMove(prev, mv, promoType) {
     const state = JSON.parse(JSON.stringify(prev));
     const b = state.board, pc = b[id(mv.fr, mv.fc)], p = pc.p;
-    let captured = b[id(mv.tr, mv.tc)];
-    if (mv.ep) { captured = b[id(mv.ep.r, mv.ep.c)]; b[id(mv.ep.r, mv.ep.c)] = null; }
-    b[id(mv.tr, mv.tc)] = pc;
-    b[id(mv.fr, mv.fc)] = null;
-    pc.m = true;
+    let captured = mv.castle ? null : b[id(mv.tr, mv.tc)];
     if (mv.castle) {
-      const rook = b[id(mv.castle.fr, mv.castle.fc)];
-      b[id(mv.castle.tr, mv.castle.tc)] = rook; b[id(mv.castle.fr, mv.castle.fc)] = null; rook.m = true;
+      const rook = b[id(mv.castle.fr, mv.castle.fc)], kt = mv.kto || [mv.tr, mv.tc];
+      b[id(mv.fr, mv.fc)] = null; b[id(mv.castle.fr, mv.castle.fc)] = null;
+      b[id(kt[0], kt[1])] = pc; b[id(mv.castle.tr, mv.castle.tc)] = rook; rook.m = true;
+    } else {
+      if (mv.ep) { captured = b[id(mv.ep.r, mv.ep.c)]; b[id(mv.ep.r, mv.ep.c)] = null; }
+      b[id(mv.tr, mv.tc)] = pc;
+      b[id(mv.fr, mv.fc)] = null;
     }
+    pc.m = true;
     if (mv.promo) b[id(mv.tr, mv.tc)] = { p, t: promoType || 'Q', m: true };
 
     if (EP_WINDOW === 'next') state.ep = [null, null, null, null];
@@ -927,7 +971,8 @@ const Engine = (() => {
       if (k && attackedBy(b, k[0], k[1], p)) { st[p].checksGiven++; st[q].checksRecv++; }
     }
 
-    state.last = { fr: mv.fr, fc: mv.fc, tr: mv.tr, tc: mv.tc };
+    const lt = mv.castle && mv.kto ? mv.kto : [mv.tr, mv.tc];
+    state.last = { fr: mv.fr, fc: mv.fc, tr: lt[0], tc: lt[1] };
     state.moveNo++;
     state.passStreak = 0;
     if (state.justPassed) state.justPassed[p] = false;
@@ -944,7 +989,7 @@ const Engine = (() => {
     return place;
   }
 
-  return { N, PLAYERS, NAMES, PROMO_PROGRESS, KING_CAPTURE, nm, fogView, visibleSquares, passTurn, canPass, passLeft, VALUE, standings, isOver, placeQueen, queenSquares, partner, TEAM_OF, valid, id, homeZone, newGame, legalMoves, allLegal,
+  return { N, PLAYERS, setup960, valid960, ORDER, NAMES, PROMO_PROGRESS, KING_CAPTURE, nm, fogView, visibleSquares, passTurn, canPass, passLeft, VALUE, standings, isOver, placeQueen, queenSquares, partner, TEAM_OF, valid, id, homeZone, newGame, legalMoves, allLegal,
            applyMove, inCheck, kingPos, isAttacked, advanceTurn };
 })();
 // ===================== ENGINE END =====================
@@ -1197,7 +1242,8 @@ const Engine = (() => {
   // ----- Tipo de partida -----
   const variantOpts = () => ({ variant: prefs.variant === 'teams' ? 'teams' : 'ffa', teamRule: prefs.teamRule === 'bughouse' ? 'bughouse' : 'refuerzo',
     fog: !!prefs.fog, showCheck: prefs.showCheck !== false, allowPass: !!prefs.allowPass,
-    passLimit: Number.isInteger(prefs.passLimit) && prefs.passLimit >= 1 && prefs.passLimit <= 10 ? prefs.passLimit : 3 });
+    passLimit: Number.isInteger(prefs.passLimit) && prefs.passLimit >= 1 && prefs.passLimit <= 10 ? prefs.passLimit : 3,
+    c960: prefs.c960 === 'same' || prefs.c960 === 'mixed' ? prefs.c960 : null });
   // Opciones de la partida (las decide quien crea la partida o la sala).
   function drawGameOpts() {
     const v = variantOpts();
@@ -1223,30 +1269,48 @@ const Engine = (() => {
     const n = q => PALETTE[colors[q]].name;
     return `${n(0)} y ${n(3)} contra ${n(1)} y ${n(2)}. Cada uno tiene a su rival enfrente y a su compañero al costado, y cada equipo tiene a uno que abre su duelo y a otro que responde. No se captura al compañero; al rival del otro duelo sí.`;
   }
-  function variantSummary(v, rule, colors, fog) {
-    if (v !== 'teams') return '<b>Todos contra todos.</b> Gana el último rey en pie.';
-    return `<b>2 contra 2, ${rule === 'bughouse' ? 'Bughouse' : 'Refuerzo'}${fog ? ', con niebla de guerra' : ''}.</b> ${teamsText(colors)} Quien pierde el rey pierde su duelo. ${RULE_TEXT[rule]} Gana el equipo que gane más duelos; si quedan iguales, es empate.${fog ? ' Cada equipo ve solo sus piezas y las casillas a las que llegan.' : ''}`;
+  const c960Text = c => c === 'same' ? ' Posición 960, el mismo sorteo para los cuatro.' : c === 'mixed' ? ' Posición 960, un sorteo distinto para cada jugador.' : '';
+  function variantSummary(v, rule, colors, fog, c960) {
+    if (v !== 'teams') return '<b>Todos contra todos.</b> Gana el último rey en pie.' + c960Text(c960);
+    return `<b>2 contra 2, ${rule === 'bughouse' ? 'Bughouse' : 'Refuerzo'}${fog ? ', con niebla de guerra' : ''}.</b> ${teamsText(colors)} Quien pierde el rey pierde su duelo. ${RULE_TEXT[rule]} Gana el equipo que gane más duelos; si quedan iguales, es empate.${fog ? ' Cada equipo ve solo sus piezas y las casillas a las que llegan.' : ''}` + c960Text(c960);
   }
+  // Modo de juego (paso 2 del menú, después de la cantidad de jugadores) y posición inicial (clásica o 960).
+  const MODES = [
+    { k: 'ffa', title: 'Todos contra todos', desc: 'Cada uno juega solo. Gana el último rey en pie.' },
+    { k: 'refuerzo', title: '2 contra 2 · Refuerzo', desc: RULE_TEXT.refuerzo },
+    { k: 'bughouse', title: '2 contra 2 · Bughouse', desc: RULE_TEXT.bughouse },
+    { k: 'codo', title: 'Codo a codo', desc: 'Dos tableros lado a lado; cada pareja en un extremo.', soon: true },
+  ];
+  const START_POS = [
+    { k: null, title: 'Clásica', desc: 'La posición de siempre.' },
+    { k: 'same', title: '960 igual', desc: 'Fondo sorteado, el mismo para los cuatro.' },
+    { k: 'mixed', title: '960 distinta', desc: 'Un sorteo distinto para cada jugador.' },
+  ];
+  const modeOf = v => v.variant === 'teams' ? v.teamRule : 'ffa';
   function drawVariant() {
-    const v = variantOpts();
+    const v = variantOpts(), cur = modeOf(v);
     const html =
-      `<div class="vopts">
-        <button class="vopt ${v.variant === 'ffa' ? 'selected' : ''}" data-v="ffa"><b>Todos contra todos</b><span>Cada uno juega solo. Gana el último rey en pie.</span></button>
-        <button class="vopt ${v.variant === 'teams' ? 'selected' : ''}" data-v="teams"><b>2 contra 2</b><span>Dos duelos cruzados, por equipos.</span></button>
-      </div>` +
-      (v.variant === 'teams' ? `<div class="vnote">${teamsText(colorSel)}</div>
-      <div class="vopts">
-        <button class="vopt ${v.teamRule === 'refuerzo' ? 'selected' : ''}" data-r="refuerzo"><b>Refuerzo</b><span>${RULE_TEXT.refuerzo}</span></button>
-        <button class="vopt ${v.teamRule === 'bughouse' ? 'selected' : ''}" data-r="bughouse"><b>Bughouse</b><span>${RULE_TEXT.bughouse}</span></button>
-      </div>` : '');
+      `<div class="vopts modelist">` + MODES.map(m =>
+        `<button class="vopt ${m.k === cur ? 'selected' : ''}" data-m="${m.k}" ${m.soon ? 'disabled' : ''}>` +
+        `<b>${m.title}${m.soon ? ' <span class="badge">Próximamente</span>' : ''}</b><span>${m.desc}</span></button>`).join('') + `</div>` +
+      (v.variant === 'teams' ? `<div class="vnote">${teamsText(colorSel)}</div>` : '') +
+      `<div class="section-title sub3">Posición inicial</div><div class="vopts three">` + START_POS.map(o =>
+        `<button class="vopt ${o.k === v.c960 ? 'selected' : ''}" data-s="${o.k || 'clasica'}"><b>${o.title}</b><span>${o.desc}</span></button>`).join('') + `</div>` +
+      (v.c960 ? `<div class="vnote">Ajedrez 960: se sortea el orden de la primera fila con los alfiles en casillas de distinto color y el rey entre las torres. Para enrocar, tocá tu torre con el rey ya elegido: el rey y la torre terminan donde terminarían en un enroque normal.</div>` : '');
     const fogHtml = v.variant === 'teams' ? `<label class="opt" style="margin-top:10px"><input type="checkbox" class="o-fog" ${v.fog ? 'checked' : ''}>
       <span>Niebla de guerra<br><small style="color:var(--muted)">Cada equipo ve sus piezas y las casillas a las que pueden moverse o atacar; el resto queda tapado. Sin aviso de rey atacado.</small></span></label>` : '';
     ['variantMenu', 'variantOnline'].forEach(idc => {
       const el = $(idc); el.innerHTML = html + (idc === 'variantOnline' ? fogHtml : '');
       const fg = el.querySelector('.o-fog');
       if (fg) fg.onchange = () => { prefs.fog = fg.checked; savePrefs(); };
-      el.querySelectorAll('[data-v]').forEach(b => b.onclick = () => { prefs.variant = b.dataset.v; savePrefs(); drawVariant(); });
-      el.querySelectorAll('[data-r]').forEach(b => b.onclick = () => { prefs.teamRule = b.dataset.r; savePrefs(); drawVariant(); });
+      el.querySelectorAll('[data-m]').forEach(b => b.onclick = () => {
+        const m = b.dataset.m; if (b.disabled) return;
+        prefs.variant = m === 'ffa' ? 'ffa' : 'teams'; if (m !== 'ffa') prefs.teamRule = m;
+        savePrefs(); drawVariant();
+      });
+      el.querySelectorAll('[data-s]').forEach(b => b.onclick = () => {
+        prefs.c960 = b.dataset.s === 'clasica' ? null : b.dataset.s; savePrefs(); drawVariant();
+      });
     });
   }
 
@@ -1816,7 +1880,7 @@ const Engine = (() => {
 
   function hostSnapshot(token) {
     const chat = visibleChat(token), v = { variant: net.variant, teamRule: net.teamRule,
-      showCheck: net.showCheck, allowPass: net.allowPass, passLimit: net.passLimit, fog: net.fog };
+      showCheck: net.showCheck, allowPass: net.allowPass, passLimit: net.passLimit, fog: net.fog, c960: net.c960 };
     return net.started
       ? { type: 'state', code: net.code, seats: net.seats, colors: net.colors, state: E.fogView(state, teamOfToken(token)), chat, ...v }
       : { type: 'lobby', code: net.code, seats: net.seats, colors: net.colors, chat, ...v };
@@ -1905,14 +1969,14 @@ const Engine = (() => {
   function hostStart() {
     if (net.seats.some(s => !s)) return;
     net.started = true;
-    state = E.newGame(net.colors.map(k => PALETTE[k].name), { variant: net.variant, teamRule: net.teamRule, showCheck: net.showCheck, allowPass: net.allowPass, passLimit: net.passLimit, fog: net.variant === 'teams' && net.fog });
+    state = E.newGame(net.colors.map(k => PALETTE[k].name), { variant: net.variant, teamRule: net.teamRule, showCheck: net.showCheck, allowPass: net.allowPass, passLimit: net.passLimit, fog: net.variant === 'teams' && net.fog, c960: net.c960 });
     state.colors = net.colors.slice();
     state.styles = net.seats.map(s => (s && STYLES[s.style]) ? s.style : 'clasico');
     enterGame();
     hostBroadcast();
   }
   function hostNewGame() {
-    state = E.newGame(net.colors.map(k => PALETTE[k].name), { variant: net.variant, teamRule: net.teamRule, showCheck: net.showCheck, allowPass: net.allowPass, passLimit: net.passLimit, fog: net.variant === 'teams' && net.fog });
+    state = E.newGame(net.colors.map(k => PALETTE[k].name), { variant: net.variant, teamRule: net.teamRule, showCheck: net.showCheck, allowPass: net.allowPass, passLimit: net.passLimit, fog: net.variant === 'teams' && net.fog, c960: net.c960 });
     state.colors = net.colors.slice();
     state.styles = net.seats.map(s => (s && STYLES[s.style]) ? s.style : 'clasico');
     angle = rotateOpt ? nearest(0) : angle;
@@ -1973,6 +2037,7 @@ const Engine = (() => {
       net.variant = msg.variant === 'teams' ? 'teams' : 'ffa';
       net.teamRule = msg.teamRule === 'bughouse' ? 'bughouse' : 'refuerzo';
       net.showCheck = msg.showCheck !== false; net.allowPass = !!msg.allowPass; net.passLimit = msg.passLimit; net.fog = !!msg.fog;
+      net.c960 = msg.c960 === 'same' || msg.c960 === 'mixed' ? msg.c960 : null;
       renderChat();
     }
     if (msg.type === 'lobby') {
@@ -2010,7 +2075,7 @@ const Engine = (() => {
   function renderLobby() {
     if ($('lobby').classList.contains('hidden')) return;
     $('lobbyCode').textContent = net.code || '';
-    $('lobbyVariant').innerHTML = variantSummary(net.variant, net.teamRule, net.colors || DEFAULT_COLORS, net.variant === 'teams' && net.fog) + '<br>' + esc(optsSummary({ ...net, showCheck: net.showCheck && !(net.variant === 'teams' && net.fog) }));
+    $('lobbyVariant').innerHTML = variantSummary(net.variant, net.teamRule, net.colors || DEFAULT_COLORS, net.variant === 'teams' && net.fog, net.c960) + '<br>' + esc(optsSummary({ ...net, showCheck: net.showCheck && !(net.variant === 'teams' && net.fog) }));
     $('lobbyLink').textContent = shareLink();
     const colors = net.colors || DEFAULT_COLORS;
     $('seats').innerHTML = [0, 1, 2, 3].map(q => {

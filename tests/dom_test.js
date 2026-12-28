@@ -119,8 +119,9 @@ click(d.getElementById('btnMenu'));
 // Modo 2 contra 2 (local)
 click(d.getElementById('btnWinMenu'));
 const vbtn = sel => d.querySelector('#variantMenu ' + sel);
-click(vbtn('[data-v="teams"]'));
-ok(vbtn('[data-r="refuerzo"]').classList.contains('selected') && d.getElementById('variantMenu').textContent.includes('Blanco y Rojo contra Azul y Negro'), 'selector de 2 contra 2 con explicación y Refuerzo por defecto');
+ok(vbtn('[data-m="ffa"]').classList.contains('selected') && vbtn('[data-m="codo"]').disabled && vbtn('[data-s="clasica"]').classList.contains('selected'), 'menú: todos contra todos y posición clásica por defecto; codo a codo como Próximamente');
+click(vbtn('[data-m="refuerzo"]'));
+ok(vbtn('[data-m="refuerzo"]').classList.contains('selected') && d.getElementById('variantMenu').textContent.includes('Blanco y Rojo contra Azul y Negro'), 'elegir 2 contra 2 Refuerzo muestra la explicación de equipos');
 ok(d.getElementById('variantOnline').textContent.includes('Bughouse'), 'el mismo selector aparece al crear sala');
 click(d.getElementById('btnStart'));
 ok([...d.querySelectorAll('#players .pl')].map(x => x.textContent.includes('eq. 1') ? 1 : 2).join('') === '1221', 'equipos en orden de turno 1, 2, 2, 1 (Blanco y Rojo contra Azul y Negro)');
@@ -141,5 +142,24 @@ ok(sq(4, 13).querySelector('.pc') && d.getElementById('turnWho').textContent.inc
 ok(d.getElementById('players').textContent.includes('ganó su duelo') && d.getElementById('players').textContent.includes('perdió el duelo'), 'panel muestra resultado de duelos');
 const lines = d.querySelectorAll('.pl');
 ok(lines.length === 4, '4 jugadores en el panel');
+// 960 local
+click(d.getElementById('btnMenu'));
+click(vbtn('[data-m="ffa"]')); click(vbtn('[data-s="same"]'));
+ok(vbtn('[data-s="same"]').classList.contains('selected') && d.getElementById('variantMenu').textContent.includes('Para enrocar, tocá tu torre'), 'elegir 960 igual explica el enroque');
+click(d.getElementById('btnStart'));
+const st960 = w.__polychess.state;
+ok(st960.opts.c960 === 'same' && E.valid960(st960.setup[0]) && st960.setup.every(o => o.join() === st960.setup[0].join()) && [0, 1, 2, 3, 4, 5, 6, 7].every(i => sq(13, 3 + i).querySelector('.pc')), 'partida local en 960 con el mismo fondo para todos');
+let g9 = E.newGame(['Blanco', 'Azul', 'Negro', 'Rojo'], { c960: 'same' });
+g9.board = g9.board.map(() => null);
+const p9 = (r, c, p, t, m) => { g9.board[E.id(r, c)] = { p, t, m: !!m }; };
+p9(13, 4, 0, 'K'); p9(13, 3, 0, 'R'); p9(0, 7, 2, 'K', 1); p9(7, 0, 1, 'K', 1); p9(7, 13, 3, 'K', 1); g9.turn = 0;
+w.localStorage.setItem('polychess_v2', JSON.stringify({ state: g9, history: [], rotate: false }));
+click(d.getElementById('btnMenu')); click(d.getElementById('btnContinue'));
+click(sq(13, 4));
+ok(sq(13, 3).classList.contains('move') || sq(13, 3).classList.contains('cap'), '960: la torre propia se marca como destino del enroque');
+click(sq(13, 3));
+ok(sq(13, 5).querySelector('.pc') && sq(13, 6).querySelector('.pc') && !sq(13, 3).querySelector('.pc') && d.getElementById('log').textContent.includes('enroque'), '960: tocar la torre enroca (rey a la c, torre a la d)');
+click(d.getElementById('btnMenu')); click(vbtn('[data-s="clasica"]'));
+ok(vbtn('[data-s="clasica"]').classList.contains('selected'), 'se puede volver a la posición clásica');
 ok(errors.length === 0, 'sin errores de JavaScript ' + JSON.stringify(errors));
 console.log(fails ? fails + ' FALLAS' : 'Todo OK'); process.exit(fails ? 1 : 0);
