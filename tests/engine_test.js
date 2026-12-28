@@ -346,5 +346,66 @@ ok(true, `${games} partidas aleatorias, ${plies} jugadas, ${ends} terminadas con
   }
   ok(ends960 >= 20 && castles960 > 0, `30 partidas aleatorias en 960 sin errores (${ends960} terminadas, ${castles960} enroques)`);
 }
+
+// Codo a codo (16×14): dos ejércitos abajo y dos arriba
+{
+  const g = E.geo('codo');
+  ok(g.W === 16 && g.H === 14 && g.valid(0, 0) && g.valid(13, 15) && !g.valid(14, 0) && !g.valid(0, 16), 'tablero codo a codo de 16×14 sin casillas recortadas');
+  let c = E.newGame(null, { layout: 'codo', variant: 'teams', teamRule: 'refuerzo' });
+  ok(c.layout === 'codo' && c.board.length === 224 && c.board.filter(Boolean).length === 64, 'codo a codo: 64 piezas en 224 casillas');
+  const AT = (s, r, cc) => s.board[r * 16 + cc];
+  ok(AT(c, 13, 3).t === 'Q' && AT(c, 13, 4).t === 'K' && AT(c, 13, 3).p === 0 && AT(c, 13, 11).t === 'Q' && AT(c, 13, 11).p === 3, 'abajo: dos ejércitos lado a lado (izquierda y derecha)');
+  ok(AT(c, 0, 3).t === 'Q' && AT(c, 0, 3).p === 2 && AT(c, 0, 11).t === 'Q' && AT(c, 0, 11).p === 1, 'arriba: dama frente a dama en cada mitad');
+  ok(c.teams.join() === '0,1,1,0' && c.duels.map(d => d.a + '-' + d.b).join() === '0-2,1-3', 'equipos abajo contra arriba; cada uno con su rival enfrente');
+  ok([0, 1, 2, 3].every(p => E.allLegal(c, p).length === 20), '20 jugadas iniciales por jugador');
+  const F = (s, fr, fc, tr, tc) => E.legalMoves(s, fr, fc).find(m => m.tr === tr && m.tc === tc);
+  const P = (s, fr, fc, tr, tc) => { const m = F(s, fr, fc, tr, tc); if (!m) throw new Error(`codo ilegal ${fr},${fc}->${tr},${tc}`); return E.applyMove(s, m, 'Q'); };
+  c = P(c, 12, 4, 10, 4); ok(c.turn === 1, 'turnos 1-2-2-1: tras abajo-izquierda juega arriba-derecha');
+  c = P(c, 1, 12, 3, 12); ok(c.turn === 2, 'después arriba-izquierda');
+  c = P(c, 1, 4, 3, 4); ok(c.turn === 3, 'después abajo-derecha');
+  c = P(c, 12, 11, 10, 11); ok(c.turn === 0, 'y vuelve abajo-izquierda');
+  ok(E.legalMoves(c, 13, 5).some(m => m.tr === 8 && m.tc === 0), 'los alfiles tienen recorrido (5 casillas en diagonal tras abrir el peón)');
+  // captura a cualquier rival, nunca al compañero
+  let k = E.newGame(null, { layout: 'codo', variant: 'teams', teamRule: 'refuerzo' }); k.board = k.board.map(() => null);
+  const put2 = (r, cc, p, t) => { k.board[r * 16 + cc] = { p, t, m: true }; };
+  put2(13, 0, 0, 'K'); put2(0, 15, 1, 'K'); put2(0, 0, 2, 'K'); put2(13, 15, 3, 'K');
+  put2(7, 7, 0, 'R'); put2(7, 12, 1, 'N'); put2(7, 2, 2, 'B'); put2(3, 7, 3, 'P'); k.turn = 0;
+  ok(!!F(k, 7, 7, 7, 12) && !!F(k, 7, 7, 7, 2) && !F(k, 7, 7, 3, 7), 'cualquier pieza captura a cualquiera de los dos rivales, pero no al compañero');
+  // coronación en el fondo de enfrente
+  k.board = k.board.map(() => null); put2(13, 0, 0, 'K'); put2(0, 15, 1, 'K'); put2(0, 0, 2, 'K'); put2(13, 15, 3, 'K'); put2(1, 5, 0, 'P'); k.turn = 0;
+  ok(F(k, 1, 5, 0, 5).promo, 'el peón corona al llegar al fondo de enfrente');
+  // enroque largo del ejército de abajo a la izquierda
+  let e = E.newGame(null, { layout: 'codo', variant: 'teams' });
+  [[13, 1], [13, 2], [13, 3]].forEach(([r, cc]) => { e.board[r * 16 + cc] = null; });
+  const cm = F(e, 13, 4, 13, 2);
+  ok(!!cm && cm.castle, 'enroque largo en codo a codo');
+  e = E.applyMove(e, cm);
+  ok(AT(e, 13, 2).t === 'K' && AT(e, 13, 3).t === 'R', 'rey a la c y torre a la d');
+  // niebla
+  const nf = E.newGame(null, { layout: 'codo', variant: 'teams', fog: true });
+  const fv = E.fogView(nf, 0);
+  ok(fv.vis.length === 224 && fv.board.filter(Boolean).length === 32, 'niebla en codo a codo: cada equipo ve sus 32 piezas al empezar');
+  // partidas aleatorias con ambas reglas y 960
+  let sd = 21; const rnd = () => (sd = (sd * 16807) % 2147483647) / 2147483647;
+  let done = 0, castled = 0, plies2 = 0;
+  for (let gi = 0; gi < 30; gi++) {
+    let st = E.newGame(null, { layout: 'codo', variant: 'teams', teamRule: gi % 2 ? 'bughouse' : 'refuerzo', c960: gi % 3 === 0 ? 'mixed' : null, rand: rnd });
+    for (let ply = 0; ply < 800 && !E.isOver(st); ply++) {
+      if (st.awaitQueen !== null && st.awaitQueen !== undefined) { const [r, cc] = E.queenSquares(st, st.awaitQueen)[0]; st = E.placeQueen(st, r, cc); continue; }
+      const ms = E.allLegal(st, st.turn);
+      if (!ms.length) throw new Error('jugador activo sin jugadas (codo)');
+      const kc = ms.filter(m => m.cap && st.board[m.tr * 16 + m.tc] && st.board[m.tr * 16 + m.tc].t === 'K');
+      const caps = ms.filter(m => m.cap), cas = ms.filter(m => m.castle);
+      const mv = kc[0] || (cas.length && rnd() < .3 ? cas[0] : caps.length && rnd() < .6 ? caps[Math.floor(rnd() * caps.length)] : ms[Math.floor(rnd() * ms.length)]);
+      if (mv.castle) castled++;
+      st = E.applyMove(st, mv, 'Q'); plies2++;
+      if (st.board.length !== 224) throw new Error('el tablero cambió de tamaño');
+      if (!E.isOver(st)) for (let q = 0; q < 4; q++) if (st.alive[q] && !E.kingPos(st.board, q)) throw new Error('vivo sin rey (codo)');
+    }
+    if (E.isOver(st)) done++;
+  }
+  ok(done >= 27, `30 partidas aleatorias de codo a codo (Refuerzo, Bughouse y 960): ${done} terminadas, ${plies2} jugadas, ${castled} enroques`);
+  ok(E.newGame().board.length === 196 && E.allLegal(E.newGame(), 0).length === 20, 'la cruz sigue igual después de jugar en codo a codo');
+}
 console.log(fails ? `\n${fails} FALLAS` : '\nTodo OK');
 process.exit(fails ? 1 : 0);

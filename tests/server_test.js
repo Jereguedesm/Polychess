@@ -94,47 +94,60 @@ const code = () => Array.from({ length: 5 }, () => 'ABCDEFGHJKLMNPQRSTUVWXYZ2345
   intruder.ws.close();
   for (const P of [A, B2, C, D]) P.ws.close();
 
-  // ---------- Partida completa sin niebla, jugada por el servidor ----------
-  const C2 = code(); const before = sent;
-  const P = [];
-  for (let q = 0; q < 4; q++) P.push(await client(C2, 'g' + q, 'J' + q));
-  P[0].send({ type: 'create', token: 'g0', name: 'J0', opts: { variant: 'ffa', c960: 'same' } });
-  await P[0].wait(m => m.type === 'lobby');
-  for (let q = 1; q < 4; q++) P[q].send({ type: 'hello', token: 'g' + q, name: 'J' + q });
-  await sleep(100);
-  P.forEach((c, q) => c.send({ type: 'claim', seat: q })); await sleep(100);
-  P[0].send({ type: 'start' });
-  await P[3].wait(m => m.type === 'state');
-  let seed = 5; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
-  let plies = 0, st = P[0].lastState.state;
-  while (!E.isOver(st) && plies < 600) {
-    const q = st.awaitQueen !== null && st.awaitQueen !== undefined ? st.awaitQueen : st.turn;
-    const n0 = st.moveNo, log0 = st.log.length;
-    if (st.awaitQueen !== null && st.awaitQueen !== undefined) { const [r, c] = E.queenSquares(st, q)[0]; P[q].send({ type: 'queen', r, c }); }
-    else {
-      const ms = E.allLegal(st, q);
-      const kc = ms.filter(m => m.cap && st.board[E.id(m.tr, m.tc)] && st.board[E.id(m.tr, m.tc)].t === 'K');
-      const caps = ms.filter(m => m.cap);
-      const mv = kc[0] || (caps.length && rnd() < .6 ? caps[Math.floor(rnd() * caps.length)] : ms[Math.floor(rnd() * ms.length)]);
-      P[q].send({ type: 'move', mv: { fr: mv.fr, fc: mv.fc, tr: mv.tr, tc: mv.tc }, promo: 'Q' });
+  // ---------- Partidas completas sin niebla, jugadas por el servidor ----------
+  async function fullGame(label, opts, seedStart) {
+    const CC = code(); const before = sent;
+    const P = [];
+    for (let q = 0; q < 4; q++) P.push(await client(CC, 'g' + q + label, 'J' + q));
+    P[0].send({ type: 'create', token: 'g0' + label, name: 'J0', opts });
+    await P[0].wait(m => m.type === 'lobby');
+    for (let q = 1; q < 4; q++) P[q].send({ type: 'hello', token: 'g' + q + label, name: 'J' + q });
+    await sleep(100);
+    P.forEach((c, q) => c.send({ type: 'claim', seat: q })); await sleep(100);
+    P[0].send({ type: 'start' });
+    await P[3].wait(m => m.type === 'state');
+    let seed = seedStart; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+    let plies = 0, st = P[0].lastState.state;
+    const sizeOk = st.board.length === (opts.layout === 'codo' ? 224 : 196);
+    while (!E.isOver(st) && plies < 800) {
+      const awaiting = st.awaitQueen !== null && st.awaitQueen !== undefined;
+      const q = awaiting ? st.awaitQueen : st.turn;
+      const n0 = st.moveNo, log0 = st.log.length;
+      if (awaiting) { const [r, c] = E.queenSquares(st, q)[0]; P[q].send({ type: 'queen', r, c }); }
+      else {
+        const W = st.board.length === 224 ? 16 : 14;
+        const ms = E.allLegal(st, q);
+        const kc = ms.filter(m => m.cap && st.board[m.tr * W + m.tc] && st.board[m.tr * W + m.tc].t === 'K');
+        const caps = ms.filter(m => m.cap);
+        const mv = kc[0] || (caps.length && rnd() < .6 ? caps[Math.floor(rnd() * caps.length)] : ms[Math.floor(rnd() * ms.length)]);
+        P[q].send({ type: 'move', mv: { fr: mv.fr, fc: mv.fc, tr: mv.tr, tc: mv.tc }, promo: 'Q' });
+      }
+      // esperar a que los cuatro reciban el mismo estado nuevo (evita leer un estado viejo de otra conexión)
+      const sig = c => c.lastState.state.moveNo + ':' + c.lastState.state.log.length;
+      const before0 = n0 + ':' + log0, t0 = Date.now();
+      while (Date.now() - t0 < 3000) { const k = sig(P[q]); if (k !== before0 && P.every(c => sig(c) === k)) break; await sleep(2); }
+      st = P[q].lastState.state; plies++;
+      if (st.moveNo + ':' + st.log.length === before0) { console.log('ATASCO', JSON.stringify(P[q].msgs.slice(-2))); break; }
     }
-    // esperar a que los cuatro reciban el mismo estado nuevo (evita leer un estado viejo de otra conexión)
-    const sig = c => c.lastState.state.moveNo + ':' + c.lastState.state.log.length;
-    const before0 = n0 + ':' + log0, t0 = Date.now();
-    while (Date.now() - t0 < 3000) { const k = sig(P[q]); if (k !== before0 && P.every(c => sig(c) === k)) break; await sleep(2); }
-    st = P[q].lastState.state; plies++;
-    if (st.moveNo + ':' + st.log.length === before0) { console.log('ATASCO', JSON.stringify(P[q].msgs.slice(-2))); break; }
+    const winner = st.teams ? (st.winTeam !== null && st.winTeam !== undefined ? 'equipo ' + (st.winTeam + 1) : 'empate') : (st.winner !== null ? E.nm(st, st.winner) : 'nadie');
+    ok(sizeOk && E.isOver(st), `${label}: partida completa a través del servidor (${plies} jugadas, ${winner})`);
+    ok(P.every(c => JSON.stringify(c.lastState.state.board) === JSON.stringify(st.board)), `${label}: los cuatro dispositivos terminan con el mismo tablero`);
+    const used = sent - before;
+    ok(true, `${label}: ${used} mensajes entrantes, equivalen a ${Math.ceil(used / 20) + 4} pedidos facturables (20 mensajes = 1 pedido, más 4 conexiones)`);
+    return P;
   }
-  ok(E.isOver(st) && st.winner !== null, `partida completa de 960 a través del servidor (${plies} jugadas, ${st.winner !== null ? "ganó " + E.nm(st, st.winner) : "sin terminar, turno " + st.turn + ", moveNo " + st.moveNo})`);
-  ok(P.every(c => JSON.stringify(c.lastState.state.board) === JSON.stringify(st.board)), 'los cuatro dispositivos terminan con el mismo tablero');
-  const used = sent - before;
-  ok(true, `mensajes entrantes de la partida: ${used}, equivalen a ${Math.ceil(used / 20) + 4} pedidos facturables (20 mensajes = 1 pedido, más 4 conexiones)`);
+  const P = await fullGame('960 todos contra todos', { variant: 'ffa', c960: 'same' }, 5);
   P[1].send({ type: 'again' }); await sleep(100);
   ok(E.isOver(P[1].lastState.state), 'solo el administrador inicia la revancha');
   P[0].send({ type: 'again' });
   const again = await P[2].wait(m => m.type === 'state' && m.state.moveNo === 0);
   ok(!!again, 'revancha: nueva partida para todos');
   for (const c of P) c.ws.close();
+  const Q = await fullGame('codo a codo Refuerzo', { variant: 'teams', teamRule: 'refuerzo', layout: 'codo' }, 9);
+  ok(Q[2].lastState.layout === 'codo' && Q[2].lastState.state.layout === 'codo', 'la sala de codo a codo informa el tablero');
+  for (const c of Q) c.ws.close();
+  const R = await fullGame('codo a codo Bughouse 960', { variant: 'teams', teamRule: 'bughouse', layout: 'codo', c960: 'mixed' }, 13);
+  for (const c of R) c.ws.close();
 
   console.log(fails ? `\n${fails} FALLAS` : '\nTodo OK');
   process.exit(fails ? 1 : 0);

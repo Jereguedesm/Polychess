@@ -80,6 +80,26 @@ function openWindow(name) {
   ok(await until(() => [B, C, D].every(P => P.pc().state.moveNo === 3)), 'si se va quien creó la sala, la partida sigue (vive en el servidor)');
   ok([B, C, D].every(P => P.errors.length === 0), 'sin errores de JavaScript ' + JSON.stringify([B, C, D].map(P => P.errors)));
   [B, C, D].forEach(P => P.close());
+  // Sala de codo a codo
+  const [A4, B4, C4, D4] = ['A4', 'B4', 'C4', 'D4'].map(openWindow);
+  A4.click(A4.$('btnWizard')); A4.click(A4.d.querySelector('#teamMenu [data-t="codo"]'));
+  A4.click(A4.$('btnWizOnline')); A4.$('nameInput').value = 'Ana'; A4.click(A4.$('btnCreate'));
+  ok(await until(() => A4.visible('lobby') && A4.$('lobbyVariant').textContent.includes('codo a codo')), 'sala de codo a codo creada');
+  const code4 = A4.$('lobbyCode').textContent;
+  for (const P of [B4, C4, D4]) { P.click(P.$('btnOnline')); P.$('codeInput').value = code4; P.click(P.$('btnJoin')); }
+  ok(await until(() => [B4, C4, D4].every(P => P.visible('lobby'))), 'los otros tres entran');
+  ok(B4.$('seats').textContent.includes('arriba derecha') && B4.$('seats').textContent.includes('abajo izquierda'), 'los lugares se nombran según el tablero de codo a codo');
+  for (const [P, q] of [[A4, 0], [B4, 1], [C4, 2], [D4, 3]]) { P.click(P.d.querySelector(`.seatbtn[data-q="${q}"][data-a="claim"]`)); await until(() => P.pc().net.seats[q]); }
+  await until(() => !A4.$('btnLobbyStart').disabled);
+  A4.click(A4.$('btnLobbyStart'));
+  ok(await until(() => [A4, B4, C4, D4].every(P => P.visible('game'))), 'la partida de codo a codo empieza en los cuatro');
+  const ang = P => P.$('board').style.transform;
+  ok([A4, B4, C4, D4].every(P => P.d.querySelectorAll('#board .sq').length === 224), 'todos ven el tablero de 16×14');
+  ok(ang(A4).includes('rotate(0deg)') && ang(B4).includes('rotate(180deg)') && ang(C4).includes('rotate(180deg)') && ang(D4).includes('rotate(0deg)'), 'cada uno ve a su ejército abajo (los de arriba, girado 180°)');
+  A4.click(A4.d.querySelectorAll('#board .sq')[12 * 16 + 4]); A4.click(A4.d.querySelectorAll('#board .sq')[10 * 16 + 4]);
+  ok(await until(() => [A4, B4, C4, D4].every(P => P.pc().state.moveNo === 1)), 'la primera jugada llega a todos');
+  ok([A4, B4, C4, D4].every(P => P.errors.length === 0), 'sin errores de JavaScript en codo a codo');
+  [A4, B4, C4, D4].forEach(P => P.close());
   console.log(fails ? `\n${fails} FALLAS` : '\nTodo OK');
   process.exit(fails ? 1 : 0);
 })().catch(e => { console.error(e); process.exit(1); });

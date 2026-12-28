@@ -82,7 +82,7 @@ export class Room extends DurableObject {
     const seats = r.seats.map((s, q) => s && { token: s.token === token ? token : 'otro' + q, name: s.name, style: s.style, connected: conn.has(s.token) });
     const base = { code: r.code, seats, colors: r.colors, chat: this.visibleChat(token), admin: token === r.admin,
       variant: o.variant, teamRule: o.teamRule, showCheck: o.showCheck, allowPass: o.allowPass, passLimit: o.passLimit,
-      fog: o.fog, c960: o.c960 };
+      fog: o.fog, c960: o.c960, layout: o.layout || 'cross' };
     return r.started ? { type: 'state', state: E.fogView(r.state, this.fogTeam(token)), ...base } : { type: 'lobby', ...base };
   }
   broadcast() {
@@ -91,7 +91,7 @@ export class Room extends DurableObject {
   newState() {
     const r = this.room, o = r.opts;
     const st = E.newGame(r.names.slice(), { variant: o.variant, teamRule: o.teamRule, showCheck: o.showCheck,
-      allowPass: o.allowPass, passLimit: o.passLimit, fog: o.variant === 'teams' && o.fog, c960: o.c960 });
+      allowPass: o.allowPass, passLimit: o.passLimit, fog: o.variant === 'teams' && o.fog, c960: o.c960, layout: o.layout });
     st.colors = r.colors.slice();
     st.styles = r.seats.map(s => (s && STYLE_KEYS.includes(s.style)) ? s.style : 'clasico');
     return st;
@@ -116,7 +116,8 @@ export class Room extends DurableObject {
         this.room = { code: a.code, admin: token, colors, names, seats: [null, null, null, null], started: false, state: null, chat: [],
           opts: { variant, teamRule: o.teamRule === 'bughouse' ? 'bughouse' : 'refuerzo', showCheck: o.showCheck !== false,
                   allowPass: !!o.allowPass, passLimit: Number.isInteger(o.passLimit) && o.passLimit >= 1 && o.passLimit <= 10 ? o.passLimit : 3,
-                  fog: variant === 'teams' && !!o.fog, c960: o.c960 === 'same' || o.c960 === 'mixed' ? o.c960 : null } };
+                  fog: variant === 'teams' && !!o.fog, c960: o.c960 === 'same' || o.c960 === 'mixed' ? o.c960 : null,
+                  layout: variant === 'teams' && o.layout === 'codo' ? 'codo' : 'cross' } };
         await this.ctx.storage.setAlarm(Date.now() + ROOM_TTL_MS);
       } else if (!this.room) { this.send(ws, { type: 'nosuch' }); return; }
       // un mismo dispositivo (token) con una sola conexión: la anterior se cierra

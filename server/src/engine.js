@@ -1,7 +1,50 @@
 // ARCHIVO GENERADO por tools/build-engine.js a partir de index.html. No editar a mano.
 // Lógica del juego, sin interfaz. Coordenadas: fila r (0 = arriba) y columna c (0 = izquierda).
 const Engine = (() => {
-  const N = 14;
+  // Tableros: 'cross' = cruz de 14×14 sin las esquinas de 3×3 (cuatro ejércitos, uno por lado);
+  // 'codo' = rectángulo de 16 de ancho por 14 de largo, dos ejércitos abajo y dos arriba, lado a lado (codo a codo).
+  // La geometría se elige por partida (state.layout) y el motor la toma de cada estado o tablero que recibe.
+  const LAYOUTS = {
+    cross: {
+      layout: 'cross', W: 14, H: 14,
+      valid: (r, c) => r >= 0 && r < 14 && c >= 0 && c < 14 && !((r < 3 || r > 10) && (c < 3 || c > 10)),
+      fwd: [[-1, 0], [0, 1], [1, 0], [0, -1]],
+      // casilla de origen: i = 0..7 a lo largo del fondo, depth = 0 (fondo) o 1 (peones)
+      home: (p, i, d) => [[13 - d, 3 + i], [3 + i, d], [d, 3 + i], [3 + i, 13 - d]][p],
+      progress: (p, r, c) => [13 - r, c, r, 13 - c][p],
+      rankIdx: (p, r, c) => (p === 0 || p === 2) ? c - 3 : r - 3,
+      homeZone(r, c) {
+        if (r >= 12 && c >= 3 && c <= 10) return 0;
+        if (c <= 1 && r >= 3 && r <= 10) return 1;
+        if (r <= 1 && c >= 3 && c <= 10) return 2;
+        if (c >= 12 && r >= 3 && r <= 10) return 3;
+        return -1;
+      },
+    },
+    codo: {
+      layout: 'codo', W: 16, H: 14,
+      valid: (r, c) => r >= 0 && r < 14 && c >= 0 && c < 16,
+      // 0 = abajo a la izquierda, 1 = arriba a la derecha, 2 = arriba a la izquierda, 3 = abajo a la derecha.
+      // Así cada uno tiene a su rival enfrente (0 con 2, 1 con 3), los equipos son 0+3 y 1+2, y el orden
+      // de turnos queda 1-2-2-1 como en la cruz.
+      fwd: [[-1, 0], [1, 0], [1, 0], [-1, 0]],
+      home: (p, i, d) => [[13 - d, i], [d, 8 + i], [d, i], [13 - d, 8 + i]][p],
+      progress: (p, r, c) => (p === 0 || p === 3) ? 13 - r : r,
+      rankIdx: (p, r, c) => (p === 0 || p === 2) ? c : c - 8,
+      homeZone(r, c) {
+        if (r >= 12) return c < 8 ? 0 : 3;
+        if (r <= 1) return c < 8 ? 2 : 1;
+        return -1;
+      },
+    },
+  };
+  for (const g of Object.values(LAYOUTS)) g.size = g.W * g.H;
+  let G = LAYOUTS.cross;
+  // Toma la geometría de un estado, un tablero o un nombre de tablero.
+  const layoutOf = x => typeof x === 'string' ? (LAYOUTS[x] ? x : 'cross')
+    : Array.isArray(x) ? (x.length === LAYOUTS.codo.size ? 'codo' : 'cross')
+    : x && x.board ? layoutOf(x.board) : 'cross';
+  const use = x => (G = LAYOUTS[layoutOf(x)]);
 
   // --- Decisiones de diseño abiertas (fáciles de cambiar) ---
   // Coronación: cantidad de casillas que el peón tiene que avanzar desde su fila de fondo.
@@ -38,34 +81,16 @@ const Engine = (() => {
   const blankStats = () => [0, 1, 2, 3].map(() => ({ moves: 0, caps: 0, capValue: 0, lost: 0, lostValue: 0,
     checksGiven: 0, checksRecv: 0, promos: 0, kingsTaken: 0 }));
 
-  const valid = (r, c) => r >= 0 && r < N && c >= 0 && c < N && !((r < 3 || r > 10) && (c < 3 || c > 10));
-  const id = (r, c) => r * N + c;
-  const perp = p => { const f = PLAYERS[p].fwd; return [Math.abs(f[1]), Math.abs(f[0])]; };
+  const valid = (r, c) => G.valid(r, c);
+  const id = (r, c) => r * G.W + c;
+  const fwdOf = p => G.fwd[p];
+  const perp = p => { const f = G.fwd[p]; return [Math.abs(f[1]), Math.abs(f[0])]; };
+  const home = (p, i, d) => G.home(p, i, d);
+  const progress = (p, r, c) => G.progress(p, r, c);
+  const homeZone = (r, c) => G.homeZone(r, c);
+  const rankIdx = (p, r, c) => G.rankIdx(p, r, c);
 
-  // Casilla de origen: i = 0..7 a lo largo del fondo, depth = 0 (fondo) o 1 (peones).
-  function home(p, i, depth) {
-    switch (p) {
-      case 0: return [13 - depth, 3 + i];
-      case 1: return [3 + i, depth];
-      case 2: return [depth, 3 + i];
-      case 3: return [3 + i, 13 - depth];
-    }
-  }
-  // Cuánto avanzó una casilla respecto del fondo propio.
-  function progress(p, r, c) {
-    switch (p) { case 0: return 13 - r; case 1: return c; case 2: return r; case 3: return 13 - c; }
-  }
-  // Zona de origen (para colorear el tablero).
-  function homeZone(r, c) {
-    if (r >= 12 && c >= 3 && c <= 10) return 0;
-    if (c <= 1 && r >= 3 && r <= 10) return 1;
-    if (r <= 1 && c >= 3 && c <= 10) return 2;
-    if (c >= 12 && r >= 3 && r <= 10) return 3;
-    return -1;
-  }
 
-  // Posición en el fondo propio (0..7) de una casilla de la primera fila.
-  const rankIdx = (p, r, c) => (p === 0 || p === 2) ? c - 3 : r - 3;
   // Ajedrez 960: alfiles en casillas de distinto color (índices de distinta paridad), rey entre las torres.
   function setup960(rand) {
     rand = rand || Math.random;
@@ -88,7 +113,8 @@ const Engine = (() => {
   // opts: { variant: 'ffa' | 'teams', teamRule: 'refuerzo' | 'bughouse', c960: null | 'same' | 'mixed', setup: [4 órdenes] }
   function newGame(names, opts) {
     opts = opts || {};
-    const board = new Array(N * N).fill(null);
+    use(opts.layout === 'codo' ? 'codo' : 'cross');
+    const board = new Array(G.size).fill(null);
     const c960 = opts.c960 === 'same' || opts.c960 === 'mixed' ? opts.c960 : null;
     let setup;
     if (Array.isArray(opts.setup) && opts.setup.length === 4 && opts.setup.every(valid960)) setup = opts.setup.map(o => o.slice());
@@ -103,7 +129,7 @@ const Engine = (() => {
         board[id(pr, pc)] = { p, t: 'P', m: false };
       }
     }
-    return { board, turn: 0, alive: [true, true, true, true], out: [null, null, null, null],
+    return { layout: G.layout, board, turn: 0, alive: [true, true, true, true], out: [null, null, null, null],
              ep: [null, null, null, null], last: null, winner: null, log: [], moveNo: 0,
              names: (names || PLAYERS.map(x => x.name)).slice(), stats: blankStats(), elimOrder: [],
              variant: opts.variant === 'teams' ? 'teams' : 'ffa',
@@ -143,7 +169,7 @@ const Engine = (() => {
         }
       }
     }
-    const f = PLAYERS[q].fwd, pp = perp(q);
+    const f = fwdOf(q), pp = perp(q);
     for (const s of [1, -1]) {
       const rr = r - f[0] - s * pp[0], cc = c - f[1] - s * pp[1];
       if (valid(rr, cc)) { const x = board[id(rr, cc)]; if (x && x.p === q && x.t === 'P') return true; }
@@ -160,7 +186,7 @@ const Engine = (() => {
     return false;
   }
   function kingPos(board, p) {
-    for (let i = 0; i < N * N; i++) { const x = board[i]; if (x && x.p === p && x.t === 'K') return [Math.floor(i / N), i % N]; }
+    for (let i = 0; i < G.size; i++) { const x = board[i]; if (x && x.p === p && x.t === 'K') return [Math.floor(i / G.W), i % G.W]; }
     return null;
   }
   function inCheck(state, p) {
@@ -193,7 +219,7 @@ const Engine = (() => {
       }
     }
     if (pc.t === 'P') {
-      const f = PLAYERS[p].fwd, pp = perp(p);
+      const f = fwdOf(p), pp = perp(p);
       const promo = (rr, cc) => progress(p, rr, cc) >= PROMO_PROGRESS;
       const r1 = r + f[0], c1 = c + f[1];
       if (valid(r1, c1) && !board[id(r1, c1)]) {
@@ -280,16 +306,16 @@ const Engine = (() => {
 
   function allLegal(state, p) {
     const res = [];
-    for (let i = 0; i < N * N; i++) {
+    for (let i = 0; i < G.size; i++) {
       const x = state.board[i];
-      if (x && x.p === p) res.push(...legalMoves(state, Math.floor(i / N), i % N));
+      if (x && x.p === p) res.push(...legalMoves(state, Math.floor(i / G.W), i % G.W));
     }
     return res;
   }
   const hasLegal = (state, p) => {
-    for (let i = 0; i < N * N; i++) {
+    for (let i = 0; i < G.size; i++) {
       const x = state.board[i];
-      if (x && x.p === p && legalMoves(state, Math.floor(i / N), i % N).length) return true;
+      if (x && x.p === p && legalMoves(state, Math.floor(i / G.W), i % G.W).length) return true;
     }
     return false;
   };
@@ -314,7 +340,7 @@ const Engine = (() => {
   const partner = q => [0, 1, 2, 3].find(x => x !== q && TEAM_OF[x] === TEAM_OF[q]);
   const isOver = state => state.winner !== null || !!state.over;
   function removeArmy(state, q) {
-    for (let i = 0; i < N * N; i++) if (state.board[i] && state.board[i].p === q) state.board[i] = null;
+    for (let i = 0; i < G.size; i++) if (state.board[i] && state.board[i].p === q) state.board[i] = null;
     state.alive[q] = false; state.ep[q] = null;
   }
   // Termina el duelo de "loser". how: 'jaque mate' | 'rey capturado' | 'ahogado'.
@@ -434,15 +460,15 @@ const Engine = (() => {
   // ----- Niebla de guerra (2 contra 2 en línea) -----
   // Un equipo ve sus piezas y las casillas a las que esas piezas pueden moverse o atacar.
   function visibleSquares(state, team) {
-    const vis = new Array(N * N).fill(0);
-    for (let i = 0; i < N * N; i++) {
+    const vis = new Array(G.size).fill(0);
+    for (let i = 0; i < G.size; i++) {
       const x = state.board[i];
       if (!x || !state.alive[x.p] || TEAM_OF[x.p] !== team) continue;
-      const r = Math.floor(i / N), c = i % N;
+      const r = Math.floor(i / G.W), c = i % G.W;
       vis[i] = 1;
       for (const m of pseudoMoves(state, r, c)) vis[id(m.tr, m.tc)] = 1;
       if (x.t === 'P') {
-        const f = PLAYERS[x.p].fwd, pp = perp(x.p);
+        const f = fwdOf(x.p), pp = perp(x.p);
         for (const s of [1, -1]) { const rr = r + f[0] + s * pp[0], cc = c + f[1] + s * pp[1]; if (valid(rr, cc)) vis[id(rr, cc)] = 1; }
       }
     }
@@ -452,7 +478,7 @@ const Engine = (() => {
   function fogView(state, team) {
     if (!state.opts || !state.opts.fog || isOver(state)) return state;
     const v = JSON.parse(JSON.stringify(state));
-    const vis = team === 0 || team === 1 ? visibleSquares(state, team) : new Array(N * N).fill(0);
+    const vis = team === 0 || team === 1 ? visibleSquares(state, team) : new Array(G.size).fill(0);
     v.board = v.board.map((x, i) => vis[i] ? x : null);
     v.vis = vis.join('');
     const by = state.logBy || [];
@@ -535,8 +561,23 @@ const Engine = (() => {
     return place;
   }
 
-  return { N, PLAYERS, setup960, valid960, ORDER, NAMES, PROMO_PROGRESS, KING_CAPTURE, nm, fogView, visibleSquares, passTurn, canPass, passLeft, VALUE, standings, isOver, placeQueen, queenSquares, partner, TEAM_OF, valid, id, homeZone, newGame, legalMoves, allLegal,
-           applyMove, inCheck, kingPos, isAttacked, advanceTurn };
+  // Geometría para la interfaz: dimensiones, casillas válidas, zonas de origen y borde de cada ejército.
+  function geo(x) {
+    const g = LAYOUTS[layoutOf(x)];
+    return { layout: g.layout, W: g.W, H: g.H, size: g.size, valid: g.valid, id: (r, c) => r * g.W + c, homeZone: g.homeZone,
+             home: g.home, progress: g.progress, fwd: g.fwd.map(f => f.slice()),
+             // ¿(r,c) es una casilla del fondo del ejército p? (para la franja de turno)
+             isBackRank: (p, r, c) => g.homeZone(r, c) === p && g.progress(p, r, c) === 0 };
+  }
+  // Cada función pública toma la geometría del estado o tablero que recibe como primer argumento.
+  const pub = { nm, fogView, visibleSquares, passTurn, canPass, passLeft, standings, isOver, placeQueen,
+    queenSquares, legalMoves, allLegal, applyMove, inCheck, kingPos, isAttacked, advanceTurn };
+  const wrapped = {};
+  for (const [k, f] of Object.entries(pub)) wrapped[k] = function (a, ...rest) { if (a && (Array.isArray(a) || a.board)) use(a); return f(a, ...rest); };
+  return { ...wrapped, setup960, valid960, N: 14, PLAYERS, ORDER, NAMES, PROMO_PROGRESS, KING_CAPTURE, VALUE, TEAM_OF, partner, newGame, geo,
+           LAYOUTS: Object.keys(LAYOUTS),
+           // compatibilidad: valid, id y homeZone del tablero en cruz
+           valid: LAYOUTS.cross.valid, id: (r, c) => r * 14 + c, homeZone: LAYOUTS.cross.homeZone };
 })();
 
 export default Engine;
