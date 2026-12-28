@@ -13,6 +13,11 @@ Cada entrada: fecha, qué se decidió, quién lo decidió y por qué. "Jere" = d
 - **Servidor en Cloudflare Workers + Durable Objects** (Jere aprobó Cloudflare el 2026-12-28; la propuesta es del 2026-12-28): reemplaza la conexión directa entre dispositivos (P2P), que falló en la prueba real del 2026-12-27.
 - **Criterio de terminado del servidor** (acordado el 2026-12-28): 4 dispositivos en redes distintas juegan una partida completa.
 
+## 2026-12-28 (v8.2.2: aviso de versión nueva)
+
+- **Por qué Jere vio el selector bloqueado después de la 8.2.1**: su captura es de la 8.2. GitHub terminó de publicar la 8.2.1 a las 16:29:39 (hora de Argentina; dato del registro de publicaciones de GitHub) y su mensaje es de las 16:30; además GitHub Pages deja que el navegador use una copia guardada hasta 10 minutos.
+- **Aviso de versión nueva** (por defecto): la página lleva su número de versión y, al abrir el inicio o volver a la pestaña, consulta version.json sin caché. Si hay una más nueva, muestra "Hay una versión nueva" con un botón Actualizar, que abre la página con ?v=<versión> (una dirección que el navegador no tiene guardada) y conserva la sala. No recarga sola para no cortar una partida. Una prueba automática comprueba que version.json y la página digan la misma versión.
+
 ## 2026-12-28 (v8.2.1: selectores de una sola opción)
 
 - **Regla general** (Jere: "No debería aparecer el seleccionador de reglas si solo se puede elegir una. Esto aplica para todo, tenelo presente"): ningún selector con una sola opción posible se muestra. Aplicado a las reglas contra Stockfish (solo clásicas) y en el circular (solo Polychess), y al selector de chat General/Equipo cuando no hay equipos. El resumen de la partida sigue diciendo qué reglas se usan. Una prueba automática recorre los 9 tipos de partida con las dos reglas y falla si aparece un grupo de opciones o una lista con una sola opción disponible.

@@ -178,6 +178,9 @@
     user-select:none}
   .sq.void{background:transparent}
   .appver{font-size:11px;color:var(--muted);opacity:.7;margin-top:2px}
+  .newver{display:flex;align-items:center;gap:12px;background:var(--panel);border:2px solid var(--accent);border-radius:12px;padding:10px 14px;margin:0 0 14px;font-size:14px}
+  .newver span{flex:1 1 auto}
+  .newver .btn{flex:0 0 auto;width:auto;margin:0;padding:8px 14px;font-size:14px}
   .co{position:absolute;inset:0;pointer-events:none;z-index:3;font:700 clamp(8px,calc(var(--cell)*.24),14px)/1 system-ui,-apple-system,"Segoe UI",sans-serif}
   .co b{position:absolute;font-weight:700}
   .co .cb{right:.2em;bottom:.15em}
@@ -448,9 +451,10 @@
       <div>
         <h1 class="wordmark">Poly<span>chess</span></h1>
         <div class="sub">Ajedrez sin límites.</div>
-        <div class="appver" id="appVersion">v8.2.1</div>
+        <div class="appver" id="appVersion">v8.2.2</div>
       </div>
     </header>
+    <div class="newver hidden" id="newVersion"><span id="newVersionText"></span><button class="btn primary" id="btnNewVersion">Actualizar</button></div>
 
     <div class="home-actions">
       <button class="hbtn primary" id="btnWizard"><b>Crear partida</b><span>Elegís jugadores, modo y reglas; después jugás en este dispositivo o creás una sala en línea.</span></button>
@@ -3474,8 +3478,27 @@ const Engine = (() => {
   if (salaParam) openOnline(cleanCode(salaParam));
 
   // Para las pruebas automáticas.
+  // Versión publicada: el navegador puede mostrar una copia vieja de la página (GitHub Pages la guarda hasta 10 minutos).
+  // Al abrir el inicio se consulta version.json sin caché; si hay una más nueva se ofrece actualizar, y "Actualizar"
+  // abre la página con ?v=<versión>, una dirección nueva que el navegador no tiene guardada.
+  const APP_VERSION = '8.2.2';
+  const newVersionUrl = (href, v) => { const u = new URL(href); u.searchParams.set('v', v); return u.toString(); }; // conserva ?sala= y ?servidor=
+  async function checkVersion() {
+    if (typeof fetch !== 'function' || !/^https?:$/.test(location.protocol)) return;
+    try {
+      const r = await fetch('version.json?t=' + Date.now(), { cache: 'no-store' });
+      if (!r.ok) return;
+      const v = (await r.json()).version;
+      if (typeof v !== 'string' || v === APP_VERSION) return;
+      $('newVersionText').textContent = `Hay una versión nueva (${v}); estás usando la ${APP_VERSION}.`;
+      $('newVersion').classList.remove('hidden');
+      $('btnNewVersion').onclick = () => location.replace(newVersionUrl(location.href, v));
+    } catch (e) {}
+  }
+  checkVersion();
+  window.addEventListener('focus', () => { if (!$('menu').classList.contains('hidden')) checkVersion(); });
   window.__polychess = { get state() { return state; }, get mode() { return mode; }, get net() { return net; }, E, SF, THEMES: BOARD_THEMES,
-    load(st) { state = st; if (mode === 'host') hostBroadcast(); else render(); } };
+    newVersionUrl, load(st) { state = st; if (mode === 'host') hostBroadcast(); else render(); } };
 })();
 </script>
 </body>
