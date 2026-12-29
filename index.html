@@ -555,7 +555,7 @@
       <div>
         <h1 class="wordmark">Poly<span>chess</span></h1>
         <div class="sub">Ajedrez sin límites.</div>
-        <div class="appver" id="appVersion">v8.7</div>
+        <div class="appver" id="appVersion">v8.7.1</div>
       </div>
     </header>
     <div class="newver hidden" id="newVersion"><span id="newVersionText"></span><button class="btn primary" id="btnNewVersion">Actualizar</button></div>
@@ -3262,6 +3262,7 @@ const Engine = (() => {
   // ----- Flechas y círculos con clic derecho (Jere, 29/12), como en lichess: arrastrar = flecha, clic = círculo; con Shift o
   // Ctrl, rojo; con Alt, azul; con Shift y Alt, amarillo; sin teclas, verde. Repetir la misma marca la borra. Se borran todas
   // con un clic izquierdo en el tablero o cuando se juega. En teléfono no hay clic derecho: quedan para más adelante.
+  // cabeza de flecha: 3,52 veces el grosor de la línea (Jere, 29/12: "Ligeramente más pequeñas las cabezas de las flechas, un 12%"; antes 4)
   const MARK_COLORS = { g: '#15781b', r: '#b02a2a', b: '#1a4fb0', y: '#e68f00' };
   let marks = { arrows: new Map(), circles: new Map() }, markFrom = null, marksMove = -1;
   const markColor = e => (e.shiftKey || e.ctrlKey) && e.altKey ? 'y' : e.shiftKey || e.ctrlKey ? 'r' : e.altKey || e.metaKey ? 'b' : 'g';
@@ -3278,7 +3279,7 @@ const Engine = (() => {
     const W = boardEl.offsetWidth || 1, H = boardEl.offsetHeight || 1, k = 1000 / W;
     const any = cells.find(Boolean), cell = (any && any.offsetWidth ? Math.min(any.offsetWidth, any.offsetHeight || any.offsetWidth) : W / 8) * k;
     svg.setAttribute('viewBox', `0 0 1000 ${Math.round(1000 * H / W)}`);
-    let h = '<defs>' + Object.entries(MARK_COLORS).map(([n, col]) => `<marker id="ah${n}" viewBox="0 0 4 4" refX="2.05" refY="2" markerWidth="4" markerHeight="4" orient="auto"><path d="M0,0 L4,2 L0,4 z" fill="${col}"/></marker>`).join('') + '</defs>';
+    let h = '<defs>' + Object.entries(MARK_COLORS).map(([n, col]) => `<marker id="ah${n}" viewBox="0 0 4 4" refX="2.05" refY="2" markerWidth="3.52" markerHeight="3.52" orient="auto"><path d="M0,0 L4,2 L0,4 z" fill="${col}"/></marker>`).join('') + '</defs>';
     for (const [key, col] of marks.circles) { const c = cellCenter(+key); if (c) h += `<circle cx="${c[0] * k}" cy="${c[1] * k}" r="${cell * .44}" fill="none" stroke="${MARK_COLORS[col]}" stroke-width="${cell * .09}" opacity=".85"/>`; }
     for (const [key, col] of marks.arrows) {
       const [a, b] = key.split('>').map(Number), p = cellCenter(a), q = cellCenter(b); if (!p || !q) continue;
@@ -3938,7 +3939,7 @@ const Engine = (() => {
   // Versión publicada: el navegador puede mostrar una copia vieja de la página (GitHub Pages la guarda hasta 10 minutos).
   // Al abrir el inicio se consulta version.json sin caché; si hay una más nueva se ofrece actualizar, y "Actualizar"
   // abre la página con ?v=<versión>, una dirección nueva que el navegador no tiene guardada.
-  const APP_VERSION = '8.7';
+  const APP_VERSION = '8.7.1';
   const newVersionUrl = (href, v) => { const u = new URL(href); u.searchParams.set('v', v); return u.toString(); }; // conserva ?sala= y ?servidor=
   async function checkVersion() {
     if (typeof fetch !== 'function' || !/^https?:$/.test(location.protocol)) return;

@@ -24,6 +24,7 @@ let fails = 0; const ok = (c, m) => { if (!c) fails++; console.log((c ? 'ok  : '
   ok((await count()).join() === '1,0', 'clic derecho en una casilla: círculo');
   await rdrag([6, 4], [4, 4]);
   ok((await count()).join() === '1,1' && await p.evaluate(() => document.querySelector('#annot line').getAttribute('stroke')) === '#15781b', 'arrastre con clic derecho: flecha verde');
+  ok(await p.evaluate(() => document.querySelector('#annot marker').getAttribute('markerWidth') === '3.52'), 'cabeza de flecha un 12 % más chica que en la v8.6 (3,52 en vez de 4 veces el grosor)');
   await rdrag([6, 3], [4, 3], ['Shift']);
   ok(await p.evaluate(() => [...document.querySelectorAll('#annot line')].some(l => l.getAttribute('stroke') === '#b02a2a')), 'con Shift: flecha roja');
   await rdrag([6, 2], [4, 2], ['Alt']);

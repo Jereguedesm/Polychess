@@ -13,6 +13,10 @@ Cada entrada: fecha, qué se decidió, quién lo decidió y por qué. "Jere" = d
 - **Servidor en Cloudflare Workers + Durable Objects** (Jere aprobó Cloudflare el 2026-12-28; la propuesta es del 2026-12-28): reemplaza la conexión directa entre dispositivos (P2P), que falló en la prueba real del 2026-12-27.
 - **Criterio de terminado del servidor** (acordado el 2026-12-28): 4 dispositivos en redes distintas juegan una partida completa.
 
+## 2026-12-29 (v8.7.1: cabezas de flecha más chicas)
+
+- Jere (17:48): "Ligeramente más pequeñas las cabezas de las flechas, un 12%". La cabeza pasa de 4 a 3,52 veces el grosor de la línea, en largo y en ancho. El grosor de la línea no cambia.
+
 ## 2026-12-29 (v8.7: partidas por tiempo)
 
 - **Reloj** (Jere: "Tampoco hay modo de juego por tiempo").
