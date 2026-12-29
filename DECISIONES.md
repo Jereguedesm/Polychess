@@ -13,6 +13,26 @@ Cada entrada: fecha, qué se decidió, quién lo decidió y por qué. "Jere" = d
 - **Servidor en Cloudflare Workers + Durable Objects** (Jere aprobó Cloudflare el 2026-12-28; la propuesta es del 2026-12-28): reemplaza la conexión directa entre dispositivos (P2P), que falló en la prueba real del 2026-12-27.
 - **Criterio de terminado del servidor** (acordado el 2026-12-28): 4 dispositivos en redes distintas juegan una partida completa.
 
+## 2026-12-29 (v8.9: modo Dobles, 2 contra 2 en 8×8 con piezas compartidas)
+
+- **Modo nuevo** (Jere, 21:36: "un modo híbrido, en el que se juegue bajo un tablero y disposición normal, pero que se juegue 2v2 y que ambos jugadores de un mismo equipo compartan las mismas piezas"): tablero de 8×8, cada pareja comparte un ejército. Motivo suyo: "estarían obligados a coordinarse y jugar en equipo", con un tablero "cómodo y conocido".
+- **Nombre: Dobles** (por defecto, propuesta mía): corto, en español y conocido por el tenis. En el menú: "2 contra 2 en 8×8 (Dobles)".
+- **Turnos Blanco 1, Negro 1, Blanco 2, Negro 2** (Jere: "Los turnos se repartirían entre Blanco y negro normalmente, pero cada jugador de un mismo equipo movería la mitad de los turnos").
+- **Dos reyes normales en lugar de la dama** (Jere, 22:02: "Mejor, que sean dos reyes normales. Para no complicar").
+- **Cada uno tiene su rey; el resto se comparte** (Jere: "todos tienen un rey único y luego el resto de las piezas compartidas con el compañero"). Por defecto: el rey de e1/e8 es del primero de la pareja y el de d1/d8, del segundo. Nadie puede mover el rey del compañero.
+- **Solo reglas de Polychess** (Jere: "polychess exclusivo"): se pierde cuando te comen el rey, sin restricción de jaque. No aparece el selector de reglas.
+- **Se puede coronar dama** (Jere: "Sí se puede coronar dama").
+- **Enroque: los dos reyes, hacia cualquier lado, sin atravesarse** (Jere, 22:05: "Ambos reyes pueden moverse libremente, pero no atravesarse"). Se aplica la regla de siempre: el rey va dos casillas hacia la torre y la torre pasa a la casilla que cruzó (rey de d1 largo: d1→b1 con la torre a c1; corto: d1→f1 con la torre a e1). Todo el camino entre el rey y la torre tiene que estar libre, así que ningún enroque pasa por la casilla del otro rey mientras siga ahí. Reemplaza el default del coordinador (el de e solo corto, el de d solo largo).
+- **Normal y Muerte súbita** (Jere: "Misma idea que con los otros"; "En normal, cuando cae un rey de un equipo, el otro pasa a jugar solo"). En Normal, las piezas compartidas pasan al compañero (no quedan grises) y desde ahí juega todos los turnos del equipo; los equipos se siguen alternando (Blanco, Negro, Blanco, Negro).
+- **Comunicación: marcas de clic derecho compartidas 3 segundos** (Jere: "Que las indicaciones con click derecho sí las vea el compañero y desaparezcan tras 3s. Luego se hablarán por discord"). Por defecto: la marca nueva le llega solo al compañero (el servidor no la guarda ni se la manda a nadie más) y en su pantalla se borra a los 3 s; las propias siguen como siempre (se borran con clic izquierdo o al jugar). En teléfono no hay clic derecho todavía, así que desde el teléfono no se mandan marcas.
+- **Sin chat de equipo en Dobles** (por defecto, del coordinador): solo las marcas compartidas; el chat general queda.
+- **Sin 960 ni niebla en Dobles** (por defecto): con dos reyes y piezas compartidas el 960 obliga a decidir cómo se sortean y cómo enroca cada rey; queda para más adelante si Jere lo quiere. La niebla no tiene sentido con un solo ejército por pareja a la vista de los dos.
+- **Al paso, solo en la jugada siguiente del otro equipo** (por defecto): como en el ajedrez de siempre. En los otros modos sigue valiendo hasta que el dueño del peón vuelva a mover.
+- **Color por pareja** (por defecto): en Más opciones se eligen dos colores (abajo y arriba), los mismos que en 1 contra 1; los compañeros llevan el mismo color y se llaman "Blanco 1" y "Blanco 2".
+- **Arreglo de seguridad en el servidor y en la conexión directa** (por defecto): hasta la v8.8, el servidor no comprobaba de quién era la pieza que se movía, así que quien tenía el turno podía mover una pieza ajena mandando el mensaje a mano. Ahora la pieza tiene que ser de quien tiene el turno (o compartida, en Dobles). La interfaz nunca lo permitía, así que en partidas normales no pasó.
+- **Servidor 8.9**: Cloudflare lo toma del repositorio solo; prueba.html tiene que decir 8.9.
+- **Pendiente para más adelante** (Jere): modo 2 contra 1 contra Stockfish (Stockfish con su dama), con 4 niveles de dificultad seguidos.
+
 ## 2026-12-29 (v8.8: 2 contra 2 Normal o Muerte súbita)
 
 - **Fuera Refuerzo y Bughouse; quedan Normal y Muerte súbita** (Jere, 21:28: "Eliminá la variante de refuerzo en el modo 2v2 y quede normal o muerte súbita / Normal: si cae uno, sus piezas quedan grises. Se juega hasta que caigan los dos de un mismo equipo. / Muerte súbita: se juega hasta que caiga el primer rey."). Muerte súbita reemplaza a Bughouse con otro nombre y la misma condición de victoria.

@@ -234,6 +234,28 @@ ok(s16(10, 4).querySelector('.pc') && w.__polychess.state.turn === 1 && d.queryS
 ok([...d.querySelectorAll('#players .pl')].map(x => x.textContent.includes('eq. 1') ? 1 : 2).join('') === '1221', 'turnos 1-2-2-1');
 click(d.getElementById('btnMenu')); click(d.getElementById('btnContinue'));
 ok(w.__polychess.state.layout === 'codo' && d.querySelectorAll('#board .sq').length === 224, 'la partida de codo a codo se guarda y se retoma');
+// Dobles (v8.9): 2 contra 2 en 8×8 con piezas compartidas
+click(d.getElementById('btnMenu')); click(d.getElementById('btnWizard'));
+click(tbtn('[data-t="dobles"]'));
+ok(tbtn('[data-t="dobles"]').classList.contains('selected') && d.getElementById('teamMenu').textContent.includes('segundo rey'), 'asistente: Dobles explica las piezas compartidas y el segundo rey');
+ok(!vbtn('[data-rules]') && !vbtn('[data-s]') && !vbtn('.o-fog') && vbtn('[data-m="normal"]') && vbtn('[data-m="subita"]'), 'Dobles: sin selector de reglas, de 960 ni niebla; con Normal y Muerte súbita');
+ok(d.querySelectorAll('#colorRows .crow').length === 2 && d.getElementById('colorRows').textContent.includes('Cada pareja comparte'), 'Dobles: se elige un color por pareja (abajo y arriba)');
+click(d.querySelector('#wizSteps [data-step="5"]'));
+ok(d.getElementById('wizSummary').textContent.includes('2 contra 2 en 8×8 (Dobles)'), 'el resumen dice Dobles');
+click(d.getElementById('btnStart'));
+{
+  const ds = w.__polychess.state, s8 = (r, c) => d.querySelectorAll('#board .sq')[r * 8 + c];
+  ok(ds.layout === 'dobles' && d.querySelectorAll('#board .sq').length === 64 && d.querySelectorAll('#board .sq .pc').length === 32, 'Dobles: tablero de 8×8 con 32 piezas');
+  ok(ds.colors[0] === ds.colors[2] && ds.colors[1] === ds.colors[3] && ds.names[2].endsWith(' 2'), 'Dobles: los compañeros comparten color; nombres numerados');
+  ok(d.querySelectorAll('#players .pl').length === 4 && d.querySelectorAll('#board .edge').length === 0, 'Dobles: panel con los cuatro (marca de turno en el panel, sin franja en el tablero)');
+  click(s8(6, 4)); click(s8(4, 4)); // Blanco 1: e4
+  click(s8(1, 4)); click(s8(3, 4)); // Negro 1: e5
+  ok(w.__polychess.state.turn === 2, 'Dobles: después juega Blanco 2');
+  click(s8(7, 4)); ok(!s8(7, 4).classList.contains('sel'), 'Dobles: Blanco 2 no puede tocar el rey de Blanco 1');
+  click(s8(7, 6)); ok(s8(7, 6).classList.contains('sel'), 'Dobles: Blanco 2 sí mueve las piezas compartidas');
+  click(s8(5, 5));
+  ok(w.__polychess.state.turn === 3 && w.__polychess.state.board[5 * 8 + 5].p === 0 && w.__polychess.state.log.some(l => l.startsWith(ds.names[2] + ':')), 'Dobles: la jugada queda a nombre de Blanco 2 y la pieza sigue siendo del equipo');
+}
 click(d.getElementById('btnMenu')); click(d.getElementById('btnWizard')); click(tbtn('[data-t="ffa"]'));
 // 2 jugadores con reglas clásicas (asistente)
 click(d.getElementById('btnMenu')); click(d.getElementById('btnWizard'));
@@ -426,10 +448,11 @@ ok(/const SERVER_URL = 'https:\/\/polychess\.jereguedesm\.workers\.dev'/.test(ht
     ['4 todos contra todos', () => { click(d.getElementById('mode4')); sel('#teamMenu [data-t="ffa"]'); }],
     ['2 contra 2', () => { click(d.getElementById('mode4')); sel('#teamMenu [data-t="cross"]'); }],
     ['codo a codo', () => { click(d.getElementById('mode4')); sel('#teamMenu [data-t="codo"]'); }],
+    ['Dobles', () => { click(d.getElementById('mode4')); sel('#teamMenu [data-t="dobles"]'); }],
     ['circular de 4', () => { click(d.getElementById('mode4')); sel('#teamMenu [data-b="circ"]'); }],
   ];
   for (const [name, go] of cases) for (const rules of ['polychess', 'classic']) { go(); sel(`#variantMenu [data-rules="${rules}"]`); const pz = d.querySelector('#gameOptsMenu .o-pass'); if (pz) { pz.checked = true; pz.dispatchEvent(new w.Event('change')); } check(`${name}, ${rules}`); }
-  ok(bad.length === 0, 'en crear partida no aparece ningún selector con una sola opción (9 tipos de partida × 2 reglas)' + (bad.length ? ': ' + bad.slice(0, 4).join('; ') : ''));
+  ok(bad.length === 0, 'en crear partida no aparece ningún selector con una sola opción (10 tipos de partida × 2 reglas)' + (bad.length ? ': ' + bad.slice(0, 4).join('; ') : ''));
   click(d.getElementById('mode2')); sel('#teamMenu [data-b="circ"]');
   ok(!d.querySelector('#variantMenu [data-rules]'), 'circular: sin selector de reglas (solo Polychess)');
   sel('#teamMenu [data-o="bot"]');

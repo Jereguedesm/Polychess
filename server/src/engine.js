@@ -49,6 +49,18 @@ const Engine = (() => {
     rankIdx: (p, r, c) => c,
     homeZone: (r, c) => r >= 6 ? 0 : r <= 1 ? 2 : -1,
   };
+  // 'dobles' = 2 contra 2 en 8×8 con piezas compartidas (Jere, 29/12). Cuatro lugares: 0 y 2 abajo (blancas), 1 y 3 arriba
+  // (negras); los turnos van 0, 1, 2, 3 (Blanco 1, Negro 1, Blanco 2, Negro 2). Las piezas del equipo son del primero de cada
+  // pareja (0 o 1) y las mueve cualquiera de los dos; el segundo (2 o 3) es dueño solo de su rey, que ocupa la casilla de la dama.
+  LAYOUTS.dobles = {
+    layout: 'dobles', W: 8, H: 8, players: [0, 1, 2, 3], shared: true,
+    valid: (r, c) => r >= 0 && r < 8 && c >= 0 && c < 8,
+    fwd: [[-1, 0], [1, 0], [-1, 0], [1, 0]],
+    home: (p, i, d) => p % 2 ? [d, i] : [7 - d, i],
+    progress: (p, r, c) => p % 2 ? r : 7 - r,
+    rankIdx: (p, r, c) => c,
+    homeZone: (r, c) => r >= 6 ? 0 : r <= 1 ? 1 : -1,
+  };
   // 'tri' = hexágono de 3 jugadores (96 casillas): 6 cuadriláteros de 4×4, dos por jugador, jugadores en lados alternos.
   // Casilla (p, i, f): p = dueño de la zona (0 abajo, 1 arriba a la izquierda, 2 arriba a la derecha), i = fila desde
   // su borde (0 a 3, hacia el centro), f = columna de 0 a 7 de izquierda a derecha vista por p. Se guarda como r = 4p + i, c = f.
@@ -90,8 +102,9 @@ const Engine = (() => {
   let G = LAYOUTS.cross;
   // Toma la geometría de un estado, un tablero o un nombre de tablero.
   const layoutOf = x => typeof x === 'string' ? (LAYOUTS[x] ? x : 'cross')
-    : Array.isArray(x) ? (Object.values(LAYOUTS).find(g => g.size === x.length) || LAYOUTS.cross).layout
-    : x && x.board ? layoutOf(x.board) : 'cross';
+    // un tablero suelto no dice su forma: con el mismo tamaño se sigue con la geometría en uso (8×8 puede ser 1 contra 1 o Dobles)
+    : Array.isArray(x) ? (G && G.size === x.length ? G.layout : (Object.values(LAYOUTS).find(g => g.size === x.length) || LAYOUTS.cross).layout)
+    : x && x.board ? (x.layout && LAYOUTS[x.layout] && LAYOUTS[x.layout].size === x.board.length ? x.layout : layoutOf(x.board)) : 'cross';
   const use = x => (G = LAYOUTS[layoutOf(x)]);
 
   // --- Decisiones de diseño abiertas (fáciles de cambiar) ---
@@ -164,6 +177,7 @@ const Engine = (() => {
     opts = opts || {};
     use(LAYOUTS[opts.layout] ? opts.layout : 'cross');
     if (G.circ) { opts = { ...opts, variant: 'ffa', fog: false, rules: 'polychess' }; } // formatos raros: siempre Polychess (Jere)
+    if (G.shared) { opts = { ...opts, variant: 'teams', fog: false, rules: 'polychess', c960: null, setup: null }; } // Dobles: solo Polychess (Jere), sin 960 ni niebla
     const board = new Array(G.size).fill(null);
     const c960 = opts.c960 === 'same' || opts.c960 === 'mixed' ? opts.c960 : null;
     let setup;
@@ -172,6 +186,15 @@ const Engine = (() => {
     else if (c960 === 'mixed') setup = [0, 1, 2, 3].map(() => setup960(opts.rand));
     else setup = [0, 1, 2, 3].map(() => ORDER.slice());
     for (const p of G.players) {
+      if (G.shared) { // Dobles: un ejército por pareja; el segundo rey (del compañero) va en la casilla de la dama
+        if (p > 1) continue;
+        for (let i = 0; i < 8; i++) {
+          const [r, c] = home(p, i, 0), [pr, pc] = home(p, i, 1);
+          board[id(r, c)] = i === 3 ? { p: p + 2, t: 'K', m: false } : { p, t: ORDER[i], m: false };
+          board[id(pr, pc)] = { p, t: 'P', m: false };
+        }
+        continue;
+      }
       for (let i = 0; i < 8; i++) {
         const [r, c] = home(p, i, 0);
         board[id(r, c)] = { p, t: setup[p][i], m: false };
@@ -184,7 +207,8 @@ const Engine = (() => {
              ep: [null, null, null, null], last: null, winner: null, log: [], moveNo: 0,
              names: (names || PLAYERS.map(x => x.name)).slice(), stats: blankStats(), elimOrder: [],
              variant: opts.variant === 'teams' ? 'teams' : 'ffa', halfmove: 0, reps: null,
-             teams: opts.variant === 'teams' ? TEAM_OF.slice() : null,
+             teams: G.shared ? [0, 1, 0, 1] : opts.variant === 'teams' ? TEAM_OF.slice() : null,
+             shared: G.shared ? true : undefined, lastOf: G.shared ? [null, null] : undefined,
              // 2 contra 2 (v8.8, Jere 29/12): "normal" (se juega hasta que caigan los dos de un equipo) o "subita" (muerte
              // súbita: termina con el primer rey). Los pedidos con los nombres viejos se traducen: Bughouse → súbita, Refuerzo → normal.
              teamRule: opts.variant === 'teams' ? (opts.teamRule === 'subita' || opts.teamRule === 'bughouse' ? 'subita' : 'normal') : null,
@@ -196,6 +220,7 @@ const Engine = (() => {
              setup,
              passesUsed: [0, 0, 0, 0], passStreak: 0 };
     if (st.opts.rules === 'classic') st.opts.allowPass = false; // los pases son una regla de Polychess
+    if (G.shared && st.names.every((n, q) => n === st.names[q % 2])) st.names = st.names.map((n, q) => `${n} ${q < 2 ? 1 : 2}`); // "Blanco 1", "Negro 1"…
     const ck = opts.clock; // reloj (v8.7): base e incremento en ms; left = lo que le queda a cada uno; moved = ya hizo su primera jugada
     if (ck && ck.base >= 1000) st.clock = { base: Math.round(ck.base), inc: Math.max(0, Math.round(ck.inc || 0)), left: [0, 1, 2, 3].map(() => Math.round(ck.base)), moved: [false, false, false, false] };
     if (st.layout === 'tri' || st.layout === 'circ3') st.turn = st.players[Math.floor((opts.rand || Math.random)() * 3) % 3]; // de 3: empieza uno al azar (Jere)
@@ -482,8 +507,13 @@ const Engine = (() => {
       for (let ri = 0; ri < 8; ri++) {
         if (ri === ki) continue;
         const [rr, rc] = home(p, ri, 0), x = state.board[id(rr, rc)];
-        if (!x || x.p !== p || x.t !== 'R' || x.m) continue;
-        const kd = ri > ki ? 6 : 2, rd = ri > ki ? 5 : 3;
+        if (!x || x.t !== 'R' || x.m || !(x.p === p || (state.shared && state.teams[x.p] === state.teams[p]))) continue;
+        // Dobles (Jere, 29/12: "Ambos reyes pueden moverse libremente, pero no atravesarse"): cualquiera de los dos reyes enroca
+        // hacia cualquier lado con la regla de siempre (el rey va dos casillas hacia la torre y la torre a la casilla que cruzó).
+        // Todo el camino entre rey y torre tiene que estar libre, así que ningún enroque atraviesa al otro rey.
+        const sg = Math.sign(ri - ki);
+        const kd = state.shared ? ki + 2 * sg : ri > ki ? 6 : 2, rd = state.shared ? ki + sg : ri > ki ? 5 : 3;
+        if (kd < 0 || kd > 7) continue;
         const lo = Math.min(ki, ri, kd, rd), hi = Math.max(ki, ri, kd, rd);
         let ok = true;
         for (let j = lo; j <= hi && ok; j++) if (j !== ki && j !== ri && state.board[id(...home(p, j, 0))]) ok = false;
@@ -511,14 +541,14 @@ const Engine = (() => {
     const res = [];
     for (let i = 0; i < G.size; i++) {
       const x = state.board[i];
-      if (x && x.p === p) res.push(...legalMoves(state, Math.floor(i / G.W), i % G.W));
+      if (x && (x.p === p || canMove(state, x, p))) res.push(...legalMoves(state, Math.floor(i / G.W), i % G.W));
     }
     return res;
   }
   const hasLegal = (state, p) => {
     for (let i = 0; i < G.size; i++) {
       const x = state.board[i];
-      if (x && x.p === p && legalMoves(state, Math.floor(i / G.W), i % G.W).length) return true;
+      if (x && (x.p === p || canMove(state, x, p)) && legalMoves(state, Math.floor(i / G.W), i % G.W).length) return true;
     }
     return false;
   };
@@ -545,7 +575,10 @@ const Engine = (() => {
   }
 
   // ----- Modo 2 contra 2 -----
-  const partner = q => [0, 1, 2, 3].find(x => x !== q && TEAM_OF[x] === TEAM_OF[q]);
+  const teamOf = (state, q) => state && state.teams ? state.teams[q] : TEAM_OF[q];
+  const partner = (q, state) => [0, 1, 2, 3].find(x => x !== q && teamOf(state, x) === teamOf(state, q));
+  // ¿Puede q mover la pieza x? La propia siempre; en Dobles, también las del compañero menos su rey.
+  const canMove = (state, x, q) => !!x && state.alive[x.p] && (x.p === q || (!!state.shared && x.t !== 'K' && state.teams[x.p] === state.teams[q]));
   const isOver = state => state.winner !== null || !!state.over;
   // Reglas de equipo (v8.8): quien pierde el rey (o se rinde, o se queda sin tiempo) queda eliminado y sus piezas quedan
   // grises, inmóviles y capturables por el otro equipo, como en todos contra todos. Normal: gana el equipo que deja sin
@@ -553,11 +586,15 @@ const Engine = (() => {
   function teamOut(state, q, how) {
     if (!state.alive[q]) return;
     eliminate(state, q, how);
-    const other = 1 - TEAM_OF[q];
-    if (state.teamRule === 'subita' || !state.alive[partner(q)]) {
+    const other = 1 - teamOf(state, q), m = partner(q, state);
+    if (state.teamRule === 'subita' || !state.alive[m]) {
       state.over = true; state.winTeam = other;
-      const tm = [0, 1, 2, 3].filter(x => TEAM_OF[x] === other);
+      const tm = [0, 1, 2, 3].filter(x => teamOf(state, x) === other);
       addLog(state, `Gana el equipo de ${nm(state, tm[0])} y ${nm(state, tm[1])}.`);
+    } else if (state.shared) { // Dobles: las piezas compartidas quedan en manos del compañero, que juega todos los turnos del equipo
+      for (const x of state.board) if (x && x.p === q && x.t !== 'K') x.p = m;
+      if (state.ep[q]) { state.ep[m] = state.ep[q]; state.ep[q] = null; }
+      addLog(state, `${nm(state, m)} sigue con las piezas del equipo.`);
     }
   }
 
@@ -567,8 +604,18 @@ const Engine = (() => {
       const aliveList = [0, 1, 2, 3].filter(q => state.alive[q]);
       if (!state.teams && aliveList.length <= 1) { state.winner = aliveList.length ? aliveList[0] : null; return; }
       let n = state.turn;
-      do { n = (n + 1) % 4; } while (!state.alive[n]);
-      state.turn = n;
+      if (state.shared) { // Dobles: los equipos se alternan y, dentro de cada uno, se alternan los dos (o juega todo el que queda)
+        const T = state.teams[n], O = 1 - T, mem = [0, 1, 2, 3].filter(q => state.teams[q] === O && state.alive[q]);
+        state.lastOf = state.lastOf || [null, null];
+        state.lastOf[T] = n;
+        n = mem.length === 1 ? mem[0] : mem.find(q => q !== state.lastOf[O]);
+        state.turn = n;
+        // al paso: solo en la jugada siguiente del otro equipo, como en el ajedrez de siempre
+        for (let q = 0; q < 4; q++) if (state.teams[q] === O) state.ep[q] = null;
+      } else {
+        do { n = (n + 1) % 4; } while (!state.alive[n]);
+        state.turn = n;
+      }
       if (EP_WINDOW === 'round') state.ep[n] = null; // vuelve a mover: su peón ya no se puede tomar al paso
       if (hasLegal(state, n)) return;
       if (KING_CAPTURE && !classic(state)) {
@@ -632,7 +679,7 @@ const Engine = (() => {
     const vis = new Array(G.size).fill(0);
     for (let i = 0; i < G.size; i++) {
       const x = state.board[i];
-      if (!x || !state.alive[x.p] || TEAM_OF[x.p] !== team) continue;
+      if (!x || !state.alive[x.p] || teamOf(state, x.p) !== team) continue;
       const r = Math.floor(i / G.W), c = i % G.W;
       vis[i] = 1;
       for (const m of pseudoMoves(state, r, c)) vis[id(m.tr, m.tc)] = 1;
@@ -651,7 +698,7 @@ const Engine = (() => {
     v.board = v.board.map((x, i) => vis[i] ? x : null);
     v.vis = vis.join('');
     const by = state.logBy || [];
-    const keep = state.log.map((_, i) => by[i] === undefined || by[i] === -1 || TEAM_OF[by[i]] === team);
+    const keep = state.log.map((_, i) => by[i] === undefined || by[i] === -1 || teamOf(state, by[i]) === team);
     v.log = state.log.filter((_, i) => keep[i]);
     v.logBy = by.filter((_, i) => keep[i]);
     v.logMv = (state.logMv || []).filter((_, i) => keep[i]);
@@ -668,6 +715,7 @@ const Engine = (() => {
     use(prev);
     const state = JSON.parse(JSON.stringify(prev));
     const b = state.board, pc = b[id(mv.fr, mv.fc)], p = pc.p;
+    const who = state.shared ? state.turn : p; // en Dobles mueve quien tiene el turno, aunque la pieza sea del compañero
     let captured = mv.castle ? null : b[id(mv.tr, mv.tc)];
     if (mv.castle) {
       const rook = b[id(mv.castle.fr, mv.castle.fc)], kt = mv.kto || [mv.tr, mv.tc];
@@ -686,23 +734,23 @@ const Engine = (() => {
     if (mv.dbl) state.ep[p] = { r: (mv.fr + mv.tr) / 2, c: (mv.fc + mv.tc) / 2, pr: mv.tr, pc: mv.tc };
 
     const label = moveLabel(prev, mv, promoType, rec && rec.san);
-    let txt = `${nm(state, p)}: ${label}`;
+    let txt = `${nm(state, who)}: ${label}`;
     if (mv.castle) txt += ' (enroque)';
     if (captured && (state.players || [0, 1, 2, 3]).length > 2) txt += `, captura ${NAMES[captured.t]} ${state.alive[captured.p] ? 'de ' + nm(state, captured.p) : 'gris'}`;
     // en la lista compacta: SAN si la hay; si no, pieza, captura y casilla de llegada (la jugada completa queda en el texto)
     const capd = !!(captured && !mv.castle);
     const short = rec && rec.san ? rec.san : mv.castle ? label : (pc.t === 'P' ? (capd ? sqLabel(prev, mv.fr, mv.fc).replace(/\d+$/, '') + 'x' : '') : SAN_LETTER[pc.t] + (capd ? 'x' : '')) + sqLabel(prev, mv.tr, mv.tc) + (mv.promo ? '=' + (promoType || 'Q') : '');
-    addLog(state, txt, p, { p, s: short, l: label });
+    addLog(state, txt, who, { p: who, s: short, l: label });
 
     // Estadísticas
     if (!state.stats) state.stats = blankStats();
     const st = state.stats;
-    st[p].moves++;
-    if (mv.promo) st[p].promos++;
+    st[who].moves++;
+    if (mv.promo) st[who].promos++;
     if (captured) {
-      st[p].caps++; st[p].capValue += VALUE[captured.t];
+      st[who].caps++; st[who].capValue += VALUE[captured.t];
       st[captured.p].lost++; st[captured.p].lostValue += VALUE[captured.t];
-      if (captured.t === 'K') st[p].kingsTaken++;
+      if (captured.t === 'K') st[who].kingsTaken++;
     }
 
     if (captured && captured.t === 'K' && state.alive[captured.p]) {
@@ -714,7 +762,7 @@ const Engine = (() => {
     for (let q = 0; q < 4; q++) {
       if (q === p || !state.alive[q] || (state.teams && state.teams[q] === state.teams[p])) continue;
       const k = kingPos(b, q);
-      if (k && attackedBy(b, k[0], k[1], p)) { st[p].checksGiven++; st[q].checksRecv++; }
+      if (k && attackedBy(b, k[0], k[1], p)) { st[who].checksGiven++; st[q].checksRecv++; }
     }
 
     const lt = mv.castle && mv.kto ? mv.kto : [mv.tr, mv.tc];
@@ -723,7 +771,7 @@ const Engine = (() => {
     state.undoReq = null; // un pedido de deshacer se cae con la próxima jugada
     state.moveNo++;
     state.passStreak = 0;
-    if (state.justPassed) state.justPassed[p] = false;
+    if (state.justPassed) state.justPassed[who] = false;
     // reloj de 50 jugadas: se reinicia con cada movimiento de peón o captura
     state.halfmove = (pc.t === 'P' || captured) ? 0 : (state.halfmove || 0) + 1;
     advanceTurn(state);
@@ -929,7 +977,7 @@ const Engine = (() => {
   // Blanco 1–4, Azul 5–8, Negro 9–12 (la fila 1 de cada uno es su primera fila: 1, 5 y 9).
   function coordOf(state, r, c) {
     const l = state.layout || 'cross';
-    if (l === 'duo') { const n = sqName(r, c); return { file: n[0], rank: n.slice(1) }; }
+    if (l === 'duo' || l === 'dobles') { const n = sqName(r, c); return { file: n[0], rank: n.slice(1) }; }
     if (l === 'tri') return { file: 'abcdefgh'[c], rank: String(r + 1) };
     if (LAYOUTS[l] && LAYOUTS[l].circ) { const S = LAYOUTS[l].S; return { file: 'abcdefgh'[r], rank: String(((4 - c) % S + S) % S + 1) }; } // anillo a (pared) a h (isla); columna 1 = costado izquierdo de Blanco
     return { file: 'abcdefghijklmnop'[c], rank: String(14 - r) };
@@ -1033,7 +1081,7 @@ const Engine = (() => {
     },
   };
   // Cada función pública toma la geometría del estado o tablero que recibe como primer argumento.
-  const pub = { nm, fogView, visibleSquares, passTurn, canPass, passLeft, standings, isOver,
+  const pub = { nm, fogView, visibleSquares, passTurn, canPass, passLeft, standings, isOver, canMove, teamOf, partner,
     legalMoves, allLegal, applyMove, inCheck, kingPos, isAttacked, advanceTurn, toFen, toUci, fromUci, sanOf,
     resign, offerDraw, answerDraw, drawNeeded, requestUndo, answerUndo, undoNeeded, undoLive, chargeClock, flag };
   const wrapped = {};

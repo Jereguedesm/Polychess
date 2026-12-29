@@ -583,5 +583,86 @@ ok(true, `${games} partidas aleatorias, ${plies} jugadas, ${ends} terminadas con
   const pp4 = play({ allowPass: true, passLimit: 3 }, 10);
   ok(pp4.fin === 10, `10 partidas aleatorias de 4 jugadores con reglas de Polychess y pases terminan (${pp4.plies3} jugadas)`);
 }
+
+// 20. Dobles (Jere, 29/12): 2 contra 2 en 8×8 con piezas compartidas
+{
+  const D = (o = {}) => E.newGame(['Blanco', 'Negro', 'Blanco', 'Negro'], { layout: 'dobles', ...o });
+  const at = (s, r, c) => s.board[r * 8 + c];
+  const dp = (s, fr, fc, tr, tc) => { const mv = E.legalMoves(s, fr, fc).find(m => m.tr === tr && m.tc === tc); if (!mv) throw new Error(`dobles: ilegal ${fr},${fc}->${tr},${tc}`); return E.applyMove(s, mv, 'Q'); };
+  let d = D();
+  ok(d.layout === 'dobles' && d.board.length === 64 && d.board.filter(Boolean).length === 32 && d.teams.join() === '0,1,0,1' && d.variant === 'teams' && d.teamRule === 'normal',
+     'Dobles: 8×8, 32 piezas, equipos 0 y 2 (abajo) contra 1 y 3 (arriba), regla Normal por defecto');
+  ok(at(d, 7, 4).t === 'K' && at(d, 7, 4).p === 0 && at(d, 7, 3).t === 'K' && at(d, 7, 3).p === 2 && at(d, 0, 4).p === 1 && at(d, 0, 3).p === 3 && at(d, 0, 3).t === 'K',
+     'Dobles: un segundo rey en lugar de la dama (d1 del compañero, e1 del primero)');
+  ok(!d.board.some(x => x && x.t === 'Q') && d.names.join() === 'Blanco 1,Negro 1,Blanco 2,Negro 2', 'Dobles: sin damas; nombres Blanco 1, Negro 1, Blanco 2, Negro 2');
+  ok(d.opts.rules === 'polychess' && D({ rules: 'classic', c960: 'same', fog: true }).opts.rules === 'polychess' && !D({ c960: 'same' }).opts.c960 && !D({ fog: true }).opts.fog,
+     'Dobles: siempre reglas de Polychess, sin 960 ni niebla');
+  ok([0, 1, 2, 3].every(q => E.allLegal(d, q).length === 20), 'Dobles: 20 jugadas iniciales para cada uno (piezas compartidas)');
+  ok(!E.canMove(d, at(d, 7, 4), 2) && E.canMove(d, at(d, 7, 4), 0) && !E.canMove(d, at(d, 7, 3), 0) && E.canMove(d, at(d, 6, 0), 2) && !E.canMove(d, at(d, 1, 0), 0),
+     'Dobles: cada uno mueve su rey y las piezas compartidas; no el rey del compañero ni las del rival');
+  const order = []; for (let i = 0; i < 8; i++) { order.push(d.turn); d = E.applyMove(d, E.allLegal(d, d.turn).find(m => m.dbl || true), 'Q'); }
+  ok(order.join('') === '01230123', 'Dobles: turnos Blanco 1, Negro 1, Blanco 2, Negro 2');
+  // Blanco 2 mueve un peón del equipo; la jugada queda a su nombre
+  d = D(); d = dp(d, 6, 4, 4, 4); d = dp(d, 1, 4, 3, 4);
+  d = dp(d, 6, 3, 4, 3);
+  ok(d.stats[2].moves === 1 && d.stats[0].moves === 1 && d.log.some(l => l.startsWith('Blanco 2:')) && at(d, 4, 3).p === 0, 'Dobles: el compañero mueve piezas compartidas, que siguen siendo del equipo');
+  // al paso: solo en la jugada siguiente del otro equipo
+  let e = D(); e.board = e.board.map(() => null);
+  const pe = (r, c, p, t) => { e.board[r * 8 + c] = { p, t, m: true }; };
+  pe(7, 4, 0, 'K'); pe(7, 3, 2, 'K'); pe(0, 4, 1, 'K'); pe(0, 3, 3, 'K'); e.board[6 * 8 + 2] = { p: 0, t: 'P', m: false }; pe(4, 3, 1, 'P'); e.turn = 0;
+  e = dp(e, 6, 2, 4, 2);
+  ok(E.legalMoves(e, 4, 3).some(m => m.ep), 'Dobles: Negro 1 puede capturar al paso enseguida');
+  e = dp(e, 0, 4, 0, 5); e = dp(e, 7, 4, 7, 5);
+  ok(e.turn === 3 && !E.legalMoves(e, 4, 3).some(m => m.ep), 'Dobles: Negro 2, una jugada después, ya no');
+  // enroques: los dos reyes, hacia cualquier lado, sin atravesarse
+  let k = D(); k.board = k.board.map(() => null);
+  const pk = (r, c, p, t, m = false) => { k.board[r * 8 + c] = { p, t, m }; };
+  pk(7, 4, 0, 'K'); pk(7, 3, 2, 'K'); pk(7, 0, 0, 'R'); pk(7, 7, 0, 'R'); pk(0, 4, 1, 'K', true); pk(0, 3, 3, 'K', true); k.turn = 0;
+  const cas = (s, r, c) => E.legalMoves(s, r, c).filter(m => m.castle);
+  ok(cas(k, 7, 4).length === 1 && cas(k, 7, 4)[0].tc === 6, 'Dobles: el rey de e1 enroca corto; largo no, porque atravesaría al rey de d1');
+  k.turn = 2;
+  ok(cas(k, 7, 3).length === 1 && cas(k, 7, 3)[0].tc === 1, 'Dobles: el rey de d1 enroca largo (d1→b1); corto no, porque atravesaría al rey de e1');
+  let k2 = dp(k, 7, 3, 7, 1);
+  ok(at(k2, 7, 1).t === 'K' && at(k2, 7, 1).p === 2 && at(k2, 7, 2).t === 'R' && at(k2, 7, 2).p === 0 && !at(k2, 7, 0), 'Dobles: enroque largo del rey de d1: rey a b1 y torre a c1');
+  k.board[7 * 8 + 3] = null; k.board[6 * 8 + 3] = { p: 2, t: 'K', m: true }; k.turn = 0; // el rey de d se fue: el de e ya puede enrocar largo
+  ok(cas(k, 7, 4).map(m => m.tc).sort().join() === '2,6', 'Dobles: sin el otro rey en el camino, el de e1 enroca a los dos lados');
+  // Normal: cae Blanco 1 → Blanco 2 sigue con todas las piezas y juega todos los turnos blancos
+  let n = D(); n.board = n.board.map(() => null);
+  const pn = (r, c, p, t) => { n.board[r * 8 + c] = { p, t, m: true }; };
+  pn(7, 4, 0, 'K'); pn(6, 0, 0, 'P'); pn(7, 7, 0, 'R'); pn(5, 1, 2, 'K'); pn(0, 3, 3, 'K'); pn(3, 4, 1, 'R'); pn(0, 7, 1, 'K'); n.turn = 1;
+  n = dp(n, 3, 4, 7, 4);
+  ok(!n.alive[0] && !E.isOver(n) && at(n, 6, 0).p === 2 && at(n, 7, 7).p === 2 && n.turn === 2, 'Dobles Normal: cae Blanco 1; sus piezas pasan a Blanco 2, que juega');
+  const seq = []; for (let i = 0; i < 6 && !E.isOver(n); i++) { seq.push(n.turn); const ms = E.allLegal(n, n.turn).filter(m => !m.cap); n = E.applyMove(n, ms[0], 'Q'); }
+  ok(seq.join('') === '232123', 'Dobles Normal: los turnos siguen alternando equipos (Blanco 2 juega todos los blancos)');
+  // Muerte súbita: el primer rey caído termina
+  let m = D({ teamRule: 'subita' }); m.board = m.board.map(() => null);
+  const pm = (r, c, p, t) => { m.board[r * 8 + c] = { p, t, m: true }; };
+  pm(7, 4, 0, 'K'); pm(7, 0, 2, 'K'); pm(0, 3, 3, 'K'); pm(0, 7, 1, 'K'); pm(0, 0, 0, 'R'); m.turn = 0;
+  m = dp(m, 0, 0, 0, 3);
+  ok(E.isOver(m) && m.winTeam === 0 && m.stats[0].kingsTaken === 1, 'Dobles Muerte súbita: comer el primer rey gana');
+  // Normal hasta que caen los dos reyes de un equipo
+  let r2 = D(); r2 = E.resign(r2, 1); ok(!E.isOver(r2) && r2.board.filter(x => x && x.p === 3).length === 15, 'Dobles: Negro 1 se rinde; Negro 2 queda con las 15 piezas (su rey y las compartidas)');
+  r2 = E.resign(r2, 3); ok(E.isOver(r2) && r2.winTeam === 0, 'Dobles: se rinde también Negro 2 → gana el equipo blanco');
+  // partidas al azar
+  let sdd = 77; const rd = () => (sdd = (sdd * 16807) % 2147483647) / 2147483647;
+  let fin = 0, plies = 0, cs = 0, both = 0;
+  for (const rule of ['normal', 'subita']) for (let g = 0; g < 20; g++) {
+    let st = D({ teamRule: rule });
+    for (let ply = 0; ply < 1500 && !E.isOver(st); ply++) {
+      const ms = E.allLegal(st, st.turn);
+      if (!ms.length) throw new Error('dobles: jugador activo sin jugadas');
+      if (ms.some(x => { const pc = at(st, x.fr, x.fc); return !E.canMove(st, pc, st.turn); })) throw new Error('dobles: jugada con pieza ajena');
+      const kc = ms.filter(x => x.cap && at(st, x.tr, x.tc) && at(st, x.tr, x.tc).t === 'K'), caps = ms.filter(x => x.cap), cas2 = ms.filter(x => x.castle);
+      const mv = kc[0] || (cas2.length && rd() < .5 ? cas2[0] : caps.length && rd() < .6 ? caps[Math.floor(rd() * caps.length)] : ms[Math.floor(rd() * ms.length)]);
+      if (mv.castle) cs++;
+      const prevTeam = st.teams[st.turn];
+      st = E.applyMove(st, mv, 'Q'); plies++;
+      if (!E.isOver(st) && st.teams[st.turn] === prevTeam && st.alive.filter((a, q) => a && st.teams[q] !== prevTeam).length) throw new Error('dobles: el mismo equipo jugó dos veces seguidas');
+      if (!E.isOver(st) && st.board.some(x => x && !st.alive[x.p] && x.t !== 'K')) throw new Error('dobles: quedaron piezas compartidas grises');
+    }
+    if (E.isOver(st)) { fin++; if (st.alive.filter(a => !a).length >= 2) both++; }
+  }
+  ok(fin >= 38, `Dobles: 40 partidas al azar (Normal y Muerte súbita): ${fin} terminadas, ${plies} jugadas, ${cs} enroques, ${both} con dos o más reyes caídos`);
+}
 console.log(fails ? `\n${fails} FALLAS` : '\nTodo OK');
 process.exit(fails ? 1 : 0);

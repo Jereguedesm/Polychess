@@ -2,7 +2,7 @@
 // El Durable Object es la autoridad de la partida: valida cada jugada con el mismo motor que el navegador
 // (server/src/engine.js, copiado de index.html) y le manda a cada dispositivo solo lo que puede ver.
 // Usa la API de hibernación de WebSockets: mientras nadie mueve, la sala no consume cómputo.
-const SERVER_VERSION = '8.8'; // se informa en /health para saber qué versión está desplegada
+const SERVER_VERSION = '8.9'; // se informa en /health para saber qué versión está desplegada
 import { DurableObject } from 'cloudflare:workers';
 import E from './engine.js';
 
@@ -63,11 +63,11 @@ export class Room extends DurableObject {
   seatsOf(token) { return [0, 1, 2, 3].filter(q => this.room.seats[q] && this.room.seats[q].token === token); }
   teamOf(token) { // equipo para el chat: solo con la partida empezada y en 2 contra 2
     const r = this.room;
-    if (!r.started || !r.state || !r.state.teams) return null;
+    if (!r.started || !r.state || !r.state.teams || r.state.shared) return null; // en Dobles no hay chat de equipo
     const s = this.seatsOf(token);
     return s.length ? r.state.teams[s[0]] : null;
   }
-  fogTeam(token) { const s = this.seatsOf(token); return s.length ? E.TEAM_OF[s[0]] : -1; }
+  fogTeam(token) { const s = this.seatsOf(token); return s.length ? (this.room.state ? E.teamOf(this.room.state, s[0]) : E.TEAM_OF[s[0]]) : -1; }
   visibleChat(token) {
     const t = this.teamOf(token);
     return this.room.chat.filter(m => m.scope === 'all' || (m.scope === 'team' && t !== null && t === m.team));
@@ -123,11 +123,12 @@ export class Room extends DurableObject {
           opts: { variant, teamRule: o.teamRule === 'subita' || o.teamRule === 'bughouse' ? 'subita' : 'normal', showCheck: o.showCheck !== false,
                   allowPass: !!o.allowPass, passLimit: Number.isInteger(o.passLimit) && o.passLimit >= 1 && o.passLimit <= 10 ? o.passLimit : 3,
                   fog: variant === 'teams' && !!o.fog, c960: o.c960 === 'same' || o.c960 === 'mixed' ? o.c960 : null,
-                  layout: ['duo', 'tri', 'circ2', 'circ3', 'circ4'].includes(o.layout) ? o.layout : variant === 'teams' && o.layout === 'codo' ? 'codo' : 'cross',
+                  layout: ['duo', 'tri', 'circ2', 'circ3', 'circ4', 'dobles'].includes(o.layout) ? o.layout : variant === 'teams' && o.layout === 'codo' ? 'codo' : 'cross',
                   rules: o.rules === 'classic' ? 'classic' : 'polychess',
                   // reloj: de 15 s a 3 h, incremento de 0 a 60 s; sin reloj = null
                   clock: o.clock && +o.clock.base >= 15000 && +o.clock.base <= 3 * 3600 * 1000 ? { base: Math.round(+o.clock.base), inc: Math.min(60000, Math.max(0, Math.round(+o.clock.inc || 0))) } : null } };
         if (['duo', 'tri', 'circ2', 'circ3', 'circ4'].includes(this.room.opts.layout)) { this.room.opts.variant = 'ffa'; this.room.opts.fog = false; }
+        if (this.room.opts.layout === 'dobles') Object.assign(this.room.opts, { variant: 'teams', fog: false, c960: null, rules: 'polychess' }); // Dobles: solo Polychess
         if (/^circ/.test(this.room.opts.layout)) this.room.opts.rules = 'polychess'; // formatos raros: siempre Polychess (Jere)
         await this.ctx.storage.setAlarm(Date.now() + ROOM_TTL_MS);
       } else if (!this.room) { this.send(ws, { type: 'nosuch' }); return; }
@@ -163,6 +164,14 @@ export class Room extends DurableObject {
       r.chat.push({ name: a.name, q: s.length ? s[0] : -1, text, scope, team: scope === 'team' ? this.teamOf(token) : null });
       if (r.chat.length > MAX_CHAT) r.chat.splice(0, r.chat.length - MAX_CHAT);
       changed = true;
+    } else if (msg.type === 'mark') { // Dobles: una marca de clic derecho va solo al compañero; no se guarda ni se reenvía a nadie más
+      const st = r.state, mine = this.seatsOf(token);
+      if (!r.started || !st || !st.shared || !mine.length || !['a', 'c'].includes(msg.kind) || !['g', 'r', 'b', 'y'].includes(msg.col) ||
+          !/^\d{1,2}(>\d{1,2})?$/.test(String(msg.key))) return;
+      const q = mine[0], mate = E.partner(q, st), mt = r.seats[mate] && r.seats[mate].token;
+      if (!mt || mt === token) return;
+      for (const w of this.sockets()) if (this.att(w).token === mt) this.send(w, { type: 'mark', kind: msg.kind, key: String(msg.key), col: msg.col, from: q });
+      return;
     } else if (msg.type === 'start' && !r.started && token === r.admin) {
       if (this.seatList().some(q => !r.seats[q])) { err('Faltan jugadores.'); return; }
       r.started = true; r.state = this.newState(); r.init = r.state; r.acts = []; r.turnStart = Date.now(); changed = true;
@@ -178,7 +187,9 @@ export class Room extends DurableObject {
       } else if (msg.type === 'move' && msg.mv) {
         if (!owns(st.turn)) { err('No es tu turno.'); return; }
         const { fr, fc, tr, tc } = msg.mv;
-        const mv = E.legalMoves(st, fr, fc).find(m => m.tr === tr && m.tc === tc);
+        // la pieza tiene que ser de quien tiene el turno (o compartida, en Dobles)
+        const W = E.geo(st).W, pc = Number.isInteger(fr) && Number.isInteger(fc) ? st.board[fr * W + fc] : null;
+        const mv = E.canMove(st, pc, st.turn) && E.legalMoves(st, fr, fc).find(m => m.tr === tr && m.tc === tc);
         if (!mv) { err('Jugada no válida.'); this.send(ws, this.snapshot(token)); return; }
         const promo = ['Q', 'R', 'B', 'N'].includes(msg.promo) ? msg.promo : 'Q';
         r.state = E.chargeClock(E.applyMove(st, mv, mv.promo ? promo : null), st.turn, used); changed = true;

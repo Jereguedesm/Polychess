@@ -32,7 +32,7 @@ let sent = 0; // mensajes entrantes al servidor (los que cobra Cloudflare a raz�
   const tag = Math.random().toString(36).slice(2, 6); // tokens únicos por corrida
   const h = await (await fetch(BASE + '/health')).json();
   ok(h.ok === true, `el servidor responde /health (versión ${h.version || 'anterior a la 8.1'})`);
-  ok(h.version === '8.8', 'el servidor desplegado tiene la última versión del código (8.8); si falla, Cloudflare no tomó el último cambio del repositorio');
+  ok(h.version === '8.9', 'el servidor desplegado tiene la última versión del código (8.9); si falla, Cloudflare no tomó el último cambio del repositorio');
   ok((await fetch(BASE + '/ws/AB')).status === 426, 'sin WebSocket responde 426');
 
   // Sala inexistente
@@ -155,6 +155,42 @@ let sent = 0; // mensajes entrantes al servidor (los que cobra Cloudflare a raz�
   { const f = R[0].lastState.state; ok(f.teamRule === 'subita' && (f.winTeam === null || f.alive.filter(x => !x).length === 1),
       'codo a codo Muerte súbita: la partida termina con el primer rey caído'); }
   for (const c of R) c.ws.close();
+  // ---------- Dobles (v8.9): 2 contra 2 en 8×8 con piezas compartidas ----------
+  const DN = await fullGame('Dobles Normal', { variant: 'teams', teamRule: 'normal', layout: 'dobles', c960: 'same', rules: 'classic' }, 23);
+  { const f = DN[0].lastState.state; ok(f.layout === 'dobles' && f.shared && f.opts.rules === 'polychess' && !f.opts.c960 && DN[0].lastState.layout === 'dobles',
+      'Dobles: la sala usa el 8×8 con piezas compartidas, solo Polychess y sin 960 aunque se pidan'); }
+  for (const c of DN) c.ws.close();
+  const DS = await fullGame('Dobles Muerte súbita', { variant: 'teams', teamRule: 'subita', layout: 'dobles' }, 29);
+  { const f = DS[0].lastState.state; ok(f.winTeam === null || f.alive.filter(x => !x).length === 1, 'Dobles Muerte súbita: termina con el primer rey caído'); }
+  for (const c of DS) c.ws.close();
+  { // de quién es cada pieza y marcas compartidas con el compañero
+    const CD = code(), P = [];
+    for (let q = 0; q < 4; q++) P.push(await client(CD, 'dm' + q + tag, 'M' + q));
+    P[0].send({ type: 'create', token: 'dm0' + tag, name: 'M0', colors: ['blanco', 'negro', 'blanco', 'negro'], names: ['Blanco', 'Negro', 'Blanco', 'Negro'], opts: { variant: 'teams', layout: 'dobles' } });
+    await P[0].wait(m => m.type === 'lobby');
+    for (let q = 1; q < 4; q++) P[q].send({ type: 'hello', token: 'dm' + q + tag, name: 'M' + q });
+    await until(() => P.every(c => c.last && c.last.type === 'lobby'));
+    P.forEach((c, q) => c.send({ type: 'claim', seat: q })); await until(() => [0, 1, 2, 3].every(q => P[0].last.seats[q]));
+    P[0].send({ type: 'start' }); await until(() => P.every(c => c.lastState));
+    ok(P[0].lastState.state.names.join() === 'Blanco 1,Negro 1,Blanco 2,Negro 2' && !P[0].lastState.state.board.some(x => x && x.t === 'Q'), 'Dobles en línea: nombres numerados y sin damas');
+    P[0].clear();
+    P[0].send({ type: 'move', mv: { fr: 1, fc: 4, tr: 3, tc: 4 }, promo: 'Q' }); // un peón negro en el turno de Blanco 1
+    ok(!!await P[0].wait(m => m.type === 'error'), 'el servidor rechaza mover una pieza del rival en tu turno');
+    await settle(); ok(P[1].lastState.state.moveNo === 0, 'y no la aplica');
+    P[0].send({ type: 'move', mv: { fr: 6, fc: 4, tr: 4, tc: 4 }, promo: 'Q' }); await until(() => P[1].lastState.state.moveNo === 1);
+    P[1].send({ type: 'move', mv: { fr: 1, fc: 4, tr: 3, tc: 4 }, promo: 'Q' }); await until(() => P[2].lastState.state.moveNo === 2);
+    P[2].send({ type: 'move', mv: { fr: 7, fc: 4, tr: 6, tc: 4 }, promo: 'Q' }); // Blanco 2 intenta mover el rey de Blanco 1
+    ok(!!await P[2].wait(m => m.type === 'error'), 'Dobles: el servidor rechaza que el compañero mueva tu rey');
+    P[2].send({ type: 'move', mv: { fr: 7, fc: 6, tr: 5, tc: 5 }, promo: 'Q' }); await until(() => P[3].lastState.state.moveNo === 3);
+    ok(P[3].lastState.state.board[5 * 8 + 5].p === 0 && P[3].lastState.state.turn === 3, 'Dobles: el compañero sí mueve las piezas del equipo');
+    P.forEach(c => c.clear());
+    P[0].send({ type: 'mark', kind: 'a', key: '52>36', col: 'g' });
+    ok(!!await P[2].wait(m => m.type === 'mark' && m.key === '52>36' && m.kind === 'a' && m.from === 0), 'Dobles: la flecha de Blanco 1 le llega a su compañero');
+    await settle(); ok(!P[1].msgs.some(m => m.type === 'mark') && !P[3].msgs.some(m => m.type === 'mark') && !P[0].msgs.some(m => m.type === 'mark'), 'Dobles: la flecha no le llega a la otra pareja');
+    P[3].send({ type: 'chat', text: 'secreto', scope: 'team' });
+    ok(!!await P[3].wait(m => m.type === 'error'), 'Dobles: sin chat de equipo');
+    for (const c of P) c.ws.close();
+  }
   const S = await fullGame('1 contra 1 con reglas clásicas', { variant: 'ffa', layout: 'duo', rules: 'classic' }, 17);
   ok(S[0].lastState.rules === 'classic' && S[0].lastState.state.opts.rules === 'classic', '1 contra 1: la sala informa las reglas clásicas');
   for (const c of S) c.ws.close();

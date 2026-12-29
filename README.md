@@ -42,6 +42,7 @@ El inicio ofrece tres partidas rápidas (todos contra todos, 2 contra 2 Normal y
   - **Muerte súbita:** se juega hasta que caiga el primer rey; su equipo pierde.
   - Las tablas (dos pases seguidos, triple repetición, 30 jugadas, acuerdo) son empate para los dos equipos.
   - **Niebla de guerra** (opcional, solo en línea): cada equipo ve sus piezas y las casillas a las que pueden moverse o atacar; lo que descubre el compañero también lo ve uno. Cada dispositivo recibe solo lo que puede ver, así que no se puede espiar. Sin aviso de rey atacado.
+- **2 contra 2 en 8×8 (Dobles):** el tablero y las piezas de siempre, pero cada pareja comparte un ejército y se turna para mover (Blanco 1, Negro 1, Blanco 2, Negro 2). En lugar de la dama hay un segundo rey: el de e es del primero de la pareja y el de d, del segundo; las demás piezas las mueve cualquiera de los dos. Los dos reyes enrocan hacia cualquier lado con la regla de siempre, sin atravesarse. Solo reglas de Polychess, sin 960 ni niebla. Normal: si cae un rey, su compañero sigue con todas las piezas; Muerte súbita: gana quien hace caer el primero. En línea, las flechas y círculos de clic derecho los ve también el compañero, durante 3 segundos; no hay chat de equipo.
 - **2 contra 2 codo a codo:** tablero rectangular de 16×14, como dos tableros lado a lado y más largos. Una pareja abajo y la otra arriba, cada ejército frente a su rival directo (dama frente a dama). Con los colores por defecto, Blanco (abajo a la izquierda) y Rojo (abajo a la derecha) contra Negro (arriba a la izquierda) y Azul (arriba a la derecha). Turnos 1-2-2-1: abajo a la izquierda, arriba a la derecha, arriba a la izquierda, abajo a la derecha. Cualquier pieza captura a cualquiera de los dos rivales, nunca al compañero. Victoria con la regla Normal o con Muerte súbita, como en el 2 contra 2 cruzado. El peón corona en el fondo de enfrente. La vista solo gira 180°.
 
 ## Reglas: clásicas o de Polychess
@@ -123,6 +124,7 @@ Las reglas configurables están al principio del bloque `Engine` en `index.html`
 - v8.7: partidas por tiempo (ritmos de lichess y personalizado) en el dispositivo, contra Stockfish y en línea.
 - v8.7.1: cabezas de flecha un 12 % más chicas.
 - v8.8: 2 contra 2 (cruzado y codo a codo) con regla Normal (se juega hasta que caigan los dos de un equipo) o Muerte súbita (termina con el primer rey); salen Refuerzo y Bughouse.
+- v8.9: modo Dobles (2 contra 2 en 8×8 con piezas compartidas y dos reyes por bando); el servidor comprueba de quién es cada pieza.
 
 ## Decisiones
 

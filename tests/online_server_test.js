@@ -145,7 +145,8 @@ function openWindow(name) {
   ok(A5.$('btnUndo').classList.contains('hidden') && !A5.$('btnUndoAsk').classList.contains('hidden'), 'en línea: sin Deshacer directo; aparece Pedir deshacer');
   A5.click(A5.$('btnUndoAsk'));
   ok(await until(() => !B5.$('undoBox').classList.contains('hidden') && !B5.$('btnUndoYes').classList.contains('hidden') && /pide deshacer.*\(\d+ s\)/.test(B5.$('undoText').textContent)), `el pedido llega al rival con cuenta regresiva: "${B5.$('undoText').textContent}"`);
-  ok(/Esperando respuesta/.test(A5.$('undoText').textContent) && A5.$('btnUndoYes').classList.contains('hidden') && A5.$('btnUndoAsk').classList.contains('hidden'), 'quien lo pidió ve que espera respuesta, sin botones para contestarse');
+  // (con espera: el estado le puede llegar a quien pidió un poco después que al rival; antes fallaba de vez en cuando)
+  ok(await until(() => /Esperando respuesta/.test(A5.$('undoText').textContent) && A5.$('btnUndoYes').classList.contains('hidden') && A5.$('btnUndoAsk').classList.contains('hidden')), 'quien lo pidió ve que espera respuesta, sin botones para contestarse');
   B5.click(B5.$('btnUndoYes'));
   ok(await until(() => A5.pc().state.moveNo === 0 && B5.pc().state.moveNo === 0 && A5.$('undoBox').classList.contains('hidden')), 'si el rival acepta, la jugada se deshace en los dos dispositivos');
   A5.click(s8(A5, 6, 4)); A5.click(s8(A5, 4, 4));
@@ -201,6 +202,42 @@ function openWindow(name) {
     ok([A7, B7, C7].every(P => P.$('chatScope').classList.contains('hidden')), 'sin equipos no aparece el selector de chat (una sola opción)');
     ok([A7, B7, C7].every(P => P.errors.length === 0), 'sin errores de JavaScript en la sala circular');
     [A7, B7, C7].forEach(P => P.close()); }
+  { // Dobles (v8.9): 2 contra 2 en 8×8 con piezas compartidas; las marcas de clic derecho las ve el compañero 3 segundos
+    const [A8, B8, C8, D8] = ['A8', 'B8', 'C8', 'D8'].map(openWindow);
+    A8.click(A8.$('btnWizard')); A8.click(A8.$('mode4')); A8.click(A8.d.querySelector('#teamMenu [data-t="dobles"]'));
+    A8.click(A8.$('btnWizOnline')); A8.$('nameInput').value = 'Ana'; A8.click(A8.$('btnCreate'));
+    ok(await until(() => A8.visible('lobby') && A8.$('lobbyVariant').textContent.includes('Dobles')), 'sala de Dobles creada');
+    const code8 = A8.$('lobbyCode').textContent;
+    for (const P of [B8, C8, D8]) { P.click(P.$('btnOnline')); P.$('codeInput').value = code8; P.click(P.$('btnJoin')); }
+    ok(await until(() => [B8, C8, D8].every(P => P.visible('lobby'))), 'Dobles: los otros tres entran');
+    ok(B8.$('seats').textContent.includes('rey de d1') && B8.$('seats').textContent.includes('rey de e8'), 'Dobles: los lugares dicen de quién es cada rey');
+    for (const [P, q] of [[A8, 0], [B8, 1], [C8, 2], [D8, 3]]) { P.click(P.d.querySelector(`.seatbtn[data-q="${q}"][data-a="claim"]`)); await until(() => P.pc().net.seats[q]); }
+    await until(() => !A8.$('btnLobbyStart').disabled); A8.click(A8.$('btnLobbyStart'));
+    ok(await until(() => [A8, B8, C8, D8].every(P => P.visible('game') && P.d.querySelectorAll('#board .sq').length === 64)), 'Dobles: la partida empieza en los cuatro, en 8×8');
+    const ang8 = P => P.$('board').style.transform;
+    ok(ang8(A8).includes('rotate(0deg)') && ang8(C8).includes('rotate(0deg)') && ang8(B8).includes('rotate(180deg)') && ang8(D8).includes('rotate(180deg)'), 'Dobles: cada pareja ve su ejército abajo');
+    ok([A8, B8, C8, D8].every(P => P.$('chatScope').classList.contains('hidden')), 'Dobles: sin chat de equipo (no aparece el selector)');
+    // flecha con clic derecho real en la ventana de Ana (Blanco 1): e2→e4
+    const sqs = A8.d.querySelectorAll('#board .sq');
+    A8.d.elementFromPoint = (x, y) => sqs[y * 8 + x];
+    const bd = A8.$('board'), pe = (type, x, y) => bd.dispatchEvent(new A8.w.MouseEvent(type, { bubbles: true, button: 2, clientX: x, clientY: y }));
+    pe('pointerdown', 4, 6); pe('pointerup', 4, 4);
+    ok(A8.d.querySelectorAll('#annot line').length === 1, 'Dobles: Ana ve su flecha');
+    ok(await until(() => C8.d.querySelectorAll('#annot line').length === 1), 'Dobles: la flecha le llega a su compañero');
+    await tick(300);
+    ok(B8.d.querySelectorAll('#annot line').length === 0 && D8.d.querySelectorAll('#annot line').length === 0, 'Dobles: la otra pareja no la ve');
+    ok(await until(() => C8.d.querySelectorAll('#annot line').length === 0, 4500), 'Dobles: en la pantalla del compañero se borra sola a los 3 segundos');
+    ok(A8.d.querySelectorAll('#annot line').length === 1, 'Dobles: la propia queda hasta un clic izquierdo o una jugada, como siempre');
+    // turnos: Blanco 1, Negro 1, Blanco 2 (con una pieza compartida)
+    const s8 = (P, r, c) => P.d.querySelectorAll('#board .sq')[r * 8 + c];
+    A8.click(s8(A8, 6, 4)); A8.click(s8(A8, 4, 4));
+    ok(await until(() => B8.pc().state.moveNo === 1 && B8.pc().state.turn === 1), 'Dobles: juega Blanco 1 y le toca a Negro 1');
+    B8.click(s8(B8, 1, 4)); B8.click(s8(B8, 3, 4));
+    ok(await until(() => C8.pc().state.moveNo === 2 && C8.pc().state.turn === 2), 'Dobles: le toca a Blanco 2');
+    C8.click(s8(C8, 7, 6)); C8.click(s8(C8, 5, 5));
+    ok(await until(() => A8.pc().state.moveNo === 3 && A8.pc().state.board[5 * 8 + 5] && A8.pc().state.board[5 * 8 + 5].p === 0 && A8.pc().state.turn === 3), 'Dobles: Blanco 2 mueve el caballo del equipo y todos lo ven');
+    ok([A8, B8, C8, D8].every(P => P.errors.length === 0), 'sin errores de JavaScript en Dobles ' + JSON.stringify([A8, B8, C8, D8].map(P => P.errors)));
+    [A8, B8, C8, D8].forEach(P => P.close()); }
   console.log(fails ? `\n${fails} FALLAS` : '\nTodo OK');
   process.exit(fails ? 1 : 0);
 })().catch(e => { console.error(e); process.exit(1); });
