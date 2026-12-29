@@ -13,6 +13,23 @@ Cada entrada: fecha, qué se decidió, quién lo decidió y por qué. "Jere" = d
 - **Servidor en Cloudflare Workers + Durable Objects** (Jere aprobó Cloudflare el 2026-12-28; la propuesta es del 2026-12-28): reemplaza la conexión directa entre dispositivos (P2P), que falló en la prueba real del 2026-12-27.
 - **Criterio de terminado del servidor** (acordado el 2026-12-28): 4 dispositivos en redes distintas juegan una partida completa.
 
+## 2026-12-29 (v8.6: flechas, círculos y premove)
+
+- **Flechas y círculos con clic derecho**, como en lichess (Jere: "Todavía no se puede hacer anotaciones con click derecho como en lichess o ches.com. Deberían borrarse con un click izquierdo o al mover").
+  - Arrastrar con el botón derecho dibuja una flecha; un clic derecho, un círculo.
+  - Colores (por defecto, como lichess): verde sin teclas; rojo con Shift o Ctrl; azul con Alt; amarillo con Shift y Alt.
+  - Repetir la misma marca la borra. Todas se borran con un clic izquierdo en el tablero o cuando alguien juega.
+  - Funcionan en todos los tableros, porque se dibujan sobre el centro de cada casilla, y giran con el tablero.
+  - En teléfono no hay clic derecho; queda para más adelante.
+- **Premove** (Jere: "Tampoco hay... opción de premove").
+  - Fuera de turno se elige pieza y destino; quedan marcados en naranja.
+  - Cuando llega el turno, se juega solo si sigue siendo legal; si corona, corona dama.
+  - Uno por jugador (por defecto, como lichess). Se cancela con clic derecho o con un clic en otra casilla.
+  - Destinos posibles: los de ahora más los que se abren si se van las piezas rivales.
+  - Solo cuando la otra parte no juega en el mismo dispositivo: en línea o contra Stockfish. En una partida local con todos en el dispositivo no tiene sentido.
+  - Por ahora con dos clics, no arrastrando.
+- **Pruebas**: tests/tablero_chromium_test.js usa un mouse real en Chromium. Hace marcas con Shift y Alt, borra con clic izquierdo y al jugar, y prueba el premove contra Stockfish, que se juega solo y se cancela con clic derecho. 14 comprobaciones OK. online_test.js pasa de "fuera de turno no se puede seleccionar" a "fuera de turno queda como premove".
+
 ## 2026-12-29 (v8.5: panel, apertura, pedir deshacer, carteles y Más opciones)
 
 Pedidos de Jere del 29/12 (16:18 a 16:22). Plan por versiones (por defecto): v8.5 panel y menús; v8.6 flechas, círculos y premove; v8.7 reloj. Terminado para cada una: pruebas automáticas al día (incluida la de pantallas en Chromium) y la versión publicada; después, la prueba de Jere.

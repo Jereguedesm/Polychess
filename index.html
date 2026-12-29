@@ -200,6 +200,8 @@
   .sq.home3{box-shadow:inset 0 0 0 100px rgba(214,59,59,.10)}
   .sq.last::before{content:"";position:absolute;inset:0;background:rgba(255,230,90,.38)}
   .sq.sel::before{content:"";position:absolute;inset:0;background:rgba(90,170,255,.45)}
+  .sq.pre::before{content:"";position:absolute;inset:0;background:rgba(240,120,60,.45)}
+  #annot{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:6;overflow:visible}
   .sq.check::before{content:"";position:absolute;inset:0;
     background:radial-gradient(circle,rgba(255,40,40,.85) 0%,rgba(255,40,40,.35) 55%,transparent 75%)}
   .edge{position:absolute;z-index:1;box-shadow:0 0 0 1px rgba(0,0,0,.55);animation:pulse 1.6s ease-in-out infinite}
@@ -548,7 +550,7 @@
       <div>
         <h1 class="wordmark">Poly<span>chess</span></h1>
         <div class="sub">Ajedrez sin límites.</div>
-        <div class="appver" id="appVersion">v8.5</div>
+        <div class="appver" id="appVersion">v8.6</div>
       </div>
     </header>
     <div class="newver hidden" id="newVersion"><span id="newVersionText"></span><button class="btn primary" id="btnNewVersion">Actualizar</button></div>
@@ -2984,7 +2986,8 @@ const Engine = (() => {
     for (let r = 0; r < GEO.H; r++) for (let c = 0; c < GEO.W; c++) {
       if (!GEO.valid(r, c)) continue;
       const i = GEO.id(r, c), d = cells[i], x = state.board[i];
-      d.classList.remove('last', 'sel', 'check', 'move', 'cap');
+      d.classList.remove('last', 'sel', 'check', 'move', 'cap', 'pre');
+      if (premove && ((premove.fr === r && premove.fc === c) || (premove.tr === r && premove.tc === c))) d.classList.add('pre');
       d.classList.toggle('dragfrom', drag.moved && drag.r === r && drag.c === c);
       d.classList.toggle('fog', !!(state.vis && state.vis[i] === '0'));
       const L = state.last;
@@ -3034,6 +3037,8 @@ const Engine = (() => {
     }).join('');
     renderMoveList(state);
     renderOpening(state);
+    if (state.moveNo !== marksMove) { marksMove = state.moveNo; marks = { arrows: new Map(), circles: new Map() }; } // al jugar se borran
+    drawMarks();
     $('btnRotate').classList.toggle('on', rotateOpt);
     $('btnRotate').classList.toggle('hidden', GEO.layout === 'duo');
     $('btnRotate').setAttribute('aria-pressed', rotateOpt ? 'true' : 'false');
@@ -3114,6 +3119,12 @@ const Engine = (() => {
     const canPlay = canAct(state.turn);
     const x = state.board[GEO.id(r, c)];
     const mv = moves.find(m => m.tr === r && m.tc === c);
+    const pm = premoveSeat(state);
+    if (!canPlay && pm !== null) { // premove: se elige pieza y destino fuera de turno; se juega sola cuando llegue el turno
+      if (mv && selected) { premove = { seat: pm, fr: selected[0], fc: selected[1], tr: r, tc: c }; selected = null; moves = []; render(); return; }
+      if (x && x.p === pm && state.alive[pm] && !(selected && selected[0] === r && selected[1] === c)) { premove = null; selected = [r, c]; moves = premoveTargets(state, r, c); render(); return; }
+      premove = null; selected = null; moves = []; render(); return;
+    }
     if (mv && canPlay) {
       if (mv.promo) { askPromo(mv); return; }
       doMove(mv, null);
@@ -3125,6 +3136,79 @@ const Engine = (() => {
     } else { selected = null; moves = []; }
     render();
   }
+
+  // ----- Premove (Jere, 29/12: "Tampoco hay... opción de premove"), como en lichess: una jugada por adelantado, elegida fuera
+  // de turno; se juega sola al llegar el turno si sigue siendo legal (si corona, a dama) y se cancela con clic derecho o con
+  // un clic en otra casilla. Solo cuando la otra parte no juega en este dispositivo: en línea o contra Stockfish.
+  let premove = null;
+  function premoveSeat(st) {
+    if (!st || E.isOver(st) || (!online() && !botOf())) return null;
+    const mine = mySeats().filter(q => st.alive[q] && canAct(q));
+    return mine.length === 1 ? mine[0] : null;
+  }
+  // Destinos posibles: los de ahora más los que se abren si se van las piezas rivales (pueden moverse antes de tu turno)
+  function premoveTargets(st, r, c) {
+    const p = st.board[GEO.id(r, c)].p, empty = JSON.parse(JSON.stringify(st));
+    empty.board = empty.board.map(x => x && x.p !== p ? null : x);
+    const seen = new Set(), out = [];
+    for (const m of [...E.legalMoves(st, r, c), ...E.legalMoves(empty, r, c)]) { const k = m.tr + ',' + m.tc; if (!seen.has(k)) { seen.add(k); out.push(m); } }
+    return out;
+  }
+  function tryPremove() {
+    const pm = premove;
+    if (!pm || !state) return;
+    const st = viewOf();
+    if (E.isOver(st) || !st.alive[pm.seat]) { premove = null; render(); return; }
+    if (st.turn !== pm.seat || !canAct(pm.seat)) return;
+    premove = null;
+    const mv = E.legalMoves(st, pm.fr, pm.fc).find(m => m.tr === pm.tr && m.tc === pm.tc);
+    if (!mv) { render(); return; } // ya no es legal: se cancela
+    setTimeout(() => { if (viewOf() === st) doMove(mv, mv.promo ? 'Q' : null); }, 0);
+  }
+
+  // ----- Flechas y círculos con clic derecho (Jere, 29/12), como en lichess: arrastrar = flecha, clic = círculo; con Shift o
+  // Ctrl, rojo; con Alt, azul; con Shift y Alt, amarillo; sin teclas, verde. Repetir la misma marca la borra. Se borran todas
+  // con un clic izquierdo en el tablero o cuando se juega. En teléfono no hay clic derecho: quedan para más adelante.
+  const MARK_COLORS = { g: '#15781b', r: '#b02a2a', b: '#1a4fb0', y: '#e68f00' };
+  let marks = { arrows: new Map(), circles: new Map() }, markFrom = null, marksMove = -1;
+  const markColor = e => (e.shiftKey || e.ctrlKey) && e.altKey ? 'y' : e.shiftKey || e.ctrlKey ? 'r' : e.altKey || e.metaKey ? 'b' : 'g';
+  function clearMarks() { if (marks.arrows.size || marks.circles.size) { marks = { arrows: new Map(), circles: new Map() }; drawMarks(); } }
+  function cellCenter(i) {
+    const d = cells[i]; if (!d) return null;
+    const cx = d.dataset.cx !== undefined ? +d.dataset.cx / 100 : .5, cy = d.dataset.cy !== undefined ? +d.dataset.cy / 100 : .5;
+    return [d.offsetLeft + d.offsetWidth * cx, d.offsetTop + d.offsetHeight * cy];
+  }
+  function drawMarks() {
+    let svg = document.getElementById('annot');
+    if (!svg) { svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); svg.id = 'annot'; boardEl.appendChild(svg); }
+    else if (svg.parentNode !== boardEl) boardEl.appendChild(svg);
+    const W = boardEl.offsetWidth || 1, H = boardEl.offsetHeight || 1, k = 1000 / W;
+    const any = cells.find(Boolean), cell = (any && any.offsetWidth ? Math.min(any.offsetWidth, any.offsetHeight || any.offsetWidth) : W / 8) * k;
+    svg.setAttribute('viewBox', `0 0 1000 ${Math.round(1000 * H / W)}`);
+    let h = '<defs>' + Object.entries(MARK_COLORS).map(([n, col]) => `<marker id="ah${n}" viewBox="0 0 4 4" refX="2.05" refY="2" markerWidth="4" markerHeight="4" orient="auto"><path d="M0,0 L4,2 L0,4 z" fill="${col}"/></marker>`).join('') + '</defs>';
+    for (const [key, col] of marks.circles) { const c = cellCenter(+key); if (c) h += `<circle cx="${c[0] * k}" cy="${c[1] * k}" r="${cell * .44}" fill="none" stroke="${MARK_COLORS[col]}" stroke-width="${cell * .09}" opacity=".85"/>`; }
+    for (const [key, col] of marks.arrows) {
+      const [a, b] = key.split('>').map(Number), p = cellCenter(a), q = cellCenter(b); if (!p || !q) continue;
+      const dx = q[0] - p[0], dy = q[1] - p[1], len = Math.hypot(dx, dy) || 1, back = cell / k * .45; // la punta termina antes del centro
+      const ex = q[0] - dx / len * back, ey = q[1] - dy / len * back;
+      h += `<line x1="${p[0] * k}" y1="${p[1] * k}" x2="${ex * k}" y2="${ey * k}" stroke="${MARK_COLORS[col]}" stroke-width="${cell * .17}" stroke-linecap="round" marker-end="url(#ah${col})" opacity=".8"/>`;
+    }
+    svg.innerHTML = h;
+  }
+  function toggleMark(map, key, col) { if (map.get(key) === col) map.delete(key); else map.set(key, col); drawMarks(); }
+  boardEl.addEventListener('contextmenu', e => e.preventDefault());
+  boardEl.addEventListener('pointerdown', e => {
+    if (e.button === 2) { const at = sqAt(e.clientX, e.clientY); markFrom = at ? GEO.id(at[0], at[1]) : null; e.preventDefault();
+      if (premove || (selected && !canAct((viewOf() || {}).turn))) { premove = null; selected = null; moves = []; render(); } // clic derecho cancela el premove
+      return; }
+    if (e.button === 0 || e.button === undefined) clearMarks();
+  }, true);
+  boardEl.addEventListener('pointerup', e => {
+    if (e.button !== 2 || markFrom === null) return;
+    const at = sqAt(e.clientX, e.clientY), to = at ? GEO.id(at[0], at[1]) : null, col = markColor(e), from = markFrom; markFrom = null;
+    if (to === null) return;
+    if (to === from) toggleMark(marks.circles, String(to), col); else toggleMark(marks.arrows, from + '>' + to, col);
+  }, true);
 
   function askPromo(mv) {
     pendingPromo = mv;
@@ -3148,6 +3232,7 @@ const Engine = (() => {
     if (rotateOpt) angle = nearest(playerAngle(state.turn));
     render();
     maybeBot();
+    tryPremove();
   }
 
   function doMove(mv, promoType) {
@@ -3756,7 +3841,7 @@ const Engine = (() => {
   // Versión publicada: el navegador puede mostrar una copia vieja de la página (GitHub Pages la guarda hasta 10 minutos).
   // Al abrir el inicio se consulta version.json sin caché; si hay una más nueva se ofrece actualizar, y "Actualizar"
   // abre la página con ?v=<versión>, una dirección nueva que el navegador no tiene guardada.
-  const APP_VERSION = '8.5';
+  const APP_VERSION = '8.6';
   const newVersionUrl = (href, v) => { const u = new URL(href); u.searchParams.set('v', v); return u.toString(); }; // conserva ?sala= y ?servidor=
   async function checkVersion() {
     if (typeof fetch !== 'function' || !/^https?:$/.test(location.protocol)) return;

@@ -119,6 +119,7 @@ Las reglas configurables están al principio del bloque `Engine` en `index.html`
 - v8.3.1: Crear partida en tres columnas en PC; análisis a todo el ancho sin desplazamiento; circular de 4 completo en teléfonos de 360 px; prueba de pantallas en Chromium real (tests/pantalla_chromium_test.js).
 - v8.4: cada nivel contra Stockfish muestra su Elo aproximado (4 a 8 con la calibración del motor, 1 a 3 medidos con tools/calibrar-niveles.js).
 - v8.5: lista de jugadas "1. e4 e5"; sin carteles de turno; nombre de la apertura (datos de lichess, CC0); Pedir deshacer en línea (10 s); carteles que se cierran con clic afuera o Esc; Más opciones sin desplazamiento en PC.
+- v8.6: flechas y círculos con clic derecho (se borran con clic izquierdo o al jugar); premove en línea y contra Stockfish.
 
 ## Decisiones
 

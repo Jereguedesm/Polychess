@@ -138,8 +138,12 @@ function openWindow(name, url = 'http://localhost/?servidor=') { // ?servidor= v
   say(A, 'suerte'); await tick(40);
   ok(D.$('chatLog').textContent.includes('Ana:suerte'), 'el anfitrión también chatea');
   // Fuera de turno: B no puede seleccionar
-  B.click(B.sq(7, 1));
-  ok(!B.sq(7, 1).classList.contains('sel'), 'fuera de turno no se puede mover');
+  // (desde la v8.6, tocar una pieza propia fuera de turno la elige para un premove, que se juega recién en su turno)
+  const mv0 = B.pc().state.moveNo;
+  B.click(B.sq(7, 1)); B.click(B.sq(7, 3));
+  ok(B.pc().state.moveNo === mv0 && B.sq(7, 1).querySelector('.pc') && B.sq(7, 1).classList.contains('pre') && B.sq(7, 3).classList.contains('pre'), 'fuera de turno no se mueve: queda como premove');
+  B.click(B.sq(5, 5));
+  ok(!B.d.querySelector('#board .sq.pre'), 'un clic en otra casilla cancela el premove');
   // Jugadas
   A.move(12, 7, 10, 7); await tick(40);
   ok([B, C, D].every(P => P.sq(10, 7).querySelector('.pc') && P.pc().state.turn === 1), 'la jugada de Blanco llega a todos');
