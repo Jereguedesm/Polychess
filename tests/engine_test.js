@@ -100,7 +100,7 @@ m = find(s, 10, 2, 12, 4);
 ok(m && m.cap, 'pieza gris capturable');
 
 // 8. Sin jugadas posibles: se pasa el turno (2 contra 2: los peones del compañero bloquean y no se capturan)
-s = E.newGame(null, { variant: 'teams', teamRule: 'refuerzo' }); s.board = s.board.map(() => null); s.turn = 3;
+s = E.newGame(null, { variant: 'teams', teamRule: 'normal' }); s.board = s.board.map(() => null); s.turn = 3;
 put(s, 13, 3, 0, 'K'); put(s, 12, 3, 0, 'P'); put(s, 12, 4, 0, 'P'); put(s, 13, 4, 0, 'P');
 put(s, 11, 3, 3, 'N'); put(s, 11, 4, 3, 'N'); put(s, 11, 5, 3, 'N');
 put(s, 7, 0, 1, 'K'); put(s, 0, 7, 2, 'K'); put(s, 3, 13, 3, 'K'); put(s, 8, 12, 3, 'P');
@@ -157,60 +157,70 @@ ok(s.elimOrder[0] === 0 && E.standings(s)[0] === 4 && s.stats[3].kingsTaken === 
 
 // 13. Modo 2 contra 2
 const teamGame = rule => { const g = E.newGame(null, { variant: 'teams', teamRule: rule }); g.board = g.board.map(() => null); return g; };
-s = teamGame('refuerzo'); s.turn = 0;
+s = teamGame('normal'); s.turn = 0;
 put(s, 13, 7, 0, 'K'); put(s, 7, 0, 1, 'K'); put(s, 0, 7, 2, 'K'); put(s, 7, 13, 3, 'K');
 put(s, 10, 5, 0, 'R'); put(s, 10, 9, 3, 'N'); put(s, 5, 5, 1, 'B');
 ok(!find(s, 10, 5, 10, 9), 'no se captura al compañero');
 ok(E.legalMoves(s, 10, 5).some(m => m.tr === 5 && m.tc === 5 && m.cap), 'sí se captura al rival indirecto');
 // el compañero no da jaque: torre azul en la columna del rey blanco
-s = teamGame('refuerzo'); s.turn = 0;
+s = teamGame('normal'); s.turn = 0;
 put(s, 13, 7, 0, 'K'); put(s, 7, 0, 1, 'K'); put(s, 0, 4, 2, 'K'); put(s, 7, 13, 3, 'K'); put(s, 8, 7, 3, 'R');
 ok(!E.inCheck(s, 0), 'la torre del compañero no da jaque');
 s.board[E.id(8, 7)] = { p: 1, t: 'R', m: true };
 ok(E.inCheck(s, 0), 'el rival indirecto sí da jaque');
 
-// Refuerzo: Blanco captura el rey negro; salen Negro y Blanco; Rojo (compañero de Blanco) recibe dama y la coloca
-s = teamGame('refuerzo'); s.turn = 0;
-put(s, 0, 3, 2, 'K'); put(s, 0, 9, 0, 'R'); put(s, 13, 7, 0, 'K');
+// Reglas de equipo (v8.8). Normal: Blanco captura el rey negro; Negro cae, sus piezas quedan grises y la partida sigue
+ok(E.partner(0) === 3 && E.partner(1) === 2, 'compañeros: Blanco con Rojo, Azul con Negro');
+ok(E.newGame(null, { variant: 'teams' }).teamRule === 'normal' && E.newGame(null, { variant: 'teams', teamRule: 'bughouse' }).teamRule === 'subita' &&
+   E.newGame(null, { variant: 'teams', teamRule: 'refuerzo' }).teamRule === 'normal' && !('duels' in E.newGame(null, { variant: 'teams' })),
+   'reglas de equipo: Normal por defecto; los nombres viejos se traducen (Bughouse → Muerte súbita, Refuerzo → Normal); sin duelos');
+s = teamGame('normal'); s.turn = 0;
+put(s, 0, 3, 2, 'K'); put(s, 2, 4, 2, 'N'); put(s, 0, 9, 0, 'R'); put(s, 13, 7, 0, 'K');
 put(s, 7, 0, 1, 'K'); put(s, 9, 1, 1, 'P'); put(s, 7, 13, 3, 'K'); put(s, 5, 12, 3, 'P');
 s = play(s, 0, 9, 0, 3);
-ok(E.partner(0) === 3 && E.partner(1) === 2, 'compañeros: Blanco con Rojo, Azul con Negro');
-ok(s.duels[0].result === 0 && s.duels[0].how === 'rey capturado' && !s.alive[0] && !s.alive[2], 'Negro pierde el rey y el duelo: salen Blanco y Negro');
-ok(s.board.every(x => !x || (x.p !== 0 && x.p !== 2)), 'las piezas de ese duelo desaparecen');
-ok(s.awaitQueen === 3 && E.queenSquares(s, 3).length === 7, 'Rojo debe colocar la dama de refuerzo en su primera fila');
-const s2 = E.placeQueen(s, 4, 13);
-ok(s2 && s2.board[E.id(4, 13)].t === 'Q' && s2.board[E.id(4, 13)].p === 3 && s2.awaitQueen === null, 'dama de refuerzo colocada');
-ok(E.placeQueen(s, 7, 13) === null && E.placeQueen(s, 4, 12) === null, 'no se puede colocar en casilla ocupada o fuera de la primera fila');
-ok(s2.turn === 1, 'después juega Azul');
-// Negro ganó el primer duelo y Azul captura el rey rojo: gana el equipo de Azul y Negro
-s = teamGame('refuerzo'); s.duels[0].result = 2; s.alive = [false, true, false, true]; s.turn = 1;
-put(s, 7, 0, 1, 'K'); put(s, 7, 13, 3, 'K'); put(s, 7, 5, 1, 'R');
-s = play(s, 7, 5, 7, 13);
-ok(s.over && s.winTeam === 1 && s.duels[1].result === 1, 'segundo duelo ganado: gana el equipo');
-// Un duelo empatado y el otro ganado: gana el equipo que ganó
-s = teamGame('refuerzo'); s.duels[0].result = 'draw'; s.alive = [false, true, false, true]; s.turn = 1;
-put(s, 7, 0, 1, 'K'); put(s, 7, 13, 3, 'K'); put(s, 7, 5, 1, 'R');
-s = play(s, 7, 5, 7, 13);
-ok(s.over && s.winTeam === 1, 'empate en un duelo y victoria en el otro: gana ese equipo');
-// Empate 1 a 1: Negro ganó el primero y Rojo captura el rey azul
-s = teamGame('refuerzo'); s.duels[0].result = 2; s.alive = [false, true, false, true]; s.turn = 3;
-put(s, 7, 13, 3, 'K'); put(s, 7, 0, 1, 'K'); put(s, 7, 8, 3, 'R');
+ok(!s.alive[2] && s.out[2] === 'rey capturado' && !E.isOver(s) && s.turn === 1, 'Normal: Negro cae y la partida sigue con su compañero Azul');
+ok(s.board[E.id(2, 4)] && s.board[E.id(2, 4)].p === 2, 'las piezas del que cayó quedan en el tablero (grises)');
+ok(E.allLegal(s, 2).length === 0 && E.legalMoves(s, 2, 4).length === 0, 'las piezas grises no se mueven');
+put(s, 4, 4, 1, 'R'); ok(!E.legalMoves(s, 4, 4).some(m => m.tr === 2 && m.tc === 4), 'Azul no captura las piezas grises de su compañero');
+put(s, 2, 8, 3, 'R');
+s.turn = 3; ok(E.legalMoves(s, 2, 8).some(m => m.tr === 2 && m.tc === 4 && m.cap), 'el otro equipo sí las captura');
+// Normal: cae el segundo del mismo equipo → gana el otro
+s = teamGame('normal'); s.alive = [true, true, false, true]; s.out[2] = 'rey capturado'; s.turn = 3;
+put(s, 7, 0, 1, 'K'); put(s, 7, 13, 3, 'K'); put(s, 7, 8, 3, 'R'); put(s, 13, 7, 0, 'K');
 s = play(s, 7, 8, 7, 0);
-ok(s.over && s.winTeam === null && s.duels[1].result === 3, 'un duelo cada uno: empate');
-
-// Bughouse: la primera captura de rey termina la partida
-s = teamGame('bughouse'); s.turn = 0;
+ok(E.isOver(s) && s.winTeam === 0 && !s.alive[1] && !s.alive[2], 'Normal: caen los dos de un equipo → gana el otro');
+// Normal: cae uno de cada equipo → sigue (dos contra... uno contra uno)
+s = teamGame('normal'); s.alive = [true, true, false, true]; s.turn = 1;
+put(s, 7, 0, 1, 'K'); put(s, 7, 13, 3, 'K'); put(s, 7, 5, 1, 'R'); put(s, 13, 7, 0, 'K');
+s = play(s, 7, 5, 7, 13);
+ok(!E.isOver(s) && !s.alive[3] && s.alive[0] && s.alive[1], 'Normal: cae uno de cada equipo → siguen los otros dos');
+// Muerte súbita: el primer rey que cae termina la partida
+s = teamGame('subita'); s.turn = 0;
 put(s, 0, 3, 2, 'K'); put(s, 0, 9, 0, 'R'); put(s, 13, 7, 0, 'K'); put(s, 7, 0, 1, 'K'); put(s, 7, 13, 3, 'K');
 s = play(s, 0, 9, 0, 3);
-ok(s.over && s.winTeam === 0 && E.isOver(s), 'bughouse: la primera captura de rey gana para el equipo');
+ok(E.isOver(s) && s.winTeam === 0 && s.alive.filter(x => !x).length === 1, 'Muerte súbita: la primera captura de rey gana para el equipo');
+// rendirse y quedarse sin tiempo cuentan como caer
+let rs = E.resign(E.newGame(null, { variant: 'teams', teamRule: 'normal' }), 1);
+ok(!rs.alive[1] && !E.isOver(rs) && rs.out[1] === 'abandono', 'Normal: quien se rinde cae y su compañero sigue');
+rs = E.resign(rs, 2); ok(E.isOver(rs) && rs.winTeam === 0, 'Normal: si se rinde también el compañero, gana el otro equipo');
+rs = E.resign(E.newGame(null, { variant: 'teams', teamRule: 'subita' }), 0); ok(E.isOver(rs) && rs.winTeam === 1, 'Muerte súbita: rendirse termina la partida');
+let fl = E.newGame(null, { variant: 'teams', teamRule: 'subita', clock: { base: 60000, inc: 0 } }); fl = E.flag(fl, 3);
+ok(E.isOver(fl) && fl.winTeam === 1 && fl.out[3] === 'tiempo', 'Muerte súbita: quedarse sin tiempo termina la partida');
+fl = E.flag(E.newGame(null, { variant: 'teams', teamRule: 'normal', clock: { base: 60000, inc: 0 } }), 3);
+ok(!E.isOver(fl) && !fl.alive[3], 'Normal: quien se queda sin tiempo cae y su compañero sigue');
+// clásicas: jaque mate = cae; ahogado = pasa el turno (no cae)
+s = E.newGame(null, { variant: 'teams', teamRule: 'normal', rules: 'classic' }); s.board = s.board.map(() => null); s.turn = 3;
+put(s, 13, 3, 0, 'K'); put(s, 11, 4, 1, 'Q'); put(s, 7, 0, 1, 'K'); put(s, 0, 7, 2, 'K'); put(s, 7, 13, 3, 'K');
+ok(E.allLegal(s, 0).length === 0 && !E.inCheck(s, 0), 'escena: Blanco ahogado por la dama azul');
+s = play(s, 7, 13, 6, 13); // juega Rojo; le toca a Blanco, que no tiene jugadas
+ok(s.alive[0] && s.turn === 1 && !E.isOver(s) && s.log.some(l => l.includes('no tiene jugadas y pasa')), 'clásicas en equipo: el ahogado no elimina, pasa el turno');
 
 // Partidas al azar en modo equipos
-for (const rule of ['refuerzo', 'bughouse']) {
-  let ends = 0, queens = 0;
+for (const rule of ['normal', 'subita']) {
+  let ends = 0, one = 0, two = 0;
   for (let g = 0; g < 15; g++) {
     s = E.newGame(null, { variant: 'teams', teamRule: rule });
     for (let k = 0; k < 1500 && !E.isOver(s); k++) {
-      if (s.awaitQueen !== null) { const sqs = E.queenSquares(s, s.awaitQueen); s = E.placeQueen(s, sqs[0][0], sqs[0][1]); continue; }
       const ms = E.allLegal(s, s.turn);
       if (!ms.length) throw new Error('equipo: jugador activo sin jugadas');
       const caps = ms.filter(x => x.cap);
@@ -219,11 +229,13 @@ for (const rule of ['refuerzo', 'bughouse']) {
       const t = s.board[E.id(mv.tr, mv.tc)];
       if (t && E.TEAM_OF[t.p] === E.TEAM_OF[s.turn]) throw new Error('captura de compañero');
       s = E.applyMove(s, mv, 'Q');
+      if (!E.isOver(s) && rule === 'subita' && s.alive.some(x => !x)) throw new Error('súbita: cayó un rey y la partida siguió');
+      if (!E.isOver(s) && [0, 1].some(tm => [0, 1, 2, 3].filter(q => E.TEAM_OF[q] === tm).every(q => !s.alive[q]))) throw new Error('normal: un equipo sin jugadores y la partida siguió');
     }
-    if (E.isOver(s)) ends++;
-    if (s.duels.some(d => d.result !== null)) queens += s.log.some(l => l.includes('dama de refuerzo')) ? 1 : 0;
+    if (E.isOver(s)) { ends++; const down = s.alive.filter(x => !x).length; if (down === 1) one++; if (down >= 2) two++; }
+    if (E.isOver(s) && s.winTeam !== null && [0, 1, 2, 3].filter(q => E.TEAM_OF[q] === s.winTeam).every(q => !s.alive[q])) throw new Error('ganó un equipo sin jugadores');
   }
-  ok(true, `15 partidas al azar en modo ${rule} sin errores (${ends} terminadas, ${queens} con dama de refuerzo)`);
+  ok(ends >= 13, `15 partidas al azar con la regla ${rule}: ${ends} terminadas (${one} con un rey caído, ${two} con dos o más)`);
 }
 
 // 14. Pasar el turno (opción)
@@ -248,12 +260,12 @@ ok(E.isOver(s) && s.winner === null, 'dos pases seguidos de dos jugadores: empat
 s = E.newGame(null, { allowPass: true, passLimit: 3 });
 s = E.passTurn(s); s = play(s, 7, 1, 7, 3); s = E.passTurn(s); s = play(s, 7, 12, 7, 10);
 ok(!E.isOver(s) && s.turn === 0 && !E.canPass(s, 0) && E.passTurn(s) === null, 'una jugada en medio corta la racha; nunca dos pases seguidos del mismo jugador');
-// 2 contra 2: con un duelo ganado, si la otra ronda queda trabada gana ese equipo (duelo restante empatado)
-s = E.newGame(null, { variant: 'teams', allowPass: true, passLimit: 0 }); s.board = s.board.map(() => null);
-s.duels[0].result = 0; s.alive = [false, true, false, true]; s.turn = 1;
-put(s, 7, 0, 1, 'K'); put(s, 7, 13, 3, 'K');
+// 2 contra 2: dos pases seguidos = empate general, aunque un equipo tenga más jugadores en pie
+s = E.newGame(null, { variant: 'teams', teamRule: 'normal', allowPass: true, passLimit: 0 }); s.board = s.board.map(() => null);
+s.alive = [true, true, false, true]; s.turn = 0;
+put(s, 13, 7, 0, 'K'); put(s, 7, 0, 1, 'K'); put(s, 7, 13, 3, 'K');
 s = E.passTurn(s); s = E.passTurn(s);
-ok(E.isOver(s) && s.duels[1].result === 'draw' && s.winTeam === 0, '2 contra 2: dos pases seguidos empatan el duelo restante, gana el equipo con un duelo');
+ok(E.isOver(s) && s.winTeam === null, '2 contra 2: dos pases seguidos = empate, aunque un equipo tenga un jugador menos');
 // Aviso de rey atacado guardado como opción
 ok(E.newGame(null, { showCheck: false }).opts.showCheck === false && E.newGame().opts.showCheck === true, 'opción de aviso de rey atacado');
 
@@ -351,12 +363,12 @@ ok(true, `${games} partidas aleatorias, ${plies} jugadas, ${ends} terminadas con
 {
   const g = E.geo('codo');
   ok(g.W === 16 && g.H === 14 && g.valid(0, 0) && g.valid(13, 15) && !g.valid(14, 0) && !g.valid(0, 16), 'tablero codo a codo de 16×14 sin casillas recortadas');
-  let c = E.newGame(null, { layout: 'codo', variant: 'teams', teamRule: 'refuerzo' });
+  let c = E.newGame(null, { layout: 'codo', variant: 'teams', teamRule: 'normal' });
   ok(c.layout === 'codo' && c.board.length === 224 && c.board.filter(Boolean).length === 64, 'codo a codo: 64 piezas en 224 casillas');
   const AT = (s, r, cc) => s.board[r * 16 + cc];
   ok(AT(c, 13, 3).t === 'Q' && AT(c, 13, 4).t === 'K' && AT(c, 13, 3).p === 0 && AT(c, 13, 11).t === 'Q' && AT(c, 13, 11).p === 3, 'abajo: dos ejércitos lado a lado (izquierda y derecha)');
   ok(AT(c, 0, 3).t === 'Q' && AT(c, 0, 3).p === 2 && AT(c, 0, 11).t === 'Q' && AT(c, 0, 11).p === 1, 'arriba: dama frente a dama en cada mitad');
-  ok(c.teams.join() === '0,1,1,0' && c.duels.map(d => d.a + '-' + d.b).join() === '0-2,1-3', 'equipos abajo contra arriba; cada uno con su rival enfrente');
+  ok(c.teams.join() === '0,1,1,0', 'equipos abajo contra arriba');
   ok([0, 1, 2, 3].every(p => E.allLegal(c, p).length === 20), '20 jugadas iniciales por jugador');
   const F = (s, fr, fc, tr, tc) => E.legalMoves(s, fr, fc).find(m => m.tr === tr && m.tc === tc);
   const P = (s, fr, fc, tr, tc) => { const m = F(s, fr, fc, tr, tc); if (!m) throw new Error(`codo ilegal ${fr},${fc}->${tr},${tc}`); return E.applyMove(s, m, 'Q'); };
@@ -366,7 +378,7 @@ ok(true, `${games} partidas aleatorias, ${plies} jugadas, ${ends} terminadas con
   c = P(c, 12, 11, 10, 11); ok(c.turn === 0, 'y vuelve abajo-izquierda');
   ok(E.legalMoves(c, 13, 5).some(m => m.tr === 8 && m.tc === 0), 'los alfiles tienen recorrido (5 casillas en diagonal tras abrir el peón)');
   // captura a cualquier rival, nunca al compañero
-  let k = E.newGame(null, { layout: 'codo', variant: 'teams', teamRule: 'refuerzo' }); k.board = k.board.map(() => null);
+  let k = E.newGame(null, { layout: 'codo', variant: 'teams', teamRule: 'normal' }); k.board = k.board.map(() => null);
   const put2 = (r, cc, p, t) => { k.board[r * 16 + cc] = { p, t, m: true }; };
   put2(13, 0, 0, 'K'); put2(0, 15, 1, 'K'); put2(0, 0, 2, 'K'); put2(13, 15, 3, 'K');
   put2(7, 7, 0, 'R'); put2(7, 12, 1, 'N'); put2(7, 2, 2, 'B'); put2(3, 7, 3, 'P'); k.turn = 0;
@@ -389,9 +401,8 @@ ok(true, `${games} partidas aleatorias, ${plies} jugadas, ${ends} terminadas con
   let sd = 21; const rnd = () => (sd = (sd * 16807) % 2147483647) / 2147483647;
   let done = 0, castled = 0, plies2 = 0;
   for (let gi = 0; gi < 30; gi++) {
-    let st = E.newGame(null, { layout: 'codo', variant: 'teams', teamRule: gi % 2 ? 'bughouse' : 'refuerzo', c960: gi % 3 === 0 ? 'mixed' : null, rand: rnd });
+    let st = E.newGame(null, { layout: 'codo', variant: 'teams', teamRule: gi % 2 ? 'subita' : 'normal', c960: gi % 3 === 0 ? 'mixed' : null, rand: rnd });
     for (let ply = 0; ply < 800 && !E.isOver(st); ply++) {
-      if (st.awaitQueen !== null && st.awaitQueen !== undefined) { const [r, cc] = E.queenSquares(st, st.awaitQueen)[0]; st = E.placeQueen(st, r, cc); continue; }
       const ms = E.allLegal(st, st.turn);
       if (!ms.length) throw new Error('jugador activo sin jugadas (codo)');
       const kc = ms.filter(m => m.cap && st.board[m.tr * 16 + m.tc] && st.board[m.tr * 16 + m.tc].t === 'K');
@@ -404,7 +415,7 @@ ok(true, `${games} partidas aleatorias, ${plies} jugadas, ${ends} terminadas con
     }
     if (E.isOver(st)) done++;
   }
-  ok(done >= 27, `30 partidas aleatorias de codo a codo (Refuerzo, Bughouse y 960): ${done} terminadas, ${plies2} jugadas, ${castled} enroques`);
+  ok(done >= 27, `30 partidas aleatorias de codo a codo (Normal, Muerte súbita y 960): ${done} terminadas, ${plies2} jugadas, ${castled} enroques`);
   ok(E.newGame().board.length === 196 && E.allLegal(E.newGame(), 0).length === 20, 'la cruz sigue igual después de jugar en codo a codo');
 }
 
@@ -479,8 +490,8 @@ ok(true, `${games} partidas aleatorias, ${plies} jugadas, ${ends} terminadas con
     g = E.resign(g, 1); ok(E.isOver(g) && g.winner === 3, 'cuando queda uno solo, gana');
     let d = E.newGame(['Blanco', 'Negro'], { layout: 'duo', rules: 'classic' }); d = E.resign(d, 0);
     ok(E.isOver(d) && d.winner === 2, '1 contra 1: rendirse da la victoria al rival');
-    let t = E.newGame(null, { variant: 'teams', teamRule: 'refuerzo', layout: 'codo' }); t = E.resign(t, 1);
-    ok(t.duels.find(x => x.a === 1 || x.b === 1).result === 3, '2 contra 2: quien se rinde pierde su duelo');
+    let t = E.newGame(null, { variant: 'teams', teamRule: 'normal', layout: 'codo' }); t = E.resign(t, 1);
+    ok(!t.alive[1] && !E.isOver(t), 'codo a codo: quien se rinde cae y la partida sigue');
     let f = E.newGame(null, {}); f = E.offerDraw(f, 0);
     ok(f.drawOffer && f.drawOffer.by === 0 && E.drawNeeded(f).join() === '1,2,3', 'oferta de tablas: la tienen que aceptar los otros tres en juego');
     f = E.answerDraw(f, 1, true); f = E.answerDraw(f, 2, true); ok(!E.isOver(f), 'con dos de tres aceptaciones todavía no hay tablas');
@@ -488,12 +499,12 @@ ok(true, `${games} partidas aleatorias, ${plies} jugadas, ${ends} terminadas con
     f = E.answerDraw(f, 3, true); ok(E.isOver(f) && f.drawReason === 'acuerdo entre los jugadores', 'con todos de acuerdo: tablas');
     let r = E.offerDraw(E.newGame(null, {}), 1); r = E.answerDraw(r, 0, false); ok(!r.drawOffer && !E.isOver(r), 'un rechazo anula la oferta');
     let m = E.offerDraw(E.newGame(null, {}), 2); m = E.applyMove(m, E.allLegal(m, m.turn)[0]); ok(!m.drawOffer, 'la oferta se cae con la próxima jugada');
-    let tt = E.newGame(null, { variant: 'teams', teamRule: 'bughouse' }); tt = E.offerDraw(tt, 0); for (const q of [1, 2, 3]) tt = E.answerDraw(tt, q, true);
+    let tt = E.newGame(null, { variant: 'teams', teamRule: 'subita' }); tt = E.offerDraw(tt, 0); for (const q of [1, 2, 3]) tt = E.answerDraw(tt, q, true);
     ok(E.isOver(tt) && tt.winTeam === null, '2 contra 2: tablas de común acuerdo = empate general'); }
   // Tablas en todos los modos (pedido de Jere del 28/12): triple repetición y 50 jugadas de cada uno
   {
     const knightDance = (st, rounds) => { // cada jugador saca un caballo y lo vuelve a poner, `rounds` veces
-      for (let k = 0; k < rounds && !E.isOver(st); k++) for (const back of [false, true]) for (const q of st.players) {
+      for (let k = 0; k < rounds && !E.isOver(st); k++) for (const back of [false, true]) for (const q of st.players.filter(x => st.alive[x])) {
         if (E.isOver(st)) return st;
         const p = st.turn; const ms = E.allLegal(st, p).filter(m => st.board[E.geo(st).id(m.fr, m.fc)].t === 'N');
         const mv = back ? ms.find(m => st.knightHome && m.tr === st.knightHome[p][0] && m.tc === st.knightHome[p][1]) : ms[0];
@@ -506,16 +517,16 @@ ok(true, `${games} partidas aleatorias, ${plies} jugadas, ${ends} terminadas con
     ok(!E.isOver(r4), 'todos contra todos: la posición inicial repetida 2 veces todavía no es tablas');
     r4 = knightDance(r4, 1);
     ok(E.isOver(r4) && r4.drawReason === 'triple repetición' && r4.winner === null, 'todos contra todos (4): triple repetición = tablas');
-    const rc = knightDance(E.newGame(null, { variant: 'teams', teamRule: 'refuerzo', layout: 'codo' }), 2);
-    ok(E.isOver(rc) && rc.winTeam === null && rc.drawReason === 'triple repetición' && rc.duels.every(d => d.result === 'draw'), 'codo a codo: triple repetición = empate general, duelos empatados');
-    const rx = knightDance(E.newGame(null, { variant: 'teams', teamRule: 'bughouse', rules: 'classic' }), 2);
+    const rc = knightDance(E.newGame(null, { variant: 'teams', teamRule: 'normal', layout: 'codo' }), 2);
+    ok(E.isOver(rc) && rc.winTeam === null && rc.drawReason === 'triple repetición', 'codo a codo: triple repetición = empate general');
+    const rx = knightDance(E.newGame(null, { variant: 'teams', teamRule: 'subita', rules: 'classic' }), 2);
     ok(E.isOver(rx) && rx.drawReason === 'triple repetición', '2 contra 2 cruzado con reglas clásicas: triple repetición');
     const rp = knightDance(E.newGame(null, { layout: 'duo' }), 2);
     ok(E.isOver(rp) && rp.drawReason === 'triple repetición', '1 contra 1 con reglas de Polychess: triple repetición');
-    // si un equipo ya ganó su duelo, las tablas en el otro le dan la partida
-    let tw = E.newGame(null, { variant: 'teams', teamRule: 'refuerzo', layout: 'codo' });
-    tw.duels[0].result = 0; tw.reps = {}; tw = knightDance(tw, 3);
-    ok(E.isOver(tw) && tw.winTeam === E.TEAM_OF[0] && !tw.drawReason, 'equipos: un duelo ganado y el otro en tablas por repetición = gana ese equipo');
+    // Normal con un jugador caído: la repetición sigue siendo empate para los dos equipos
+    let tw = E.newGame(null, { variant: 'teams', teamRule: 'normal', layout: 'codo' });
+    tw = E.resign(tw, 2); tw.reps = {}; tw = knightDance(tw, 3);
+    ok(E.isOver(tw) && tw.winTeam === null && tw.drawReason === 'triple repetición', 'equipos: con un caído, la triple repetición = empate general');
     // 30 jugadas de cada uno: 120 turnos con 4 en juego, 90 con 3
     let f4 = E.newGame(null, {}); f4.halfmove = 118;
     f4 = knightDance(f4, 0); const m1 = E.allLegal(f4, f4.turn).find(m => f4.board[E.geo(f4).id(m.fr, m.fc)].t === 'N'); f4 = E.applyMove(f4, m1);
@@ -545,7 +556,6 @@ ok(true, `${games} partidas aleatorias, ${plies} jugadas, ${ends} terminadas con
     for (let gi = 0; gi < n; gi++) {
       let st = E.newGame(null, { ...opts, c960: gi % 3 === 0 ? 'same' : null, rand: rnd });
       for (let ply = 0; ply < 3000 && !E.isOver(st); ply++) {
-        if (st.awaitQueen !== null && st.awaitQueen !== undefined) { const [r, c] = E.queenSquares(st, st.awaitQueen)[0]; st = E.placeQueen(st, r, c); continue; }
         const ms = E.allLegal(st, st.turn);
         if (!ms.length) throw new Error('jugador activo sin jugadas: ' + JSON.stringify(opts));
         const caps = ms.filter(x => x.cap);
@@ -558,7 +568,7 @@ ok(true, `${games} partidas aleatorias, ${plies} jugadas, ${ends} terminadas con
         }
       }
       if (E.isOver(st)) { fin++; if (st.winner === null && !st.teams) draws++; }
-      elim += st.players.filter(q => !st.alive[q]).length + (st.duels || []).filter(x => x.result !== null).length;
+      elim += st.players.filter(q => !st.alive[q]).length ;
     }
     return { fin, draws, plies3, elim };
   };
@@ -568,8 +578,8 @@ ok(true, `${games} partidas aleatorias, ${plies} jugadas, ${ends} terminadas con
   ok(p2.fin === 30, `30 partidas aleatorias de 2 jugadores con reglas de Polychess terminan (${p2.plies3} jugadas)`);
   const c4 = play({ rules: 'classic' }, 15);
   ok(c4.elim > 0 && c4.fin === 15, `15 partidas aleatorias de 4 jugadores con reglas clásicas terminan todas (${c4.plies3} jugadas, ${c4.elim} eliminados por mate o ahogado)`);
-  const t4 = play({ rules: 'classic', variant: 'teams', teamRule: 'refuerzo', layout: 'codo' }, 10);
-  ok(t4.elim > 0 && t4.fin === 10, `10 partidas de codo a codo con reglas clásicas terminan todas (${t4.plies3} jugadas, ${t4.elim} duelos resueltos)`);
+  const t4 = play({ rules: 'classic', variant: 'teams', teamRule: 'normal', layout: 'codo' }, 10);
+  ok(t4.elim > 0 && t4.fin === 10, `10 partidas de codo a codo con reglas clásicas terminan todas (${t4.plies3} jugadas, ${t4.elim} reyes caídos)`);
   const pp4 = play({ allowPass: true, passLimit: 3 }, 10);
   ok(pp4.fin === 10, `10 partidas aleatorias de 4 jugadores con reglas de Polychess y pases terminan (${pp4.plies3} jugadas)`);
 }

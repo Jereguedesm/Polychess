@@ -34,15 +34,15 @@ Si no conecta, la pantalla de juego en línea tiene un **Diagnóstico de conexi�
 
 ## Modos de juego
 
-El inicio ofrece tres partidas rápidas (todos contra todos, 2 contra 2 Refuerzo y 2 contra 2 Bughouse), cada una para jugar en este dispositivo o en línea, con posición clásica y opciones por defecto. Para todo lo demás está el asistente paso a paso: 1) cantidad de jugadores, 2) distribución de equipos, 3) modo y detalles (regla de equipo, posición inicial, niebla, aviso de rey atacado y pases), 4) ejércitos (colores y estilos) y 5) jugar en este dispositivo o crear la sala en línea.
+El inicio ofrece tres partidas rápidas (todos contra todos, 2 contra 2 Normal y 2 contra 2 Muerte súbita), cada una para jugar en este dispositivo o en línea, con posición clásica y opciones por defecto. Para todo lo demás está el asistente paso a paso: 1) cantidad de jugadores, 2) distribución de equipos, 3) modo y detalles (regla de equipo, posición inicial, niebla, aviso de rey atacado y pases), 4) ejércitos (colores y estilos) y 5) jugar en este dispositivo o crear la sala en línea.
 
 - **Todos contra todos:** cada uno juega solo; gana el último rey en pie.
-- **2 contra 2 (Refuerzo o Bughouse):** abajo y derecha contra izquierda y arriba (con los colores por defecto, Blanco y Rojo contra Azul y Negro), para que cada equipo tenga a uno que abre su duelo y a otro que responde; el orden de turnos queda equipo 1, 2, 2, 1. Cada uno tiene a su rival enfrente y a su compañero al costado, así que hay dos duelos cruzados. No se captura al compañero; al rival del otro duelo se lo puede capturar, dar jaque y bloquear. Quien pierde el rey pierde su duelo. Dos variantes, a elección de quien crea la partida o la sala:
-  - **Refuerzo:** al terminar un duelo salen sus dos ejércitos y el compañero del ganador recibe una dama, que coloca en una casilla libre de su primera fila. El otro duelo sigue uno contra uno.
-  - **Bughouse:** la primera captura de un rey gana la partida para el equipo.
-  - Gana el equipo que gane más duelos; un duelo para cada uno es empate.
+- **2 contra 2 (Normal o Muerte súbita):** abajo y derecha contra izquierda y arriba (con los colores por defecto, Blanco y Rojo contra Azul y Negro), para que cada equipo tenga a uno que abre su duelo y a otro que responde; el orden de turnos queda equipo 1, 2, 2, 1. Cada uno tiene a su rival enfrente y a su compañero al costado. No se captura al compañero; al otro rival se lo puede capturar, dar jaque y bloquear. Quien pierde el rey, se rinde o se queda sin tiempo cae. Dos reglas, a elección de quien crea la partida o la sala:
+  - **Normal:** las piezas del que cae quedan grises, inmóviles y capturables por el otro equipo, y su compañero sigue solo. Se juega hasta que caigan los dos de un mismo equipo.
+  - **Muerte súbita:** se juega hasta que caiga el primer rey; su equipo pierde.
+  - Las tablas (dos pases seguidos, triple repetición, 30 jugadas, acuerdo) son empate para los dos equipos.
   - **Niebla de guerra** (opcional, solo en línea): cada equipo ve sus piezas y las casillas a las que pueden moverse o atacar; lo que descubre el compañero también lo ve uno. Cada dispositivo recibe solo lo que puede ver, así que no se puede espiar. Sin aviso de rey atacado.
-- **2 contra 2 codo a codo:** tablero rectangular de 16×14, como dos tableros lado a lado y más largos. Una pareja abajo y la otra arriba, cada ejército frente a su rival directo (dama frente a dama). Con los colores por defecto, Blanco (abajo a la izquierda) y Rojo (abajo a la derecha) contra Negro (arriba a la izquierda) y Azul (arriba a la derecha). Turnos 1-2-2-1: abajo a la izquierda, arriba a la derecha, arriba a la izquierda, abajo a la derecha. Cualquier pieza captura a cualquiera de los dos rivales, nunca al compañero. Victoria con las reglas de Refuerzo o Bughouse, como en el 2 contra 2 cruzado. El peón corona en el fondo de enfrente. La vista solo gira 180°.
+- **2 contra 2 codo a codo:** tablero rectangular de 16×14, como dos tableros lado a lado y más largos. Una pareja abajo y la otra arriba, cada ejército frente a su rival directo (dama frente a dama). Con los colores por defecto, Blanco (abajo a la izquierda) y Rojo (abajo a la derecha) contra Negro (arriba a la izquierda) y Azul (arriba a la derecha). Turnos 1-2-2-1: abajo a la izquierda, arriba a la derecha, arriba a la izquierda, abajo a la derecha. Cualquier pieza captura a cualquiera de los dos rivales, nunca al compañero. Victoria con la regla Normal o con Muerte súbita, como en el 2 contra 2 cruzado. El peón corona en el fondo de enfrente. La vista solo gira 180°.
 
 ## Reglas: clásicas o de Polychess
 
@@ -122,6 +122,7 @@ Las reglas configurables están al principio del bloque `Engine` en `index.html`
 - v8.6: flechas y círculos con clic derecho (se borran con clic izquierdo o al jugar); premove en línea y contra Stockfish.
 - v8.7: partidas por tiempo (ritmos de lichess y personalizado) en el dispositivo, contra Stockfish y en línea.
 - v8.7.1: cabezas de flecha un 12 % más chicas.
+- v8.8: 2 contra 2 (cruzado y codo a codo) con regla Normal (se juega hasta que caigan los dos de un equipo) o Muerte súbita (termina con el primer rey); salen Refuerzo y Bughouse.
 
 ## Decisiones
 

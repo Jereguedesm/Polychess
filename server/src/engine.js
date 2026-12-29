@@ -106,12 +106,9 @@ const Engine = (() => {
   // Enroque estando en jaque: true = permitido, siempre que el rey no pase por una casilla atacada
   // ni llegue a una atacada (regla de Polychess). false = como en el ajedrez de dos.
   const CASTLE_IN_CHECK = true;
-  // Modo 2 contra 2: equipo de cada posición y los dos duelos. Abajo y derecha contra izquierda y arriba, así
+  // Modo 2 contra 2: equipo de cada posición. Abajo y derecha contra izquierda y arriba, así
   // cada equipo tiene a uno que abre su duelo y a otro que responde (orden de turnos: equipo 1, 2, 2, 1).
   const TEAM_OF = [0, 1, 1, 0];
-  const DUELS = [[0, 2], [1, 3]];
-  // Si con la regla de refuerzo cada equipo gana un duelo: 'draw' = empate (decisión abierta).
-  const SPLIT_RESULT = 'draw';
   // Captura del rey (regla de Polychess): no hay restricción de jaque. Se puede dejar el propio rey atacado y se
   // pierde cuando lo capturan. Quien no tiene ninguna jugada pasa el turno. false = jaque y mate clásicos.
   const KING_CAPTURE = true;
@@ -162,7 +159,7 @@ const Engine = (() => {
     ['K', 'Q', 'R', 'R', 'B', 'B', 'N', 'N'].sort().join() === o.slice().sort().join() &&
     o.indexOf('B') % 2 !== o.lastIndexOf('B') % 2 && o.indexOf('R') < o.indexOf('K') && o.indexOf('K') < o.lastIndexOf('R');
 
-  // opts: { variant: 'ffa' | 'teams', teamRule: 'refuerzo' | 'bughouse', c960: null | 'same' | 'mixed', setup: [4 órdenes] }
+  // opts: { variant: 'ffa' | 'teams', teamRule: 'normal' | 'subita', c960: null | 'same' | 'mixed', setup: [4 órdenes] }
   function newGame(names, opts) {
     opts = opts || {};
     use(LAYOUTS[opts.layout] ? opts.layout : 'cross');
@@ -188,9 +185,10 @@ const Engine = (() => {
              names: (names || PLAYERS.map(x => x.name)).slice(), stats: blankStats(), elimOrder: [],
              variant: opts.variant === 'teams' ? 'teams' : 'ffa', halfmove: 0, reps: null,
              teams: opts.variant === 'teams' ? TEAM_OF.slice() : null,
-             teamRule: opts.variant === 'teams' ? (opts.teamRule === 'bughouse' ? 'bughouse' : 'refuerzo') : null,
-             duels: opts.variant === 'teams' ? DUELS.map(([a, b]) => ({ a, b, result: null })) : null,
-             awaitQueen: null, over: false, winTeam: null,
+             // 2 contra 2 (v8.8, Jere 29/12): "normal" (se juega hasta que caigan los dos de un equipo) o "subita" (muerte
+             // súbita: termina con el primer rey). Los pedidos con los nombres viejos se traducen: Bughouse → súbita, Refuerzo → normal.
+             teamRule: opts.variant === 'teams' ? (opts.teamRule === 'subita' || opts.teamRule === 'bughouse' ? 'subita' : 'normal') : null,
+             over: false, winTeam: null,
              opts: { fog: opts.variant === 'teams' && !!opts.fog,
                      showCheck: opts.rules === 'classic' || (opts.showCheck !== false && !(opts.variant === 'teams' && opts.fog)), allowPass: !!opts.allowPass,
                      passLimit: Number.isInteger(opts.passLimit) && opts.passLimit >= 0 ? opts.passLimit : 3, c960,
@@ -549,71 +547,25 @@ const Engine = (() => {
   // ----- Modo 2 contra 2 -----
   const partner = q => [0, 1, 2, 3].find(x => x !== q && TEAM_OF[x] === TEAM_OF[q]);
   const isOver = state => state.winner !== null || !!state.over;
-  function removeArmy(state, q) {
-    for (let i = 0; i < G.size; i++) if (state.board[i] && state.board[i].p === q) state.board[i] = null;
-    state.alive[q] = false; state.ep[q] = null;
-  }
-  // Termina el duelo de "loser". how: 'jaque mate' | 'rey capturado' | 'ahogado'.
-  function resolveDuel(state, loser, how) {
-    const duel = state.duels.find(d => d.a === loser || d.b === loser);
-    if (!duel || duel.result !== null) return;
-    const w = duel.a === loser ? duel.b : duel.a;
-    const draw = how === 'ahogado';
-    duel.result = draw ? 'draw' : w;
-    duel.how = how;
-    addLog(state, draw ? `Duelo ${nm(state, duel.a)}–${nm(state, duel.b)}: empate por ahogado.`
-                        : `${nm(state, w)} gana su duelo contra ${nm(state, loser)} (${how}).`);
-    state.out[loser] = draw ? 'duelo empatado (ahogado)' : `perdió el duelo (${how})`;
-    state.out[w] = draw ? 'duelo empatado (ahogado)' : 'ganó su duelo';
-    (state.elimOrder = state.elimOrder || []).push(loser, w);
-    if (state.teamRule === 'bughouse' && !draw) {
-      state.over = true; state.winTeam = TEAM_OF[w];
-      addLog(state, `Gana el equipo de ${nm(state, w)} y ${nm(state, partner(w))}.`);
-      return;
+  // Reglas de equipo (v8.8): quien pierde el rey (o se rinde, o se queda sin tiempo) queda eliminado y sus piezas quedan
+  // grises, inmóviles y capturables por el otro equipo, como en todos contra todos. Normal: gana el equipo que deja sin
+  // jugadores al otro. Muerte súbita: gana el equipo que hace caer el primer rey.
+  function teamOut(state, q, how) {
+    if (!state.alive[q]) return;
+    eliminate(state, q, how);
+    const other = 1 - TEAM_OF[q];
+    if (state.teamRule === 'subita' || !state.alive[partner(q)]) {
+      state.over = true; state.winTeam = other;
+      const tm = [0, 1, 2, 3].filter(x => TEAM_OF[x] === other);
+      addLog(state, `Gana el equipo de ${nm(state, tm[0])} y ${nm(state, tm[1])}.`);
     }
-    removeArmy(state, loser); removeArmy(state, w);
-    const m = partner(w);
-    if (!draw && state.teamRule === 'refuerzo' && state.alive[m] && queenSquares(state, m).length) {
-      state.awaitQueen = m;
-      addLog(state, `${nm(state, m)} recibe una dama de refuerzo.`);
-    }
-    if (state.duels.every(d => d.result !== null)) finishTeams(state);
-  }
-  function finishTeams(state) {
-    const wins = [0, 0];
-    state.duels.forEach(d => { if (d.result !== 'draw' && d.result !== null) wins[TEAM_OF[d.result]]++; });
-    state.over = true;
-    if (wins[0] !== wins[1]) state.winTeam = wins[0] > wins[1] ? 0 : 1;
-    else state.winTeam = null; // SPLIT_RESULT === 'draw'
-    const tm = [0, 1, 2, 3].filter(q => TEAM_OF[q] === state.winTeam);
-    addLog(state, state.winTeam === null ? 'Empate.' : `Gana el equipo ${nm(state, tm[0])} y ${nm(state, tm[1])}.`);
-  }
-  // Casillas libres de la primera fila donde se puede poner la dama de refuerzo.
-  function queenSquares(state, q) {
-    const out = [];
-    for (let i = 0; i < 8; i++) { const [r, c] = home(q, i, 0); if (!state.board[id(r, c)]) out.push([r, c]); }
-    return out;
-  }
-  function placeQueen(prev, r, c) {
-    if (prev.awaitQueen === null || prev.awaitQueen === undefined) return null;
-    const q = prev.awaitQueen;
-    if (!queenSquares(prev, q).some(([rr, cc]) => rr === r && cc === c)) return null;
-    const state = JSON.parse(JSON.stringify(prev));
-    state.board[id(r, c)] = { p: q, t: 'Q', m: true };
-    state.awaitQueen = null;
-    state.passStreak = 0;
-    addLog(state, `${nm(state, q)} coloca la dama de refuerzo.`);
-    state.last = { fr: r, fc: c, tr: r, tc: c };
-    advanceTurn(state);
-    return state;
   }
 
   function advanceTurn(state) {
     for (let guard = 0; guard < 12; guard++) {
-      if (isOver(state) || (state.awaitQueen !== null && state.awaitQueen !== undefined)) return;
+      if (isOver(state)) return;
       const aliveList = [0, 1, 2, 3].filter(q => state.alive[q]);
       if (!state.teams && aliveList.length <= 1) { state.winner = aliveList.length ? aliveList[0] : null; return; }
-      if (state.teams && !aliveList.length) { finishTeams(state); return; }
       let n = state.turn;
       do { n = (n + 1) % 4; } while (!state.alive[n]);
       state.turn = n;
@@ -627,20 +579,23 @@ const Engine = (() => {
         continue;
       }
       if (!state.teams && aliveList.length === 2 && !inCheck(state, n)) { drawGame(state, 'ahogado'); return; }
-      if (state.teams) resolveDuel(state, n, inCheck(state, n) ? 'jaque mate' : 'ahogado');
+      if (state.teams && !inCheck(state, n)) { // ahogado en 2 contra 2: pasa el turno (dos pases seguidos = empate)
+        addLog(state, `${nm(state, n)} no tiene jugadas y pasa.`, -1);
+        state.passStreak = (state.passStreak || 0) + 1;
+        if (state.passStreak >= Math.min(STALL_PASSES, aliveList.length)) { endStall(state); return; }
+        continue;
+      }
+      if (state.teams) teamOut(state, n, 'jaque mate');
       else eliminate(state, n, inCheck(state, n) ? 'jaque mate' : 'ahogado');
     }
   }
 
   // Pases seguidos (de dos jugadores consecutivos) que terminan la partida en empate.
-  // En 2 contra 2, los duelos que seguían quedan empatados.
+  // En 2 contra 2 es empate para los dos equipos.
   const STALL_PASSES = 2;
   function endStall(state) {
     addLog(state, 'Dos pases seguidos: la partida termina.', -1);
-    if (state.teams) {
-      state.duels.forEach(d => { if (d.result === null) { d.result = 'draw'; d.how = 'nadie movió'; } });
-      finishTeams(state);
-    } else { state.over = true; addLog(state, 'Empate.', -1); }
+    state.over = true; if (state.teams) state.winTeam = null; addLog(state, 'Empate.', -1);
   }
   const passLeft = (state, p) => {
     const o = state.opts || {};
@@ -649,7 +604,7 @@ const Engine = (() => {
   };
   // Nunca dos pases seguidos del mismo jugador: después de pasar, en su próximo turno tiene que mover.
   const canPass = (state, p) => !isOver(state) && !classic(state) && state.turn === p && state.alive[p] &&
-    (state.awaitQueen === null || state.awaitQueen === undefined) && passLeft(state, p) > 0 &&
+    passLeft(state, p) > 0 &&
     !(state.justPassed && state.justPassed[p]);
   // Pasar el turno a propósito (si quien creó la partida lo permite).
   function passTurn(prev) {
@@ -751,7 +706,7 @@ const Engine = (() => {
     }
 
     if (captured && captured.t === 'K' && state.alive[captured.p]) {
-      if (state.teams) resolveDuel(state, captured.p, 'rey capturado');
+      if (state.teams) teamOut(state, captured.p, 'rey capturado');
       else eliminate(state, captured.p, 'rey capturado');
     }
 
@@ -789,7 +744,7 @@ const Engine = (() => {
     const state = JSON.parse(JSON.stringify(prev));
     state.drawOffer = null;
     addLog(state, `${nm(state, p)} se rinde.`, -1);
-    if (state.teams) resolveDuel(state, p, 'abandono');
+    if (state.teams) teamOut(state, p, 'abandono');
     else eliminate(state, p, 'abandono');
     if (!isOver(state) && (!state.alive[state.turn] || state.turn === p)) advanceTurn(state);
     else if (!state.teams && [0, 1, 2, 3].filter(q => state.alive[q]).length <= 1) advanceTurn(state);
@@ -816,7 +771,7 @@ const Engine = (() => {
     addLog(state, `${nm(state, p)} se queda sin tiempo.`, -1);
     const others = (state.players || [0, 1, 2, 3]).filter(q => q !== p && state.alive[q]);
     if (classic(state) && others.length === 1 && lowMaterial(state, others[0])) { drawGame(state, 'sin tiempo y sin material para dar mate'); return state; }
-    if (state.teams) resolveDuel(state, p, 'tiempo');
+    if (state.teams) teamOut(state, p, 'tiempo');
     else eliminate(state, p, 'tiempo');
     if (!isOver(state) && (!state.alive[state.turn] || state.turn === p)) advanceTurn(state);
     else if (!state.teams && [0, 1, 2, 3].filter(q => state.alive[q]).length <= 1) advanceTurn(state);
@@ -870,23 +825,15 @@ const Engine = (() => {
     return { state, accepted };
   }
 
-  // Tablas del ajedrez clásico (solo 2 jugadores con reglas clásicas).
+  // Tablas (acuerdo, repetición, 30 jugadas; ahogado y material insuficiente solo de a 2 con reglas clásicas).
   function drawGame(state, reason) {
-    if (state.teams) { // 2 contra 2: los duelos sin resolver quedan empatados; si un equipo ya ganó un duelo, gana la partida
-      addLog(state, `Tablas en los duelos sin terminar: ${reason}.`, -1);
-      state.duels.forEach(d => { if (d.result === null) { d.result = 'draw'; d.how = reason; } });
-      finishTeams(state);
-      if (state.winTeam === null) state.drawReason = reason;
-      return;
-    }
-    state.over = true; state.winner = null; state.drawReason = reason;
+    state.over = true; state.winner = null; state.drawReason = reason; if (state.teams) state.winTeam = null;
     addLog(state, `Tablas: ${reason}.`, -1);
   }
   // Clave de posición para la triple repetición: piezas, a quién le toca, derechos de enroque y captura al paso posible.
-  // Incluye quién sigue en juego, los pases usados y los duelos resueltos (cambian las jugadas posibles). Se guarda como un resumen de 53 bits.
+  // Incluye quién sigue en juego y los pases usados (cambian las jugadas posibles). Se guarda como un resumen de 53 bits.
   function positionKey(state) {
-    let k = state.turn + '|' + state.alive.map(Number).join('') + '|' + (state.passesUsed || []).join('') + '|' +
-      (state.duels ? state.duels.map(d => d.result === null ? '-' : d.result).join('') : '') + '|';
+    let k = state.turn + '|' + state.alive.map(Number).join('') + '|' + (state.passesUsed || []).join('') + '|';
     for (let i = 0; i < G.size; i++) { const x = state.board[i]; if (x) k += i + x.p + x.t + ((x.t === 'K' || x.t === 'R') && !x.m ? '*' : '') + ','; }
     const ep = state.ep.map(e => e ? `${e.r}.${e.c}` : '').join('/'); // simplificación: toda captura al paso pendiente distingue la posición
     k += '|' + ep;
@@ -911,7 +858,7 @@ const Engine = (() => {
   const drawMoves = state => classic(state) && (state.players || [0, 1, 2, 3]).length === 2 ? DRAW_MOVES_CLASSIC_DUO : DRAW_MOVES;
   // Material insuficiente: solo en 2 jugadores con reglas clásicas.
   function drawRules(state) {
-    if (isOver(state) || (state.awaitQueen !== null && state.awaitQueen !== undefined)) return;
+    if (isOver(state)) return;
     if (!state.halfmove) state.reps = {}; // tras una captura o un movimiento de peón ninguna posición anterior puede repetirse
     state.reps = state.reps || {};
     const key = positionKey(state);
@@ -1086,8 +1033,8 @@ const Engine = (() => {
     },
   };
   // Cada función pública toma la geometría del estado o tablero que recibe como primer argumento.
-  const pub = { nm, fogView, visibleSquares, passTurn, canPass, passLeft, standings, isOver, placeQueen,
-    queenSquares, legalMoves, allLegal, applyMove, inCheck, kingPos, isAttacked, advanceTurn, toFen, toUci, fromUci, sanOf,
+  const pub = { nm, fogView, visibleSquares, passTurn, canPass, passLeft, standings, isOver,
+    legalMoves, allLegal, applyMove, inCheck, kingPos, isAttacked, advanceTurn, toFen, toUci, fromUci, sanOf,
     resign, offerDraw, answerDraw, drawNeeded, requestUndo, answerUndo, undoNeeded, undoLive, chargeClock, flag };
   const wrapped = {};
   for (const [k, f] of Object.entries(pub)) wrapped[k] = function (a, ...rest) { if (a && (Array.isArray(a) || a.board)) use(a); return f(a, ...rest); };

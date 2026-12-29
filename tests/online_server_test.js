@@ -28,7 +28,7 @@ function openWindow(name) {
   const [A, B, C, D] = ['A', 'B', 'C', 'D'].map(openWindow);
   A.click(A.$('btnWizard'));
   A.click(A.d.querySelector('#teamMenu [data-t="cross"]'));
-  A.click(A.d.querySelector('#variantMenu [data-m="refuerzo"]'));
+  A.click(A.d.querySelector('#variantMenu [data-m="subita"]'));
   A.click(A.d.querySelector('#variantMenu [data-s="same"]'));
   const fg = A.d.querySelector('#variantMenu .o-fog'); fg.checked = true; fg.dispatchEvent(new A.w.Event('change'));
   A.click(A.$('btnWizOnline'));
@@ -37,7 +37,7 @@ function openWindow(name) {
   const code = A.$('lobbyCode').textContent;
   ok(A.$('lobbyLink').textContent.includes('sala=' + code) && A.$('lobbyLink').textContent.includes('servidor='), 'el link para compartir lleva el servidor elegido');
   ok(!A.$('btnLobbyStart').classList.contains('hidden') && A.pc().net.isAdmin && A.pc().mode === 'guest', 'quien crea la sala la administra (botón Empezar)');
-  ok(A.$('lobbyVariant').textContent.includes('Refuerzo') && A.$('lobbyVariant').textContent.includes('niebla') && A.$('lobbyVariant').textContent.includes('960'), 'la sala muestra modo, niebla y 960');
+  ok(A.$('lobbyVariant').textContent.includes('Muerte súbita') && A.$('lobbyVariant').textContent.includes('niebla') && A.$('lobbyVariant').textContent.includes('960'), 'la sala muestra modo, niebla y 960');
   for (const [P, n] of [[B, 'Beto'], [C, 'Caro'], [D, 'Dani']]) {
     P.click(P.$('btnOnline')); P.$('nameInput').value = n; P.$('codeInput').value = code.toLowerCase(); P.click(P.$('btnJoin'));
   }

@@ -168,7 +168,7 @@ const vbtn = sel => d.querySelector('#variantMenu ' + sel);
 const tbtn = sel => d.querySelector('#teamMenu ' + sel);
 ok(tbtn('[data-t="ffa"]').classList.contains('selected') && !tbtn('[data-t="codo"]').disabled && vbtn('[data-s="clasica"]').classList.contains('selected') && !vbtn('[data-m]'), 'asistente: cada uno por su cuenta y posición clásica por defecto; codo a codo disponible; sin reglas de equipo');
 click(tbtn('[data-t="cross"]'));
-ok(tbtn('[data-t="cross"]').classList.contains('selected') && d.getElementById('teamMenu').textContent.includes('Blanco y Rojo contra Azul y Negro') && vbtn('[data-m="refuerzo"]').classList.contains('selected') && vbtn('[data-m="bughouse"]'), 'elegir 2 contra 2 muestra la explicación y las reglas Refuerzo (por defecto) y Bughouse');
+ok(tbtn('[data-t="cross"]').classList.contains('selected') && d.getElementById('teamMenu').textContent.includes('Blanco y Rojo contra Azul y Negro') && vbtn('[data-m="normal"]').classList.contains('selected') && vbtn('[data-m="subita"]') && !vbtn('[data-m="refuerzo"]'), 'elegir 2 contra 2 muestra la explicación y las reglas Refuerzo (por defecto) y Bughouse');
 const fgl = vbtn('.o-fog'); fgl.checked = true; fgl.dispatchEvent(new w.Event('change'));
 ok(d.getElementById('variantMenu').textContent.includes('solo en línea'), 'la niebla se ofrece marcada como solo en línea');
 click(d.getElementById('btnStart'));
@@ -176,19 +176,24 @@ ok(w.__polychess.state.teams && !w.__polychess.state.opts.fog, 'en este disposit
 ok([...d.querySelectorAll('#players .pl')].map(x => x.textContent.includes('eq. 1') ? 1 : 2).join('') === '1221', 'equipos en orden de turno 1, 2, 2, 1 (Blanco y Rojo contra Azul y Negro)');
 click(sq(13, 4)); // caballo blanco
 ok(sq(13, 4).classList.contains('sel'), 'se juega normalmente en 2 contra 2');
-// Dama de refuerzo: escena armada
-let tg = E.newGame(['Blanco', 'Azul', 'Negro', 'Rojo'], { variant: 'teams', teamRule: 'refuerzo' });
+// Regla Normal: escena armada. Blanco captura el rey negro: Negro cae, sus piezas quedan grises y la partida sigue
+let tg = E.newGame(['Blanco', 'Azul', 'Negro', 'Rojo'], { variant: 'teams', teamRule: 'normal' });
 tg.board = tg.board.map(() => null);
 const tput = (r, c, p, t) => { tg.board[E.id(r, c)] = { p, t, m: true }; };
-tput(0, 3, 2, 'K'); tput(0, 9, 0, 'R'); tput(13, 7, 0, 'K');
+tput(0, 3, 2, 'K'); tput(0, 9, 0, 'R'); tput(13, 7, 0, 'K'); tput(2, 4, 2, 'N');
 tput(7, 0, 1, 'K'); tput(9, 1, 1, 'P'); tput(7, 13, 3, 'K'); tput(5, 12, 3, 'P'); tg.turn = 0;
 w.localStorage.setItem('polychess_v2', JSON.stringify({ state: tg, history: [], rotate: false }));
 click(d.getElementById('btnMenu')); click(d.getElementById('btnContinue'));
 click(sq(0, 9)); click(sq(0, 3));  // Blanco captura el rey negro
-ok(d.getElementById('turnWho').textContent.includes('Rojo coloca la dama de refuerzo') && d.querySelectorAll('#board .sq.move').length === 7, 'Rojo (compañero de Blanco) coloca la dama: se marcan las casillas libres de su primera fila');
-click(sq(4, 13));
-ok(sq(4, 13).querySelector('.pc') && d.getElementById('turnWho').textContent.includes('Azul'), 'dama colocada y sigue Azul');
-ok(d.getElementById('players').textContent.includes('ganó su duelo') && d.getElementById('players').textContent.includes('perdió el duelo'), 'panel muestra resultado de duelos');
+ok(!w.__polychess.state.alive[2] && !E.isOver(w.__polychess.state) && w.__polychess.state.turn === 1, 'Normal: Negro cae y sigue Azul, su compañero');
+ok(sq(2, 4).querySelector('.pc.dead'), 'las piezas del que cayó quedan en gris');
+ok(d.getElementById('players').textContent.includes('Cayó'), 'el panel marca al que cayó');
+// Partida guardada con la regla vieja (Refuerzo): no se ofrece continuarla
+const oldSave = JSON.parse(JSON.stringify(tg)); oldSave.teamRule = 'refuerzo'; oldSave.duels = [{ a: 0, b: 2, result: null }, { a: 1, b: 3, result: null }];
+w.localStorage.setItem('polychess_v2', JSON.stringify({ state: oldSave, history: [], rotate: false }));
+click(d.getElementById('btnMenu'));
+ok(d.getElementById('btnContinue').classList.contains('hidden') && !w.localStorage.getItem('polychess_v2'), 'una partida guardada con Refuerzo o Bughouse no se ofrece para continuar');
+click(d.getElementById('btnWizard')); click(tbtn('[data-t="cross"]')); click(d.getElementById('btnStart'));
 const lines = d.querySelectorAll('.pl');
 ok(lines.length === 4, '4 jugadores en el panel');
 // 960 local
@@ -212,10 +217,10 @@ click(d.getElementById('btnMenu')); click(vbtn('[data-s="clasica"]'));
 ok(vbtn('[data-s="clasica"]').classList.contains('selected'), 'se puede volver a la posición clásica');
 // Codo a codo (local)
 click(d.getElementById('btnMenu')); click(d.getElementById('btnWizard'));
-click(tbtn('[data-t="codo"]')); click(vbtn('[data-m="bughouse"]'));
+click(tbtn('[data-t="codo"]')); click(vbtn('[data-m="subita"]'));
 ok(d.getElementById('teamMenu').textContent.includes('16×14') && d.getElementById('colorRows').textContent.includes('Abajo izquierda'), 'elegir codo a codo explica el tablero y nombra las posiciones');
 click(d.querySelector('#wizSteps [data-step="5"]'));
-ok(d.getElementById('wizSummary').textContent.includes('2 contra 2 codo a codo, Bughouse'), 'el resumen dice codo a codo');
+ok(d.getElementById('wizSummary').textContent.includes('2 contra 2 codo a codo, Muerte súbita'), 'el resumen dice codo a codo');
 click(d.getElementById('btnStart'));
 const cs = w.__polychess.state, s16 = (r, c) => d.querySelectorAll('#board .sq')[r * 16 + c];
 ok(cs.layout === 'codo' && d.querySelectorAll('#board .sq').length === 224 && d.querySelectorAll('#board .sq.void').length === 0 && d.querySelectorAll('#board .sq .pc').length === 64, 'tablero de 16×14 con 64 piezas');

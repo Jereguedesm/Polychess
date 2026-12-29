@@ -13,6 +13,18 @@ Cada entrada: fecha, qué se decidió, quién lo decidió y por qué. "Jere" = d
 - **Servidor en Cloudflare Workers + Durable Objects** (Jere aprobó Cloudflare el 2026-12-28; la propuesta es del 2026-12-28): reemplaza la conexión directa entre dispositivos (P2P), que falló en la prueba real del 2026-12-27.
 - **Criterio de terminado del servidor** (acordado el 2026-12-28): 4 dispositivos en redes distintas juegan una partida completa.
 
+## 2026-12-29 (v8.8: 2 contra 2 Normal o Muerte súbita)
+
+- **Fuera Refuerzo y Bughouse; quedan Normal y Muerte súbita** (Jere, 21:28: "Eliminá la variante de refuerzo en el modo 2v2 y quede normal o muerte súbita / Normal: si cae uno, sus piezas quedan grises. Se juega hasta que caigan los dos de un mismo equipo. / Muerte súbita: se juega hasta que caiga el primer rey."). Muerte súbita reemplaza a Bughouse con otro nombre y la misma condición de victoria.
+- **También en codo a codo** (Jere, 21:32: "Sí, también ahí").
+- **Caer = perder el rey, rendirse o quedarse sin tiempo** (por defecto): las tres cuentan igual en las dos reglas. En Normal, quien cae deja sus piezas grises, inmóviles y capturables por el otro equipo (como en todos contra todos); su compañero no las captura, porque nunca se captura al compañero.
+- **Con reglas clásicas, el mate hace caer y el ahogado pasa el turno** (por defecto): antes el ahogado empataba el duelo; sin duelos, eliminar a alguien por ahogado le daría ventaja al rival. Pasar el turno es lo que ya pasa con reglas de Polychess cuando alguien no tiene jugadas; dos pases seguidos siguen siendo empate.
+- **Todas las tablas son empate general** (por defecto): dos pases seguidos, triple repetición, 30 jugadas sin captura ni peón y acuerdo. Ya no hay "duelo ganado" que desempate: con la regla Normal, tener un jugador más en pie no gana la partida si queda trabada. Motivo: la regla de Jere solo da la victoria cuando caen los dos de un equipo.
+- **Sin duelos en el estado ni en las estadísticas** (por defecto): la fila "Duelo" pasa a "Resultado" (Ganó / Perdió / Empate, con "· cayó" para quien cayó). El panel dice "Cayó (motivo)".
+- **Nombres viejos aceptados** (por defecto): una sala o partida pedida con "refuerzo" queda en Normal y con "bughouse" en Muerte súbita, por si alguien tiene abierta una versión anterior.
+- **Partidas guardadas con Refuerzo o Bughouse no se continúan** (por defecto): se descartan al abrir el inicio. Mantener las reglas viejas solo para reanudarlas costaba más código que el que valía.
+- **Servidor 8.8**: el servidor valida la regla nueva y ya no acepta "colocar dama". Cloudflare lo toma del repositorio solo; prueba.html tiene que decir 8.8.
+
 ## 2026-12-29 (v8.7.1: cabezas de flecha más chicas)
 
 - Jere (17:48): "Ligeramente más pequeñas las cabezas de las flechas, un 12%". La cabeza pasa de 4 a 3,52 veces el grosor de la línea, en largo y en ancho. El grosor de la línea no cambia.

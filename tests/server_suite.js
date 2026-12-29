@@ -32,7 +32,7 @@ let sent = 0; // mensajes entrantes al servidor (los que cobra Cloudflare a raz�
   const tag = Math.random().toString(36).slice(2, 6); // tokens únicos por corrida
   const h = await (await fetch(BASE + '/health')).json();
   ok(h.ok === true, `el servidor responde /health (versión ${h.version || 'anterior a la 8.1'})`);
-  ok(h.version === '8.7', 'el servidor desplegado tiene la última versión del código (8.7); si falla, Cloudflare no tomó el último cambio del repositorio');
+  ok(h.version === '8.8', 'el servidor desplegado tiene la última versión del código (8.8); si falla, Cloudflare no tomó el último cambio del repositorio');
   ok((await fetch(BASE + '/ws/AB')).status === 426, 'sin WebSocket responde 426');
 
   // Sala inexistente
@@ -44,9 +44,10 @@ let sent = 0; // mensajes entrantes al servidor (los que cobra Cloudflare a raz�
   const C1 = code();
   const A = await client(C1, 'tA'+tag, 'Ana');
   A.send({ type: 'create', token: 'tA'+tag, name: 'Ana', colors: ['blanco', 'azul', 'negro', 'rojo'], names: ['Blanco', 'Azul', 'Negro', 'Rojo'],
-           opts: { variant: 'teams', teamRule: 'refuerzo', fog: true, c960: 'mixed', allowPass: true, passLimit: 2 } });
+           opts: { variant: 'teams', teamRule: 'bughouse', fog: true, c960: 'mixed', allowPass: true, passLimit: 2 } });
   const lob = await A.wait(m => m.type === 'lobby');
   ok(lob && lob.admin === true && lob.variant === 'teams' && lob.fog === true && lob.c960 === 'mixed' && lob.passLimit === 2, 'crear sala con opciones; quien la crea es administrador');
+  ok(lob.teamRule === 'subita', 'una sala pedida con el nombre viejo Bughouse queda en Muerte súbita');
   const A2 = await client(C1, 'tZ'+tag, 'Otro'); A2.send({ type: 'create', token: 'tZ'+tag, name: 'Otro' });
   ok(!!await A2.wait(m => m.type === 'exists'), 'no se puede crear una sala con un código ocupado'); A2.ws.close();
   const B = await client(C1, 'tB'+tag, 'Beto'), C = await client(C1, 'tC'+tag, 'Caro'), D = await client(C1, 'tD'+tag, 'Dani');
@@ -113,11 +114,9 @@ let sent = 0; // mensajes entrantes al servidor (los que cobra Cloudflare a raz�
     let plies = 0, st = P[0].lastState.state;
     const sizeOk = st.board.length === E.geo(opts.layout || 'cross').size;
     while (!E.isOver(st) && plies < 800) {
-      const awaiting = st.awaitQueen !== null && st.awaitQueen !== undefined;
-      const q = awaiting ? st.awaitQueen : st.turn;
+      const q = st.turn;
       const n0 = st.moveNo, log0 = st.log.length;
-      if (awaiting) { const [r, c] = E.queenSquares(st, q)[0]; P[q].send({ type: 'queen', r, c }); }
-      else {
+      {
         const W = E.geo(st).W;
         const ms = E.allLegal(st, q);
         const kc = ms.filter(m => m.cap && st.board[m.tr * W + m.tc] && st.board[m.tr * W + m.tc].t === 'K');
@@ -147,10 +146,14 @@ let sent = 0; // mensajes entrantes al servidor (los que cobra Cloudflare a raz�
   const again = await P[2].wait(m => m.type === 'state' && m.state.moveNo === 0);
   ok(!!again, 'revancha: nueva partida para todos');
   for (const c of P) c.ws.close();
-  const Q = await fullGame('codo a codo Refuerzo', { variant: 'teams', teamRule: 'refuerzo', layout: 'codo' }, 9);
+  const Q = await fullGame('codo a codo Normal', { variant: 'teams', teamRule: 'normal', layout: 'codo' }, 9);
+  { const f = Q[0].lastState.state; ok(f.teamRule === 'normal' && (f.winTeam === null || [0, 1, 2, 3].filter(x => E.TEAM_OF[x] !== f.winTeam).every(x => !f.alive[x])),
+      'codo a codo Normal: si gana un equipo, cayeron los dos rivales'); }
   ok(Q[2].lastState.layout === 'codo' && Q[2].lastState.state.layout === 'codo', 'la sala de codo a codo informa el tablero');
   for (const c of Q) c.ws.close();
-  const R = await fullGame('codo a codo Bughouse 960', { variant: 'teams', teamRule: 'bughouse', layout: 'codo', c960: 'mixed' }, 13);
+  const R = await fullGame('codo a codo Muerte súbita 960', { variant: 'teams', teamRule: 'subita', layout: 'codo', c960: 'mixed' }, 13);
+  { const f = R[0].lastState.state; ok(f.teamRule === 'subita' && (f.winTeam === null || f.alive.filter(x => !x).length === 1),
+      'codo a codo Muerte súbita: la partida termina con el primer rey caído'); }
   for (const c of R) c.ws.close();
   const S = await fullGame('1 contra 1 con reglas clásicas', { variant: 'ffa', layout: 'duo', rules: 'classic' }, 17);
   ok(S[0].lastState.rules === 'classic' && S[0].lastState.state.opts.rules === 'classic', '1 contra 1: la sala informa las reglas clásicas');
@@ -169,7 +172,7 @@ let sent = 0; // mensajes entrantes al servidor (los que cobra Cloudflare a raz�
   // ---------- Dos dispositivos con dos lugares cada uno (como la prueba de Jere del 28/12): solo mueve el dueño del turno ----------
   {
     const CD = code(), P1 = await client(CD, 'tP1'+tag, 'Creador'), P2 = await client(CD, 'tP2'+tag, 'Telefono');
-    P1.send({ type: 'create', token: P1.token, name: P1.name, opts: { variant: 'teams', teamRule: 'refuerzo', layout: 'codo' } });
+    P1.send({ type: 'create', token: P1.token, name: P1.name, opts: { variant: 'teams', teamRule: 'normal', layout: 'codo' } });
     await P1.wait(m => m.type === 'lobby'); P2.send({ type: 'hello', token: P2.token, name: P2.name }); await P2.wait(m => m.type === 'lobby');
     P1.send({ type: 'claim', seat: 0 }); P1.send({ type: 'claim', seat: 1 }); P2.send({ type: 'claim', seat: 2 }); P2.send({ type: 'claim', seat: 3 });
     await until(() => P1.last && P1.last.seats && P1.last.seats.every(Boolean));

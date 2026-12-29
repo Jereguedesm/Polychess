@@ -2,7 +2,7 @@
 // El Durable Object es la autoridad de la partida: valida cada jugada con el mismo motor que el navegador
 // (server/src/engine.js, copiado de index.html) y le manda a cada dispositivo solo lo que puede ver.
 // Usa la API de hibernación de WebSockets: mientras nadie mueve, la sala no consume cómputo.
-const SERVER_VERSION = '8.7'; // se informa en /health para saber qué versión está desplegada
+const SERVER_VERSION = '8.8'; // se informa en /health para saber qué versión está desplegada
 import { DurableObject } from 'cloudflare:workers';
 import E from './engine.js';
 
@@ -120,7 +120,7 @@ export class Room extends DurableObject {
         const names = Array.isArray(msg.names) && msg.names.length === 4 ? msg.names.map(x => clean(x, 20) || 'Jugador') : ['Blanco', 'Azul', 'Negro', 'Rojo'];
         const variant = o.variant === 'teams' ? 'teams' : 'ffa';
         this.room = { code: a.code, admin: token, colors, names, seats: [null, null, null, null], started: false, state: null, chat: [],
-          opts: { variant, teamRule: o.teamRule === 'bughouse' ? 'bughouse' : 'refuerzo', showCheck: o.showCheck !== false,
+          opts: { variant, teamRule: o.teamRule === 'subita' || o.teamRule === 'bughouse' ? 'subita' : 'normal', showCheck: o.showCheck !== false,
                   allowPass: !!o.allowPass, passLimit: Number.isInteger(o.passLimit) && o.passLimit >= 1 && o.passLimit <= 10 ? o.passLimit : 3,
                   fog: variant === 'teams' && !!o.fog, c960: o.c960 === 'same' || o.c960 === 'mixed' ? o.c960 : null,
                   layout: ['duo', 'tri', 'circ2', 'circ3', 'circ4'].includes(o.layout) ? o.layout : variant === 'teams' && o.layout === 'codo' ? 'codo' : 'cross',
@@ -169,13 +169,13 @@ export class Room extends DurableObject {
     } else if (msg.type === 'again' && r.started && token === r.admin && E.isOver(r.state)) {
       r.state = this.newState(); r.init = r.state; r.acts = []; r.turnStart = Date.now(); changed = true;
     } else if (r.started && r.state && !E.isOver(r.state)) {
-      const st = r.state, awaiting = st.awaitQueen !== null && st.awaitQueen !== undefined, now = Date.now(), turn0 = st.turn;
+      const st = r.state, now = Date.now(), turn0 = st.turn;
       const used = now - (r.turnStart || now), ck = st.clock, outOfTime = ck && ck.moved[st.turn] && used >= ck.left[st.turn];
       const owns = q => r.seats[q] && r.seats[q].token === token;
       if (outOfTime && (msg.type === 'move' || msg.type === 'pass' || msg.type === 'flag')) { // se le acabó el tiempo antes de jugar
         r.state = E.flag(st, st.turn); changed = true; this.record({ t: 'flag', q: st.turn });
       } else if (msg.type === 'flag') { return; // todavía tiene tiempo (el aviso llegó antes de hora): no pasa nada
-      } else if (msg.type === 'move' && !awaiting && msg.mv) {
+      } else if (msg.type === 'move' && msg.mv) {
         if (!owns(st.turn)) { err('No es tu turno.'); return; }
         const { fr, fc, tr, tc } = msg.mv;
         const mv = E.legalMoves(st, fr, fc).find(m => m.tr === tr && m.tc === tc);
@@ -189,10 +189,8 @@ export class Room extends DurableObject {
         if (q === undefined) return;
         const next = msg.type === 'resign' ? E.resign(st, q) : msg.type === 'drawOffer' ? E.offerDraw(st, q) : E.answerDraw(st, q, !!msg.yes);
         if (next) { r.state = next; changed = true; this.record({ t: msg.type, q, yes: !!msg.yes }); }
-      } else if (msg.type === 'pass' && !awaiting && owns(st.turn) && E.canPass(st, st.turn)) {
+      } else if (msg.type === 'pass' && owns(st.turn) && E.canPass(st, st.turn)) {
         const next = E.passTurn(st); if (next) { r.state = E.chargeClock(next, st.turn, used); changed = true; this.record({ t: 'pass', q: st.turn }); }
-      } else if (msg.type === 'queen' && awaiting && owns(st.awaitQueen)) {
-        const next = E.placeQueen(st, +msg.r, +msg.c); if (next) { r.state = next; changed = true; this.record({ t: 'queen', q: st.awaitQueen, r: +msg.r, c: +msg.c }); }
       } else if (msg.type === 'undoAsk') { // pedir deshacer: tiene que haber hecho alguna jugada en esta partida
         const now = Date.now(), mine = [0, 1, 2, 3].filter(x => owns(x) && st.alive[x]);
         const q = mine.map(x => [x, this.lastMoveOf(x)]).filter(([, i]) => i >= 0).sort((a, b) => b[1] - a[1]).map(([x]) => x)[0];
@@ -209,7 +207,7 @@ export class Room extends DurableObject {
         }
       }
     }
-    if (changed && r.started && r.state && (r.lastTurn !== r.state.turn || ['move', 'pass', 'flag', 'queen'].includes(msg.type))) r.turnStart = Date.now(); // el reloj del que sigue arranca ahora
+    if (changed && r.started && r.state && (r.lastTurn !== r.state.turn || ['move', 'pass', 'flag'].includes(msg.type))) r.turnStart = Date.now(); // el reloj del que sigue arranca ahora
     if (r.started && r.state) r.lastTurn = r.state.turn;
     if (changed) { await this.save(); this.broadcast(); }
   }
@@ -238,7 +236,6 @@ export class Room extends DurableObject {
       let next = null;
       if (a.t === 'move') { const mv = E.legalMoves(st, a.mv.fr, a.mv.fc).find(m => m.tr === a.mv.tr && m.tc === a.mv.tc); next = mv && E.applyMove(st, mv, a.promo); }
       else if (a.t === 'pass') next = E.passTurn(st);
-      else if (a.t === 'queen') next = E.placeQueen(st, a.r, a.c);
       else if (a.t === 'resign') next = E.resign(st, a.q);
       else if (a.t === 'drawOffer') next = E.offerDraw(st, a.q);
       else if (a.t === 'drawAnswer') next = E.answerDraw(st, a.q, a.yes);
