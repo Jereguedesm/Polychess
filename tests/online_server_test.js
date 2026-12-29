@@ -141,6 +141,15 @@ function openWindow(name) {
   A5.click(s8(A5, 6, 4)); A5.click(s8(A5, 4, 4));
   ok(await until(() => B5.pc().state.moveNo === 1 && B5.$('turnWho').textContent.includes('te toca')), 'la jugada de blancas llega y les toca a las negras');
   ok(B5.pc().state.fens && B5.pc().state.fens.length === 2 && B5.pc().state.sans[0] === 'e4', 'el servidor guarda la partida para el análisis (posiciones y notación)');
+  // v8.5: Pedir deshacer en línea (el rival acepta o rechaza; caduca a los 10 s). En línea no hay Deshacer directo.
+  ok(A5.$('btnUndo').classList.contains('hidden') && !A5.$('btnUndoAsk').classList.contains('hidden'), 'en línea: sin Deshacer directo; aparece Pedir deshacer');
+  A5.click(A5.$('btnUndoAsk'));
+  ok(await until(() => !B5.$('undoBox').classList.contains('hidden') && !B5.$('btnUndoYes').classList.contains('hidden') && /pide deshacer.*\(\d+ s\)/.test(B5.$('undoText').textContent)), `el pedido llega al rival con cuenta regresiva: "${B5.$('undoText').textContent}"`);
+  ok(/Esperando respuesta/.test(A5.$('undoText').textContent) && A5.$('btnUndoYes').classList.contains('hidden') && A5.$('btnUndoAsk').classList.contains('hidden'), 'quien lo pidió ve que espera respuesta, sin botones para contestarse');
+  B5.click(B5.$('btnUndoYes'));
+  ok(await until(() => A5.pc().state.moveNo === 0 && B5.pc().state.moveNo === 0 && A5.$('undoBox').classList.contains('hidden')), 'si el rival acepta, la jugada se deshace en los dos dispositivos');
+  A5.click(s8(A5, 6, 4)); A5.click(s8(A5, 4, 4));
+  await until(() => B5.pc().state.moveNo === 1);
   B5.click(B5.d.querySelector('#panel .homebadge'));
   ok(!B5.$('confirmOverlay').classList.contains('hidden') && B5.$('confirmTitle').textContent.includes('partida en línea'), 'salir de una partida en línea en curso pide confirmación');
   B5.click(B5.$('btnConfirmNo'));

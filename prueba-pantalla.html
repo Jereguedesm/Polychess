@@ -30,7 +30,7 @@
 <script>
 (async () => {
   const $ = id => document.getElementById(id);
-  const SIZES = [[1920, 940, 'PC grande'], [1536, 864, 'PC'], [1366, 768, 'notebook'], [1366, 657, 'notebook con las barras del navegador'], [1920, 1080, 'pantalla completa 1920×1080'], [1280, 720, 'notebook chica'], [768, 1024, 'tableta'], [412, 915, 'teléfono grande'], [390, 844, 'teléfono'], [360, 740, 'teléfono chico']];
+  const SIZES = [[1920, 940, 'PC grande'], [1536, 864, 'PC'], [1366, 768, 'notebook'], [1366, 657, 'notebook con las barras del navegador'], [1920, 1080, 'pantalla completa 1920×1080'], [1280, 720, 'notebook chica'], [1024, 768, 'PC con pantalla 4:3'], [768, 1024, 'tableta'], [412, 915, 'teléfono grande'], [390, 844, 'teléfono'], [360, 740, 'teléfono chico']];
   let lines = [], fails = 0;
   const out = (t, cls) => { lines.push(t); const d = document.createElement('div'); if (cls) d.className = cls; d.textContent = t; $('out').appendChild(d); };
   const ok = (c, m) => { if (!c) fails++; out((c ? 'ok  : ' : 'FALLA: ') + m, c ? 'ok' : 'fail'); };
@@ -84,6 +84,16 @@
             if (pc ? !fits(win) : !(sb.bottom <= h + 1 && sb.top >= 0) || de.scrollWidth > win.innerWidth + 1) bad.push(pc ? `${nm} +${over} px` : de.scrollWidth > win.innerWidth + 1 ? `${nm} (se sale ${de.scrollWidth - win.innerWidth} px a lo ancho)` : nm);
           }
           ok(!bad.length, `${name} (${w}×${h}): Crear partida ${pc ? 'entra sin desplazamiento' : 'deja Jugar aquí siempre a la vista'} en los 9 tipos de partida${bad.length ? ' (falla: ' + bad.join(', ') + ')' : ''}`);
+          // Más opciones abierto (v8.5): en PC sin desplazamiento, con la vista previa, los ejércitos y los colores del tablero a la vista a la vez
+          if (pc) { const bad2 = [], inView = el => { const r = el.getBoundingClientRect(); return r.height > 0 && r.top >= -1 && r.bottom <= h + 1 && r.left >= -1 && r.right <= w + 1; };
+            for (const [nm, n, q] of cases.filter(c => ['2 personas', 'hexágono', '4 todos contra todos', '2 contra 2', 'circular de 4'].includes(c[0]))) {
+              d.getElementById('mode' + n).click(); sel('#teamMenu ' + q); d.getElementById('moreOpts').open = true; await wait(60);
+              const de = d.documentElement, over = Math.max(de.scrollHeight - win.innerHeight, de.scrollWidth - win.innerWidth);
+              const hid = ['boardPreview', 'colorRows', 'themeRows', 'btnStart'].filter(id => !inView(d.getElementById(id)));
+              if (!fits(win) || hid.length) bad2.push(`${nm}${over > 0 ? ' +' + over + ' px' : ''}${hid.length ? ' (fuera de la vista: ' + hid.join(', ') + ')' : ''}`);
+              d.getElementById('moreOpts').open = false; await wait(30);
+            }
+            ok(!bad2.length, `${name} (${w}×${h}): Más opciones abierto entra sin desplazamiento, con la vista previa y los colores a la vista${bad2.length ? ' (falla: ' + bad2.join(', ') + ')' : ''}`); }
           d.getElementById('btnWizHome') && d.querySelector('#wizard .homebadge') && d.querySelector('#wizard .homebadge').click(); await wait(40);
           if (pc) { d.getElementById('btnOnline').click(); await wait(40); ok(fits(win), `${name} (${w}×${h}): la pantalla para unirse a una sala entra sin desplazamiento`); d.querySelector('#online .homebadge').click(); await wait(40); }
         }

@@ -50,7 +50,7 @@ const until = async (f, ms = 20000) => { const t = Date.now(); while (Date.now()
   ok(st().opts.bot && st().opts.bot.seat === 2 && st().opts.bot.level === 2 && st().names[2] === 'Stockfish (≈800)', 'partida contra Stockfish: negras = motor, nivel 2, con su Elo en el nombre');
   ok(await until(() => workerUrls.length === 1) && workerUrls[0] === 'vendor/stockfish/stockfish-19-lite-single.js', 'el motor se carga desde vendor/ al empezar');
   click(sq(6, 4)); click(sq(4, 4));
-  ok(st().moveNo === 1 && $('turnWho').textContent.includes('pensando'), 'después de e4 le toca a Stockfish (pensando…)');
+  ok(st().moveNo === 1 && st().turn === 2 && $('turnBox').classList.contains('hidden'), 'después de e4 le toca a Stockfish (sin cartel de turno)');
   const t0 = Date.now();
   ok(await until(() => st().moveNo === 2), `Stockfish responde (${Date.now() - t0} ms)`);
   ok(st().sans.length === 2 && st().turn === 0, `jugada de Stockfish registrada: ${st().sans.join(' ')}`);

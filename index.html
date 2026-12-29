@@ -251,8 +251,8 @@
   .anahead{display:flex;align-items:center;gap:12px;flex:0 0 auto}
   .anahead h2{margin:0;font-size:19px;white-space:nowrap}
   .anastatus{font-size:13px;color:var(--muted);flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-  .anaclose{all:unset;cursor:pointer;width:32px;height:32px;border-radius:8px;display:flex;align-items:center;justify-content:center;color:var(--muted);font-size:17px}
-  .anaclose:hover{background:var(--panel2);color:var(--text)}
+  .anaclose{all:unset;cursor:pointer;width:32px;height:32px;border-radius:8px;display:flex;align-items:center;justify-content:center;color:#1b1d22;background:var(--accent);font-size:16px;font-weight:700}
+  .anaclose:hover{filter:brightness(1.1)}
   .anagrid{display:flex;gap:18px;align-items:stretch;flex:1 1 auto;min-height:0}
   .analeft{flex:0 0 auto;display:flex;flex-direction:column;gap:8px}
   .ananav{display:flex;gap:6px;justify-content:center}
@@ -353,6 +353,46 @@
     #wizard .wizpane[data-pane="3"]{grid-area:p3;margin-bottom:0}
     #wizard .wizpane{margin-bottom:10px}
   }
+  /* Pantallas de 900 a 1099 px (por ejemplo 1024×768): dos columnas de configuración y, arriba, resumen, botones y Más opciones en una fila */
+  @media (min-width:900px) and (max-width:1099px) and (min-aspect-ratio:1/1){
+    #wizard .menu-wrap.wiz{grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-rows:auto auto auto 1fr;grid-template-areas:"head head" "side side" "p1 p3" "p2 p3"}
+    .wizmain{display:contents}
+    #wizard .wizpane[data-pane="1"]{grid-area:p1} #wizard .wizpane[data-pane="2"]{grid-area:p2;margin-bottom:0} #wizard .wizpane[data-pane="3"]{grid-area:p3;margin-bottom:0}
+    .wizside{flex-direction:row;align-items:stretch;position:static;max-height:none;overflow:visible;margin-bottom:10px}
+    #wizard .wizside .playbar{display:flex;gap:10px;flex:1 1 auto;min-width:0;align-items:stretch}
+    .wizside .playbar .wizsum{flex:1 1 auto;margin:0} .wizside .playbar .playbtns{flex-direction:row;flex:0 0 auto}
+    .wizside .playbar .playbtns .btn{width:auto;padding:10px 16px;margin:0}
+    .wizside #moreOpts{flex:0 0 auto;font-size:13px;display:flex;align-items:center} .wizside #moreOpts .mo-long{display:none}
+    .wizside .playbar .wizsum{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:12px;padding:8px 10px;align-self:center;min-width:0;flex:1 1 0}
+    #wizard .vopt > span{font-size:11.5px;line-height:1.3}
+  }
+  /* Más opciones abierto en PC (Jere, 29/12: "Evitá el scroll... Usá todo el espacio en pantalla"): ocupa el lugar de la
+     configuración, en columnas, con la vista previa a la vista al mismo tiempo que los colores; a la derecha siguen los botones. */
+  .mo-open{display:none}
+  @media (min-width:900px) and (min-aspect-ratio:1/1){
+    #wizard.optsopen .wizpane[data-pane="1"],#wizard.optsopen .wizpane[data-pane="2"],#wizard.optsopen .wizpane[data-pane="3"],#wizard.optsopen .wizmain{display:none}
+    #wizard.optsopen .menu-wrap.wiz{grid-template-columns:minmax(0,1fr) 300px;grid-template-rows:auto 1fr;grid-template-areas:"head side" "opts side"}
+    #wizard.optsopen .wizside{display:contents}
+    #wizard.optsopen .wizside .playbar{grid-area:side;align-self:start}
+    #wizard.optsopen #moreOpts{grid-area:opts;margin:0}
+    #wizard.optsopen .mo-closed{display:none} #wizard.optsopen .mo-open{display:inline}
+    #wizard.optsopen #moreOpts > summary::before{content:'◂ '}
+    #wizard.optsopen .moregrid{display:grid;grid-template-columns:min-content minmax(0,1.3fr) minmax(0,1fr);gap:8px 22px;align-items:start}
+    #wizard.optsopen #moreOpts > summary{list-style:none} #wizard.optsopen #moreOpts > summary::-webkit-details-marker{display:none}
+    #wizard.optsopen .crow .sws{flex-wrap:nowrap} #wizard.optsopen .crow .pos{width:62px}
+    #wizard.optsopen .preview{--cell:40px}
+    #wizard.optsopen .colors{padding:0;margin:0}
+    #wizard.optsopen .crow{padding:4px 0;gap:6px}
+    #wizard.optsopen .sw{width:24px;height:24px}
+    #wizard.optsopen .themes{gap:6px}
+  }
+  @media (min-width:900px) and (max-width:1099px) and (min-aspect-ratio:1/1){
+    #wizard.optsopen .menu-wrap.wiz{grid-template-columns:minmax(0,1fr);grid-template-areas:"head" "side" "opts"}
+    #wizard.optsopen .wizside .playbar{display:flex;gap:10px;align-items:stretch;margin-bottom:10px}
+    #wizard.optsopen .wizside .playbar .wizsum{flex:1 1 auto;margin:0} #wizard.optsopen .wizside .playbar .playbtns{flex-direction:row;flex:0 0 auto}
+    #wizard.optsopen .wizside .playbar .playbtns .btn{width:auto;padding:10px 16px;margin:0}
+    #wizard.optsopen .themes button{font-size:12px}
+  }
   @media (min-width:900px) and (min-aspect-ratio:1/1) and (max-height:820px){
     #wizard.screen{padding-top:12px;padding-bottom:8px}
     #wizard .wizhead{margin-bottom:6px} #wizard .wizhead h2{font-size:20px}
@@ -408,7 +448,9 @@
   .dot{width:16px;height:16px;border-radius:50%;display:inline-block;flex:0 0 auto;border:2px solid #777}
   .players{background:var(--panel);border-radius:12px;padding:6px}
   .pl{display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:9px;font-size:15px}
-  .pl.active{background:var(--panel2)}
+  .pl.active{background:var(--panel2);box-shadow:inset 3px 0 0 var(--pc)}
+  .players.duo .pl{padding:4px 10px;font-size:14px}
+  .turn .who{margin-top:0}
   .pl .st{margin-left:auto;font-size:13px;color:var(--muted)}
   .pl .st.chk{color:#ff6b6b;font-weight:700}
   .pl.out{opacity:.5}
@@ -416,6 +458,16 @@
   .log{background:var(--panel);border-radius:12px;padding:10px 14px;font-size:13px;color:#cfd5df;
     max-height:150px;overflow:auto;line-height:1.45}
   .log div{border-bottom:1px solid rgba(255,255,255,.05);padding:2px 0}
+  .opening{font-size:12.5px;color:var(--muted);padding:0 4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .anaopening{padding:4px 0 0;font-size:13px}
+  .log.mlist{padding:6px 8px;font-variant-numeric:tabular-nums;max-height:190px}
+  .mlist .mrow{display:grid;grid-template-columns:30px repeat(var(--cols),minmax(0,1fr));gap:2px 6px;border:0;padding:1px 0}
+  .mlist .mn{color:var(--muted);text-align:right;padding-right:2px}
+  .mlist .mc{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--text);font-weight:600}
+  .mlist .mhead .mc{display:flex;align-items:center}
+  .log.mlist.multi{font-size:12.5px}
+  .mlist .mhead .dot{width:11px;height:11px}
+  .mlist .ev{border:0;color:var(--muted);font-size:12px;font-style:italic;padding:1px 0 1px 36px}
   .actions{display:flex;gap:8px}
   .actions .btn{margin-top:0;font-size:15px;padding:11px}
   .actions.view{flex-wrap:wrap;gap:6px}
@@ -444,6 +496,9 @@
     .turn .lbl{font-size:11px}
     .turn .who{font-size:16px;margin-top:0;gap:8px}
     .log{display:none}
+    .log.mlist{display:flex;flex-wrap:nowrap;overflow-x:auto;overflow-y:hidden;max-height:none;gap:10px;padding:4px 8px;white-space:nowrap;font-size:13px}
+    .log.mlist .mrow{display:flex;gap:5px;flex:0 0 auto} .log.mlist .mhead,.log.mlist .ev{display:none}
+    .log.mlist .mc:empty{display:none}
     .chat{padding:4px 10px}
     .actions{gap:6px}
     .actions .btn{padding:7px 6px;font-size:13px}
@@ -493,7 +548,7 @@
       <div>
         <h1 class="wordmark">Poly<span>chess</span></h1>
         <div class="sub">Ajedrez sin límites.</div>
-        <div class="appver" id="appVersion">v8.4</div>
+        <div class="appver" id="appVersion">v8.5</div>
       </div>
     </header>
     <div class="newver hidden" id="newVersion"><span id="newVersionText"></span><button class="btn primary" id="btnNewVersion">Actualizar</button></div>
@@ -546,7 +601,7 @@
         <li>2 contra 2 codo a codo: tablero de 16×14, una pareja abajo y otra arriba, cada ejército frente a su rival directo. Turnos: abajo a la izquierda, arriba a la derecha, arriba a la izquierda, abajo a la derecha. Cualquier pieza captura a cualquiera de los dos rivales. Se gana con las reglas de Refuerzo o Bughouse.</li>
       </ul>
     </details>
-    <button class="btn secondary" id="btnRulesClose">Cerrar</button>
+    <button class="btn primary" id="btnRulesClose">Cerrar</button>
   </div>
 </div>
 
@@ -585,16 +640,24 @@
       </div>
     </section>
     <details class="col wizpane fold" data-pane="4" id="moreOpts">
-      <summary>Más opciones: ejércitos, colores del tablero y opciones de juego</summary>
-      <div class="section-title sub3">Vista previa</div>
-      <div class="preview" id="boardPreview" aria-label="Vista previa de tablero y piezas"></div>
-      <div id="gameOptsMenu"></div>
-      <div class="section-title sub3">Ejércitos</div>
-      <div class="colors" id="colorRows"></div>
-      <div class="section-title sub3">Colores del tablero</div>
-      <div class="themes" id="themeRows"></div>
-      <label class="opt" id="optRotateRow"><input type="checkbox" id="optRotate"> Girar el tablero hacia quien juega</label>
-      <label class="opt" id="optCoordsRow"><input type="checkbox" id="optCoords" checked> Mostrar coordenadas en el borde del tablero</label>
+      <summary><span class="mo-closed">Más opciones<span class="mo-long">: ejércitos, colores del tablero y opciones de juego</span></span><span class="mo-open">Volver a la configuración</span></summary>
+      <div class="moregrid">
+        <div class="mo-a">
+          <div class="section-title sub3">Vista previa</div>
+          <div class="preview" id="boardPreview" aria-label="Vista previa de tablero y piezas"></div>
+          <div id="gameOptsMenu"></div>
+        </div>
+        <div class="mo-b">
+          <div class="section-title sub3">Ejércitos</div>
+          <div class="colors" id="colorRows"></div>
+        </div>
+        <div class="mo-c">
+          <div class="section-title sub3">Colores del tablero</div>
+          <div class="themes" id="themeRows"></div>
+          <label class="opt" id="optRotateRow"><input type="checkbox" id="optRotate"> Girar el tablero hacia quien juega</label>
+          <label class="opt" id="optCoordsRow"><input type="checkbox" id="optCoords" checked> Mostrar coordenadas en el borde del tablero</label>
+        </div>
+      </div>
     </details>
     </aside>
     <div class="wiznav hidden">
@@ -657,9 +720,10 @@
 <div id="game" class="hidden">
   <div id="boardWrap"><div id="board"></div></div>
   <div id="panel">
-    <div class="turn"><div class="lbl">Turno</div><div class="who" id="turnWho"></div></div>
+    <div class="turn" id="turnBox"><div class="who" id="turnWho"></div></div>
     <div class="banner hidden" id="banner"></div>
     <div class="players" id="players"></div>
+    <div class="opening hidden" id="openingName"></div>
     <div class="log" id="log"></div>
     <div class="chat hidden" id="chat">
       <button class="chathead" id="chatHead" aria-expanded="true">Chat <span class="badge2 hidden" id="chatUnread"></span></button>
@@ -684,12 +748,15 @@
     </div>
     <div class="drawbox hidden" id="drawBox"><span id="drawText"></span>
       <button class="btn primary" id="btnDrawYes">Aceptar tablas</button><button class="btn secondary" id="btnDrawNo">Rechazar</button></div>
+    <div class="drawbox hidden" id="undoBox"><span id="undoText"></span>
+      <button class="btn primary" id="btnUndoYes">Aceptar</button><button class="btn secondary" id="btnUndoNo">Rechazar</button></div>
     <div class="actions">
       <button class="btn secondary" id="btnResign">Rendirse</button>
       <button class="btn secondary" id="btnDrawOffer">Ofrecer tablas</button>
     </div>
     <div class="actions">
       <button class="btn secondary" id="btnUndo">Deshacer</button>
+      <button class="btn secondary hidden" id="btnUndoAsk">Pedir deshacer</button>
       <button class="btn secondary hidden" id="btnPass">Pasar</button>
       <button class="btn secondary" id="btnMenu">Inicio</button>
     </div>
@@ -703,7 +770,7 @@
   <div class="dialog widedlg">
     <h2 id="styleTitle">Estilo de piezas</h2>
     <div id="styleList"></div>
-    <button class="btn secondary" id="styleClose">Cerrar</button>
+    <button class="btn primary" id="styleClose">Cerrar</button>
   </div>
 </div>
 <div class="overlay hidden" id="winOverlay">
@@ -735,6 +802,7 @@
       <div class="anaside">
         <svg class="evalgraph" id="evalGraph" viewBox="0 0 100 40" preserveAspectRatio="none"></svg>
         <table class="anasum" id="anaSum"></table>
+        <div class="opening anaopening" id="anaOpening"></div>
         <div class="anainfo" id="anaInfo"></div>
         <div class="movelist" id="moveList"></div>
       </div>
@@ -1269,10 +1337,13 @@ const Engine = (() => {
   };
 
   // Registro de jugadas. by = jugador que la hizo (-1 = público); sirve para la niebla de guerra.
-  function addLog(state, text, by) {
+  // mv = { p, s } cuando la entrada es una jugada (para la lista compacta "1. e4 e5"); el resto son avisos.
+  function addLog(state, text, by, mv) {
     state.log.push(text);
     (state.logBy = state.logBy || []).length = state.log.length - 1;
     state.logBy.push(by === undefined ? -1 : by);
+    (state.logMv = state.logMv || []).length = state.log.length - 1;
+    state.logMv.push(mv || null);
   }
 
   function eliminate(state, q, reason) {
@@ -1439,6 +1510,7 @@ const Engine = (() => {
     const keep = state.log.map((_, i) => by[i] === undefined || by[i] === -1 || TEAM_OF[by[i]] === team);
     v.log = state.log.filter((_, i) => keep[i]);
     v.logBy = by.filter((_, i) => keep[i]);
+    v.logMv = (state.logMv || []).filter((_, i) => keep[i]);
     if (v.last && !vis[id(v.last.tr, v.last.tc)]) v.last = null;
     v.ep = v.ep.map(e => e && vis[id(e.pr, e.pc)] ? e : null);
     v.stats = null;
@@ -1469,10 +1541,14 @@ const Engine = (() => {
     state.ep[p] = null;
     if (mv.dbl) state.ep[p] = { r: (mv.fr + mv.tr) / 2, c: (mv.fc + mv.tc) / 2, pr: mv.tr, pc: mv.tc };
 
-    let txt = `${nm(state, p)}: ${moveLabel(prev, mv, promoType, rec && rec.san)}`;
+    const label = moveLabel(prev, mv, promoType, rec && rec.san);
+    let txt = `${nm(state, p)}: ${label}`;
     if (mv.castle) txt += ' (enroque)';
     if (captured && (state.players || [0, 1, 2, 3]).length > 2) txt += `, captura ${NAMES[captured.t]} ${state.alive[captured.p] ? 'de ' + nm(state, captured.p) : 'gris'}`;
-    addLog(state, txt, p);
+    // en la lista compacta: SAN si la hay; si no, pieza, captura y casilla de llegada (la jugada completa queda en el texto)
+    const capd = !!(captured && !mv.castle);
+    const short = rec && rec.san ? rec.san : mv.castle ? label : (pc.t === 'P' ? (capd ? sqLabel(prev, mv.fr, mv.fc).replace(/\d+$/, '') + 'x' : '') : SAN_LETTER[pc.t] + (capd ? 'x' : '')) + sqLabel(prev, mv.tr, mv.tc) + (mv.promo ? '=' + (promoType || 'Q') : '');
+    addLog(state, txt, p, { p, s: short, l: label });
 
     // Estadísticas
     if (!state.stats) state.stats = blankStats();
@@ -1500,6 +1576,7 @@ const Engine = (() => {
     const lt = mv.castle && mv.kto ? mv.kto : [mv.tr, mv.tc];
     state.last = { fr: mv.fr, fc: mv.fc, tr: lt[0], tc: lt[1] };
     if (state.drawOffer) { state.drawOffer = null; addLog(state, 'La oferta de tablas se cae con la jugada.', -1); }
+    state.undoReq = null; // un pedido de deshacer se cae con la próxima jugada
     state.moveNo++;
     state.passStreak = 0;
     if (state.justPassed) state.justPassed[p] = false;
@@ -1547,6 +1624,33 @@ const Engine = (() => {
     state.drawOffer.yes.push(p);
     if (drawNeeded(state).every(q => state.drawOffer.yes.includes(q))) { state.drawOffer = null; drawGame(state, 'acuerdo entre los jugadores'); }
     return state;
+  }
+
+  // Pedido de deshacer en línea (Jere, 29/12: "Sí debería haber solicitud de deshacer, que el otro puede aceptar o no y caduca
+  // en 10 segundos"). Lo pide un jugador en juego; tienen que aceptarlo todos los demás que siguen en juego. Caduca a los 10 s
+  // (now = hora del servidor en ms), con la próxima jugada o si alguien lo rechaza. Qué se deshace lo decide quien guarda las
+  // jugadas (el servidor): todo desde la última jugada de quien lo pidió.
+  const UNDO_MS = 10000;
+  const undoNeeded = state => [0, 1, 2, 3].filter(q => state.alive[q] && (!state.undoReq || q !== state.undoReq.by));
+  const undoLive = (state, now) => !!(state.undoReq && now < state.undoReq.exp);
+  function requestUndo(prev, p, now) {
+    if (isOver(prev) || !prev.alive[p] || undoLive(prev, now)) return null;
+    const state = JSON.parse(JSON.stringify(prev));
+    state.undoReq = { by: p, yes: [], exp: now + UNDO_MS };
+    addLog(state, `${nm(state, p)} pide deshacer su última jugada.`, -1);
+    return state;
+  }
+  // Devuelve { state, accepted }: accepted = todos dijeron que sí (el que guarda las jugadas tiene que deshacer).
+  function answerUndo(prev, p, yes, now) {
+    const o = prev.undoReq;
+    if (isOver(prev) || !o || !undoNeeded(prev).includes(p) || o.yes.includes(p)) return null;
+    const state = JSON.parse(JSON.stringify(prev));
+    if (!undoLive(prev, now)) { state.undoReq = null; return { state, accepted: false }; }
+    if (!yes) { state.undoReq = null; addLog(state, `${nm(state, p)} rechaza deshacer.`, -1); return { state, accepted: false }; }
+    state.undoReq.yes.push(p);
+    const accepted = undoNeeded(state).every(q => state.undoReq.yes.includes(q));
+    if (accepted) state.undoReq = null;
+    return { state, accepted };
   }
 
   // Tablas del ajedrez clásico (solo 2 jugadores con reglas clásicas).
@@ -1767,7 +1871,7 @@ const Engine = (() => {
   // Cada función pública toma la geometría del estado o tablero que recibe como primer argumento.
   const pub = { nm, fogView, visibleSquares, passTurn, canPass, passLeft, standings, isOver, placeQueen,
     queenSquares, legalMoves, allLegal, applyMove, inCheck, kingPos, isAttacked, advanceTurn, toFen, toUci, fromUci, sanOf,
-    resign, offerDraw, answerDraw, drawNeeded };
+    resign, offerDraw, answerDraw, drawNeeded, requestUndo, answerUndo, undoNeeded, undoLive };
   const wrapped = {};
   for (const [k, f] of Object.entries(pub)) wrapped[k] = function (a, ...rest) { if (a && (Array.isArray(a) || a.board)) use(a); return f(a, ...rest); };
   return { ...wrapped, tri: { step: triStep, next: triNext, shape: triShape }, circ: { shape: circShape, layout: n => ({ ...LAYOUTS['circ' + n], valid: undefined, home: undefined, progress: undefined, rankIdx: undefined, homeZone: undefined }) }, fenBoard, analyzable, sqName, coordOf, sqLabel, ANALYSIS, setup960, valid960, N: 14, PLAYERS, ORDER, NAMES, PROMO_PROGRESS, KING_CAPTURE, VALUE, TEAM_OF, partner, newGame, geo,
@@ -2047,6 +2151,8 @@ const Engine = (() => {
     $('styleOverlay').classList.remove('hidden');
   }
   $('styleClose').onclick = () => $('styleOverlay').classList.add('hidden');
+  const syncMoreOpts = () => $('wizard').classList.toggle('optsopen', $('moreOpts').open);
+  $('moreOpts').addEventListener('toggle', syncMoreOpts); syncMoreOpts();
   // ----- Tipo de partida -----
   // quickCfg: configuración de una partida rápida (pisa a la del asistente mientras dura); null = la del asistente.
   let quickCfg = null;
@@ -2230,7 +2336,7 @@ const Engine = (() => {
     if (v.variant === 'teams' && v.fog) parts.push('niebla (solo en línea)');
     return parts.join(' · ');
   }
-  function drawSummary() { if ($('wizSummary')) $('wizSummary').textContent = shortSummary(variantOpts()); }
+  function drawSummary() { if ($('wizSummary')) $('wizSummary').textContent = $('wizSummary').title = shortSummary(variantOpts()); }
   function showStep(n) {
     wizStep = Math.max(1, Math.min(5, n));
     document.querySelectorAll('.wizpane').forEach(p => p.classList.toggle('on', +p.dataset.pane === wizStep));
@@ -2430,6 +2536,7 @@ const Engine = (() => {
   function drawAnalysis() {
     const a = ana; if (!a) return;
     const i = a.cur, fen = a.fens[i], board = E.fenBoard(fen);
+    $('anaOpening').textContent = openingOf(a.fens.slice(0, i + 1)) || '';
     // tablero chico
     let h = '';
     for (let k = 0; k < 64; k++) {
@@ -2488,7 +2595,7 @@ const Engine = (() => {
   document.addEventListener('keydown', e => { // flechas del teclado en el análisis, como en lichess
     if (!ana || $('anaOverlay').classList.contains('hidden') || /INPUT|TEXTAREA|SELECT/.test((e.target && e.target.tagName) || '')) return;
     const k = { ArrowLeft: ana.cur - 1, ArrowRight: ana.cur + 1, Home: 0, End: ana.fens.length - 1, ArrowUp: 0, ArrowDown: ana.fens.length - 1 }[e.key];
-    if (k === undefined) { if (e.key === 'Escape') $('btnAnaClose').click(); return; }
+    if (k === undefined) return; // Esc lo maneja el cierre general de carteles
     e.preventDefault(); anaGo(k);
   });
   $('evalGraph').onclick = e => {
@@ -2557,6 +2664,20 @@ const Engine = (() => {
   }
   $('btnConfirmYes').onclick = () => { $('confirmOverlay').classList.add('hidden'); const f = confirmAction; confirmAction = null; if (f) f(); };
   $('btnConfirmNo').onclick = () => { confirmAction = null; $('confirmOverlay').classList.add('hidden'); };
+  // Carteles (Jere, 29/12: "si clickeo fuera de este cartel, el mismo debería cerrarse"): un clic fuera del cartel o Esc lo
+  // cierran como su botón Cerrar (en una confirmación, como "no"). Quedan afuera la coronación (falta elegir la pieza para
+  // terminar la jugada) y el resultado de la partida (sus botones son la única salida a la revancha y al análisis).
+  const DISMISS = { anaOverlay: 'btnAnaClose', styleOverlay: 'styleClose', rulesOverlay: 'btnRulesClose', confirmOverlay: 'btnConfirmNo' };
+  for (const [ov, btn] of Object.entries(DISMISS)) {
+    let downOut = false; // el clic tiene que empezar y terminar afuera (arrastrar desde adentro no cierra)
+    $(ov).addEventListener('pointerdown', e => { downOut = e.target === $(ov); });
+    $(ov).addEventListener('click', e => { if (e.target === $(ov) && downOut !== false) $(btn).click(); downOut = false; });
+  }
+  document.addEventListener('keydown', e => {
+    if (e.key !== 'Escape') return;
+    const open = Object.keys(DISMISS).filter(ov => !$(ov).classList.contains('hidden'));
+    if (open.length) { e.preventDefault(); $(DISMISS[open[open.length - 1]]).click(); }
+  });
 
 
   // ----- Rendirse y tablas -----
@@ -2604,6 +2725,27 @@ const Engine = (() => {
     }
     gameAction('drawOffer');
   };
+  $('btnUndoAsk').onclick = () => gameAction('undoAsk');
+  $('btnUndoYes').onclick = () => gameAction('undoAnswer', true);
+  $('btnUndoNo').onclick = () => gameAction('undoAnswer', false);
+  // Pedido de deshacer en línea (solo con el servidor, que guarda las jugadas): cuenta regresiva de 10 s con el reloj propio
+  const undoLeftMs = () => state && state.undoReq && net.undoUntil ? Math.max(0, net.undoUntil - Date.now()) : 0;
+  let undoTimer = null;
+  function renderUndo() {
+    const live = online() && !!serverUrl() && state && !E.isOver(state);
+    const left = live ? undoLeftMs() : 0, o = state && state.undoReq;
+    $('btnUndoAsk').classList.toggle('hidden', !live || left > 0 || !actorSeats().some(q => state.alive[q]));
+    let box = '', answer = false;
+    if (o && left > 0) {
+      const secs = Math.ceil(left / 1000);
+      answer = mySeats().some(q => E.undoNeeded(state).includes(q) && !o.yes.includes(q));
+      box = answer ? `${E.nm(state, o.by)} pide deshacer su última jugada (${secs} s).`
+        : mySeats().includes(o.by) ? `Pediste deshacer tu última jugada. Esperando respuesta (${secs} s).` : `${E.nm(state, o.by)} pide deshacer (${secs} s).`;
+    }
+    $('undoText').textContent = box; $('undoBox').classList.toggle('hidden', !box);
+    $('btnUndoYes').classList.toggle('hidden', !answer); $('btnUndoNo').classList.toggle('hidden', !answer);
+    clearTimeout(undoTimer); if (left > 0) undoTimer = setTimeout(renderUndo, Math.min(250, left));
+  }
   $('btnDrawYes').onclick = () => gameAction('drawAnswer', true);
   $('btnDrawNo').onclick = () => gameAction('drawAnswer', false);
   function renderGameActions() {
@@ -2619,6 +2761,7 @@ const Engine = (() => {
       $('btnDrawYes').classList.toggle('hidden', !mineToAnswer); $('btnDrawNo').classList.toggle('hidden', !mineToAnswer);
     }
     $('drawText').textContent = box; $('drawBox').classList.toggle('hidden', !box);
+    renderUndo();
   }
 
   // ----- Partida local -----
@@ -2870,19 +3013,27 @@ const Engine = (() => {
       : awaiting
         ? `${dotHTML(t, true)}${esc(E.nm(state, t))} coloca la dama de refuerzo${canAct(t) ? ': tocá una casilla libre de tu primera fila' : ''}`
         : `${dotHTML(t, true)}${esc(E.nm(state, t))}${mine ? ' · te toca' : ''}${botOf() && botOf().seat === t ? ' · pensando…' : ''}${checked[t] ? ' · rey atacado' : ''}`;
+    // Turno (Jere, 29/12: "La marca del tablero alcanza para ver quién va"): sin cartel de turno. El cartel queda solo para
+    // una indicación (colocar la dama de refuerzo) y para el resultado. De a 2, la lista de jugadores se ve solo en línea (nombres
+    // y conexión); en los modos de 3 o 4, la lista marca con una barra de color a quien le toca.
+    const two = (state.players || [0, 1, 2, 3]).length === 2;
+    $('turnBox').classList.toggle('hidden', !(E.isOver(state) || awaiting));
+    $('players').classList.toggle('hidden', two && !online());
+    $('players').classList.toggle('duo', two);
     $('players').innerHTML = (state.players || [0, 1, 2, 3]).map(q => {
       const seat = net.seats[q];
       const off = online() && seat && !seat.connected;
       const two = (state.players || [0, 1, 2, 3]).length === 2;
       const outText = state.teams ? (state.out[q] || 'Fuera') : two ? (state.out[q] === 'abandono' ? 'Se rindió' : 'Perdió') : `Eliminado (${state.out[q]})`;
       const lim = state.opts && state.opts.allowPass && state.opts.passLimit > 0 && state.alive[q] ? ` · pases: ${E.passLeft(state, q)}` : '';
-      const st = (!state.alive[q] ? outText : off ? 'Desconectado' : checked[q] ? 'Rey atacado' : (q === t ? 'Juega' : '')) + lim;
-      return `<div class="pl ${q === t && state.alive[q] ? 'active' : ''} ${state.alive[q] ? '' : 'out'}">
+      const st = (!state.alive[q] ? outText : off ? 'Desconectado' : checked[q] ? 'Rey atacado' : '') + lim;
+      return `<div class="pl ${!two && q === t && state.alive[q] ? 'active' : ''} ${state.alive[q] ? '' : 'out'}" style="--pc:${colOf(q).fill}">
         ${dotHTML(q, state.alive[q])}
         <span class="name">${esc(E.nm(state, q))}${seatLabel(q)}${state.teams ? `<small class="team">eq. ${E.TEAM_OF[q] + 1}</small>` : ''}</span>
         <span class="st ${checked[q] || off ? 'chk' : ''}">${st}</span></div>`;
     }).join('');
-    $('log').innerHTML = state.log.slice(-30).reverse().map(s => `<div>${esc(s)}</div>`).join('');
+    renderMoveList(state);
+    renderOpening(state);
     $('btnRotate').classList.toggle('on', rotateOpt);
     $('btnRotate').classList.toggle('hidden', GEO.layout === 'duo');
     $('btnRotate').setAttribute('aria-pressed', rotateOpt ? 'true' : 'false');
@@ -3038,6 +3189,51 @@ const Engine = (() => {
     setState(next);
     if (mode === 'host') hostBroadcast();
     save();
+  }
+
+  // Lista de jugadas compacta (Jere, 29/12: "seguir la notación por número, no diciendo blanco/negro cada vez"): una fila por
+  // vuelta con su número y una columna por jugador; en multijugador, arriba, el punto de color de cada columna. Los avisos
+  // (rendirse, tablas, eliminaciones) van en una línea aparte, debajo de la vuelta en la que pasaron.
+  function moveRows(state) {
+    const order = state.players || [0, 1, 2, 3], L = state.log, M = state.logMv || [];
+    const rows = [], pre = []; let cur = null, last = -1;
+    L.forEach((text, i) => {
+      const m = M[i];
+      if (m && order.includes(m.p)) {
+        const k = order.indexOf(m.p);
+        if (!cur || k <= last) { cur = { n: rows.length + 1, cells: order.map(() => null), after: [] }; rows.push(cur); }
+        cur.cells[k] = m; last = k;
+      } else (cur ? cur.after : pre).push(text);
+    });
+    return { order, rows, pre, hasMoves: M.some(Boolean) };
+  }
+  function renderMoveList(state) {
+    const el = $('log'), { order, rows, pre, hasMoves } = moveRows(state);
+    if (!hasMoves && !(state.logMv && state.logMv.length === state.log.length)) { // partida guardada con una versión anterior
+      el.className = 'log'; el.innerHTML = state.log.slice(-30).reverse().map(t => `<div>${esc(t)}</div>`).join(''); return;
+    }
+    const n = order.length, multi = n > 2;
+    el.className = 'log mlist' + (multi ? ' multi' : ''); el.style.setProperty('--cols', n);
+    const ev = t => `<div class="ev">${esc(t)}</div>`;
+    el.innerHTML = (multi && rows.length ? `<div class="mrow mhead"><span class="mn"></span>${order.map(q => `<span class="mc">${dotHTML(q, state.alive[q])}</span>`).join('')}</div>` : '') +
+      pre.map(ev).join('') +
+      rows.map((r, j) => `<div class="mrow${j === rows.length - 1 ? ' lastrow' : ''}"><span class="mn">${r.n}.</span>${r.cells.map(c => `<span class="mc"${c && c.l !== c.s ? ` title="${esc(c.l)}"` : ''}>${c ? esc(c.s) : ''}</span>`).join('')}</div>` + r.after.map(ev).join('')).join('');
+    el.scrollTop = el.scrollHeight; el.scrollLeft = el.scrollWidth;
+  }
+
+  // Nombre de la apertura (Jere, 29/12: "que etiquete la apertura como en otras plataformas, en el modo clásico"): solo en
+  // 1 contra 1 con reglas clásicas. Datos: lichess chess-openings (CC0), vendor/openings.json, que se descarga la primera vez.
+  // Se muestra la última posición de la partida que tiene nombre, como en lichess.
+  let OPENINGS = null, openingsLoading = null;
+  const loadOpenings = () => openingsLoading || (openingsLoading = (typeof fetch === 'function' ? fetch('vendor/openings.json') : Promise.reject(new Error('sin fetch'))).then(r => r.json()).then(j => { OPENINGS = j; if (state) render(); if (ana) drawAnalysis(); }).catch(() => { OPENINGS = {}; })); // sin conexión: sin nombre, y no se reintenta
+  function openingOf(fens) {
+    if (!OPENINGS) { loadOpenings(); return null; }
+    for (let i = fens.length - 1; i >= 1; i--) { const n = OPENINGS[fens[i].split(' ').slice(0, 4).join(' ')]; if (n) return n; }
+    return null;
+  }
+  function renderOpening(state) {
+    const name = E.analyzable(state) && state.fens && state.fens.length > 1 ? openingOf(state.fens) : null;
+    $('openingName').textContent = name || ''; $('openingName').title = name || ''; $('openingName').classList.toggle('hidden', !name);
   }
 
   function undo() {
@@ -3464,6 +3660,7 @@ const Engine = (() => {
       if (state) { state = null; }
       showLobby();
     } else if (msg.type === 'state' && msg.state) {
+      net.undoUntil = msg.undoLeft > 0 ? Date.now() + msg.undoLeft : 0;
       const first = !net.started || !state || $('game').classList.contains('hidden');
       net.started = true;
       if (first) {
@@ -3559,7 +3756,7 @@ const Engine = (() => {
   // Versión publicada: el navegador puede mostrar una copia vieja de la página (GitHub Pages la guarda hasta 10 minutos).
   // Al abrir el inicio se consulta version.json sin caché; si hay una más nueva se ofrece actualizar, y "Actualizar"
   // abre la página con ?v=<versión>, una dirección nueva que el navegador no tiene guardada.
-  const APP_VERSION = '8.4';
+  const APP_VERSION = '8.5';
   const newVersionUrl = (href, v) => { const u = new URL(href); u.searchParams.set('v', v); return u.toString(); }; // conserva ?sala= y ?servidor=
   async function checkVersion() {
     if (typeof fetch !== 'function' || !/^https?:$/.test(location.protocol)) return;
@@ -3576,7 +3773,7 @@ const Engine = (() => {
   checkVersion();
   window.addEventListener('focus', () => { if (!$('menu').classList.contains('hidden')) checkVersion(); });
   window.__polychess = { get state() { return state; }, get mode() { return mode; }, get net() { return net; }, E, SF, THEMES: BOARD_THEMES,
-    newVersionUrl, load(st) { state = st; if (mode === 'host') hostBroadcast(); else render(); } };
+    newVersionUrl, setOpenings(j) { OPENINGS = j; }, openingOf, load(st) { state = st; if (mode === 'host') hostBroadcast(); else render(); } };
 })();
 </script>
 </body>

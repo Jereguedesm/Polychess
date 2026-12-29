@@ -13,6 +13,35 @@ Cada entrada: fecha, qué se decidió, quién lo decidió y por qué. "Jere" = d
 - **Servidor en Cloudflare Workers + Durable Objects** (Jere aprobó Cloudflare el 2026-12-28; la propuesta es del 2026-12-28): reemplaza la conexión directa entre dispositivos (P2P), que falló en la prueba real del 2026-12-27.
 - **Criterio de terminado del servidor** (acordado el 2026-12-28): 4 dispositivos en redes distintas juegan una partida completa.
 
+## 2026-12-29 (v8.5: panel, apertura, pedir deshacer, carteles y Más opciones)
+
+Pedidos de Jere del 29/12 (16:18 a 16:22). Plan por versiones (por defecto): v8.5 panel y menús; v8.6 flechas, círculos y premove; v8.7 reloj. Terminado para cada una: pruebas automáticas al día (incluida la de pantallas en Chromium) y la versión publicada; después, la prueba de Jere.
+
+- **Lista de jugadas compacta** (Jere: "debería ser más compacto y seguir la notación por número, no diciendo blanco/negro"). De a 2: "1. e4 e5", una fila por número. De a 3 o 4 (por defecto): una fila por vuelta, una columna por jugador y el punto de color arriba de cada columna. Fuera de las reglas clásicas, cada jugada se anota como pieza, captura y casilla de llegada ("Nxk5"); la jugada completa queda al pasar el mouse. Los avisos (tablas, rendición, eliminaciones) van en una línea aparte. En teléfono, la lista va en una sola línea que se desplaza de costado.
+- **Turno** (Jere: "La marca del tablero alcanza para ver quién va"; los carteles "solo deberían estar en modos complicados de entender y seguir, y mejor hechos"). Sin cartel TURNO en ningún modo. El cartel queda solo para el resultado y para indicar dónde colocar la dama de refuerzo.
+  - De a 2 en el dispositivo: sin lista de jugadores.
+  - De a 2 en línea: la lista queda, para nombres y conexión, sin marcar el turno.
+  - De a 3 o 4 (por defecto): una barra del color del jugador en su fila, sin el texto "Juega".
+- **Nombre de la apertura en vivo**, solo de a 2 con reglas clásicas (Jere: "que etiquete la apertura como en otras plataformas, en el modo clásico").
+  - Datos: lichess chess-openings (3865 aperturas, dominio público / CC0), en vendor/openings/*.tsv. tools/build-openings.js los pasa a vendor/openings.json (450 KB), que se descarga la primera vez que hace falta.
+  - Se muestra la última posición de la partida que tiene nombre, como en lichess. También aparece en el análisis.
+- **Pedir deshacer en línea** (Jere: "No debería haber opción de deshacer en el modo online... Sí debería haber solicitud de deshacer, que el otro puede aceptar o no y caduca en 10 segundos").
+  - Deshacer directo ya no aparecía en línea. Sigue en partidas en el dispositivo y contra Stockfish.
+  - Deshace todo desde la última jugada de quien lo pidió (por defecto, como lichess: si el rival ya respondió, se deshacen las dos).
+  - Tienen que aceptar todos los que siguen en juego, igual que las tablas (por defecto). Se cae con la próxima jugada o si alguien lo rechaza.
+  - El servidor no guarda estados viejos: guarda la posición inicial y la lista de acciones, y para deshacer las vuelve a jugar. Así no se acerca al límite de 128 KB por valor guardado de Cloudflare.
+  - Los 10 s los cuenta el servidor con su reloj; cada dispositivo recibe cuánto falta.
+  - En la conexión directa entre dispositivos (P2P, que solo se usa sin servidor) no hay Pedir deshacer.
+- **Carteles** (Jere: "si clickeo fuera de este cartel, el mismo debería cerrarse"; "El botón de cerrar que tenga algún color que resalte más").
+  - Reglas, estilos, análisis y confirmaciones se cierran con un clic afuera o con Esc. En una confirmación, cerrar equivale a "no".
+  - Por defecto quedan afuera la coronación (falta elegir la pieza) y el resultado de la partida (sus botones son la única salida a la revancha y al análisis).
+  - Los botones Cerrar pasan a dorado, y el ✕ del análisis también.
+- **Más opciones en PC** (Jere: "Evitá el scroll en medida de lo posible, salvo en teléfono... Usá todo el espacio en pantalla, no temas en achicar botones").
+  - Al abrirlo ocupa el lugar de la configuración, en tres columnas: vista previa y opciones de juego; ejércitos; colores del tablero. Los botones Jugar quedan a la derecha.
+  - La vista previa queda a la vista mientras se eligen los colores. "Volver a la configuración" lo cierra.
+  - Entre 900 y 1099 px de ancho (por ejemplo 1024×768), Crear partida va en dos columnas, con resumen, botones y Más opciones en una fila arriba.
+  - prueba-pantalla.html suma 1024×768 y controla Más opciones abierto en 5 tipos de partida: sin desplazamiento, con la vista previa, los ejércitos y los colores del tablero a la vista. Resultado en Chromium: 355 comprobaciones OK.
+
 ## 2026-12-28 (v8.4: Elo aproximado en cada nivel contra Stockfish)
 
 - **Pedido de Jere** (21:56): "en lugar de elegir un nivel a ciegas, me marque el elo aproximado de stockfish. Nivel 3 fue más débil de lo que esperaba". El selector muestra ahora "nivel · ≈Elo" y el nombre del rival dice su Elo, por ejemplo "Stockfish (≈1600)".

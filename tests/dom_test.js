@@ -72,6 +72,15 @@ click(sq(7, 1)); click(sq(7, 3));
 click(sq(1, 6)); click(sq(3, 6));
 click(sq(6, 12)); click(sq(6, 10));
 ok(d.getElementById('turnWho').textContent.includes('Blanco'), 'vuelta completa, otra vez Blanco');
+{ // v8.5: sin cartel de turno; lista de jugadores con barra en quien juega; jugadas compactas por vuelta
+  ok(d.getElementById('turnBox').classList.contains('hidden'), 'sin cartel de turno durante la partida (alcanza la marca del tablero)');
+  const act = d.querySelectorAll('#players .pl.active');
+  ok(act.length === 1 && act[0].textContent.includes('Blanco') && !d.getElementById('players').textContent.includes('Juega'), 'de a 4: la lista marca a quien le toca sin el texto "Juega"');
+  const rows = [...d.querySelectorAll('#log .mrow:not(.mhead)')];
+  ok(d.getElementById('log').classList.contains('mlist') && d.querySelectorAll('#log .mhead .dot').length === 4 && rows.length === 1 && rows[0].querySelector('.mn').textContent === '1.' && rows[0].querySelectorAll('.mc').length === 4,
+    `jugadas en una fila por vuelta, con un punto de color por columna (${rows.map(r => r.textContent).join(' | ')})`);
+  ok(!/Blanco:|Azul:/.test(d.getElementById('log').textContent), 'la lista no repite el nombre del jugador en cada jugada');
+}
 // arrastrar: el stub de elementFromPoint usa casillas de 40 px
 d.elementFromPoint = (x, y) => sq(Math.floor(y / 40), Math.floor(x / 40));
 const ptr = (type, r, c) => { const e = new w.MouseEvent(type, { bubbles: true, cancelable: true, clientX: c * 40 + 20, clientY: r * 40 + 20, button: 0 });
@@ -198,7 +207,7 @@ click(d.getElementById('btnMenu')); click(d.getElementById('btnContinue'));
 click(sq(13, 4));
 ok(sq(13, 3).classList.contains('move') || sq(13, 3).classList.contains('cap'), '960: la torre propia se marca como destino del enroque');
 click(sq(13, 3));
-ok(sq(13, 5).querySelector('.pc') && sq(13, 6).querySelector('.pc') && !sq(13, 3).querySelector('.pc') && d.getElementById('log').textContent.includes('enroque'), '960: tocar la torre enroca (rey a la c, torre a la d)');
+ok(sq(13, 5).querySelector('.pc') && sq(13, 6).querySelector('.pc') && !sq(13, 3).querySelector('.pc') && d.getElementById('log').textContent.includes('O-O'), '960: tocar la torre enroca (rey a la c, torre a la d)');
 click(d.getElementById('btnMenu')); click(vbtn('[data-s="clasica"]'));
 ok(vbtn('[data-s="clasica"]').classList.contains('selected'), 'se puede volver a la posición clásica');
 // Codo a codo (local)
@@ -428,5 +437,30 @@ ok(/const SERVER_URL = 'https:\/\/polychess\.jereguedesm\.workers\.dev'/.test(ht
   const cell = parseFloat(d.documentElement.style.getPropertyValue('--cell')), Wd = pc.state.layout === 'tri' || pc.state.layout === 'codo' ? 16 : pc.state.layout === 'duo' ? 8 : 14;
   ok(cell * Wd >= .92 * 412, `teléfono 412×915: el tablero ocupa ${Math.round(100 * cell * Wd / 412)}% del ancho (${pc.state.layout}, casilla ${cell} px)`);
   ok(/#boardWrap\{order:0\}/.test(html) && /#panel\{order:1;flex:1 1 auto;min-height:0/.test(html), 'en vertical el tablero va primero y el panel se desplaza por dentro'); }
+{ // v8.5: carteles que se cierran con un clic afuera o con Esc; la coronación no
+  const ov = id => d.getElementById(id), shown = id => !ov(id).classList.contains('hidden');
+  const outside = id => { ov(id).dispatchEvent(new w.MouseEvent('pointerdown', { bubbles: true })); ov(id).dispatchEvent(new w.MouseEvent('click', { bubbles: true })); };
+  const esc = () => d.dispatchEvent(new w.KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+  ov('rulesOverlay').classList.remove('hidden'); click(ov('rulesOverlay').querySelector('h2'));
+  ok(shown('rulesOverlay'), 'un clic dentro del cartel no lo cierra');
+  outside('rulesOverlay'); ok(!shown('rulesOverlay'), 'reglas: un clic afuera cierra el cartel');
+  ov('rulesOverlay').classList.remove('hidden'); esc(); ok(!shown('rulesOverlay'), 'reglas: Esc cierra el cartel');
+  ov('styleOverlay').classList.remove('hidden'); outside('styleOverlay'); ok(!shown('styleOverlay'), 'estilos: un clic afuera cierra el cartel');
+  ov('confirmOverlay').classList.remove('hidden'); esc(); ok(!shown('confirmOverlay'), 'confirmación: Esc la cierra como "no"');
+  ov('promoOverlay').classList.remove('hidden'); outside('promoOverlay'); esc(); ok(shown('promoOverlay'), 'la coronación no se cierra con un clic afuera ni con Esc (falta elegir la pieza)'); ov('promoOverlay').classList.add('hidden');
+  ok(d.getElementById('styleClose').classList.contains('primary') && d.getElementById('btnRulesClose').classList.contains('primary'), 'los botones Cerrar son dorados (los primarios del juego)');
+}
+{ // v8.5: nombre de la apertura en 1 contra 1 con reglas clásicas, con los datos de lichess (vendor/openings.json)
+  const P = w.__polychess, E = P.E; P.setOpenings(JSON.parse(fs.readFileSync(require('path').join(require('path').dirname(process.argv[2]), 'vendor/openings.json'), 'utf8')));
+  let st = E.newGame(['Blanco', 'Negro'], { layout: 'duo', rules: 'classic' });
+  for (const u of ['e2e4', 'c7c6', 'd2d4', 'd7d5', 'e4e5', 'c8f5', 'g1f3', 'e7e6']) { const x = E.fromUci(st, u); st = E.applyMove(st, x.mv, x.promo); }
+  P.load(st);
+  ok(d.getElementById('openingName').textContent === 'B12 Caro-Kann Defense: Advance Variation, Short Variation' && !d.getElementById('openingName').classList.contains('hidden'), `apertura en vivo: "${d.getElementById('openingName').textContent}"`);
+  const rows = [...d.querySelectorAll('#log .mrow')].map(r => [...r.children].map(c => c.textContent).join(' '));
+  ok(rows.join(' | ') === '1. e4 c6 | 2. d4 d5 | 3. e5 Bf5 | 4. Nf3 e6' && !d.querySelector('#log .mhead'), `1 contra 1: "1. e4 c6" sin encabezado (${rows.join(' | ')})`);
+  ok(d.getElementById('turnBox').classList.contains('hidden') && d.getElementById('players').classList.contains('hidden'), '1 contra 1 en el dispositivo: sin cartel de turno ni lista de jugadores');
+  let st2 = E.newGame(['Blanco', 'Negro'], { layout: 'duo', rules: 'polychess' }); const x = E.fromUci(st2, 'e2e4'); st2 = E.applyMove(st2, x.mv, x.promo); P.load(st2);
+  ok(d.getElementById('openingName').classList.contains('hidden'), 'con reglas de Polychess no se muestra apertura');
+}
 ok(errors.length === 0, 'sin errores de JavaScript ' + JSON.stringify(errors));
 console.log(fails ? fails + ' FALLAS' : 'Todo OK'); process.exit(fails ? 1 : 0);

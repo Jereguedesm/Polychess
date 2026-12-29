@@ -32,7 +32,7 @@ let sent = 0; // mensajes entrantes al servidor (los que cobra Cloudflare a raz�
   const tag = Math.random().toString(36).slice(2, 6); // tokens únicos por corrida
   const h = await (await fetch(BASE + '/health')).json();
   ok(h.ok === true, `el servidor responde /health (versión ${h.version || 'anterior a la 8.1'})`);
-  ok(h.version === '8.2', 'el servidor desplegado tiene la última versión del código (8.2); si falla, Cloudflare no tomó el último cambio del repositorio');
+  ok(h.version === '8.5', 'el servidor desplegado tiene la última versión del código (8.5); si falla, Cloudflare no tomó el último cambio del repositorio');
   ok((await fetch(BASE + '/ws/AB')).status === 426, 'sin WebSocket responde 426');
 
   // Sala inexistente
@@ -188,6 +188,40 @@ let sent = 0; // mensajes entrantes al servidor (los que cobra Cloudflare a raz�
     ok(good === 8 && rejected === 8 && wrongAccepted === 0, `dos dispositivos con dos lugares cada uno: cada uno mueve solo en sus turnos (${good}/8 jugadas del dueño, ${rejected}/8 intentos ajenos rechazados)`);
     ok(P1.lastState.seats.filter(x => x && x.token === P1.token).length === 2 && P2.lastState.seats.filter(x => x && x.token === P2.token).length === 2, 'cada dispositivo se reconoce dueño de sus dos lugares');
     P1.ws.close(); P2.ws.close();
+  }
+  // ---------- Pedir deshacer (v8.5): el rival acepta o rechaza; caduca a los 10 s; se cae con la próxima jugada ----------
+  {
+    const CD = code(), A = await client(CD, 'tUA'+tag, 'Ana'), B = await client(CD, 'tUB'+tag, 'Beto');
+    A.send({ type: 'create', token: A.token, name: A.name, opts: { variant: 'ffa', layout: 'duo', rules: 'classic' } });
+    await A.wait(m => m.type === 'lobby'); B.send({ type: 'hello', token: B.token, name: B.name }); await B.wait(m => m.type === 'lobby');
+    A.send({ type: 'claim', seat: 0 }); B.send({ type: 'claim', seat: 2 });
+    await until(() => A.last && A.last.seats && A.last.seats[0] && A.last.seats[2]);
+    A.send({ type: 'start' }); await until(() => A.lastState && B.lastState);
+    const init = JSON.stringify(A.lastState.state.board);
+    const mv = (P, fr, fc, tr, tc) => P.send({ type: 'move', mv: { fr, fc, tr, tc } });
+    const st = () => A.lastState.state, stB = () => B.lastState.state;
+    B.clear(); B.send({ type: 'undoAsk' });
+    ok(!!await B.wait(m => m.type === 'error' && /jugada/.test(m.msg)), 'deshacer: sin jugadas propias no se puede pedir');
+    mv(A, 6, 4, 4, 4); await until(() => stB().moveNo === 1); mv(B, 1, 4, 3, 4); await until(() => st().moveNo === 2);
+    A.send({ type: 'undoAsk' });
+    ok(await until(() => stB().undoReq && stB().undoReq.by === 0 && B.lastState.undoLeft > 8000 && B.lastState.undoLeft <= 10000), `deshacer: el pedido le llega al rival con su cuenta regresiva (${B.lastState.undoLeft} ms)`);
+    B.send({ type: 'undoAnswer', yes: false });
+    ok(await until(() => !st().undoReq && st().moveNo === 2), 'deshacer: si el rival rechaza, no se deshace nada');
+    A.send({ type: 'undoAsk' }); await until(() => stB().undoReq);
+    B.send({ type: 'undoAnswer', yes: true });
+    ok(await until(() => st().moveNo === 0 && st().turn === 0 && JSON.stringify(st().board) === init && !st().undoReq), 'deshacer: si acepta, vuelve a antes de la última jugada de quien lo pidió (también se deshace la respuesta)');
+    mv(A, 6, 3, 4, 3); await until(() => stB().moveNo === 1);
+    ok(stB().sans && stB().sans.join(' ') === 'd4', `deshacer: la partida sigue normal después (${stB().sans && stB().sans.join(' ')})`);
+    mv(B, 1, 3, 3, 3); await until(() => st().moveNo === 2);
+    A.send({ type: 'undoAsk' }); await until(() => stB().undoReq);
+    mv(B, 0, 6, 2, 5); await until(() => B.lastState.state.moveNo === 2); // no es su turno: no pasa nada
+    mv(A, 7, 6, 5, 5); await until(() => stB().moveNo === 3);
+    ok(!stB().undoReq, 'deshacer: el pedido se cae con la próxima jugada');
+    B.send({ type: 'undoAsk' }); await until(() => st().undoReq);
+    await sleep(10300);
+    A.send({ type: 'undoAnswer', yes: true });
+    ok(await until(() => !stB().undoReq && stB().moveNo === 3), 'deshacer: a los 10 s caduca y aceptarlo después no deshace nada');
+    A.ws.close(); B.ws.close();
   }
   return { fails, latency: lat };
 }

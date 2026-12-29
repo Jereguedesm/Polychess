@@ -2,7 +2,7 @@
 // El Durable Object es la autoridad de la partida: valida cada jugada con el mismo motor que el navegador
 // (server/src/engine.js, copiado de index.html) y le manda a cada dispositivo solo lo que puede ver.
 // Usa la API de hibernación de WebSockets: mientras nadie mueve, la sala no consume cómputo.
-const SERVER_VERSION = '8.2'; // se informa en /health para saber qué versión está desplegada
+const SERVER_VERSION = '8.5'; // se informa en /health para saber qué versión está desplegada
 import { DurableObject } from 'cloudflare:workers';
 import E from './engine.js';
 
@@ -85,7 +85,9 @@ export class Room extends DurableObject {
     const base = { code: r.code, seats, colors: r.colors, chat: this.visibleChat(token), admin: token === r.admin,
       variant: o.variant, teamRule: o.teamRule, showCheck: o.showCheck, allowPass: o.allowPass, passLimit: o.passLimit,
       fog: o.fog, c960: o.c960, layout: o.layout || 'cross', rules: o.rules || 'polychess' };
-    return r.started ? { type: 'state', state: E.fogView(r.state, this.fogTeam(token)), ...base } : { type: 'lobby', ...base };
+    // undoLeft: ms que le quedan al pedido de deshacer, medidos con el reloj del servidor (cada dispositivo los cuenta con el suyo)
+    const undoLeft = r.started && r.state && r.state.undoReq ? Math.max(0, r.state.undoReq.exp - Date.now()) : 0;
+    return r.started ? { type: 'state', state: E.fogView(r.state, this.fogTeam(token)), undoLeft, ...base } : { type: 'lobby', ...base };
   }
   broadcast() {
     for (const ws of this.sockets()) { const a = this.att(ws); if (a.token) this.send(ws, this.snapshot(a.token)); }
@@ -159,9 +161,9 @@ export class Room extends DurableObject {
       changed = true;
     } else if (msg.type === 'start' && !r.started && token === r.admin) {
       if (this.seatList().some(q => !r.seats[q])) { err('Faltan jugadores.'); return; }
-      r.started = true; r.state = this.newState(); changed = true;
+      r.started = true; r.state = this.newState(); r.init = r.state; r.acts = []; changed = true;
     } else if (msg.type === 'again' && r.started && token === r.admin && E.isOver(r.state)) {
-      r.state = this.newState(); changed = true;
+      r.state = this.newState(); r.init = r.state; r.acts = []; changed = true;
     } else if (r.started && r.state && !E.isOver(r.state)) {
       const st = r.state, awaiting = st.awaitQueen !== null && st.awaitQueen !== undefined;
       const owns = q => r.seats[q] && r.seats[q].token === token;
@@ -172,16 +174,31 @@ export class Room extends DurableObject {
         if (!mv) { err('Jugada no válida.'); this.send(ws, this.snapshot(token)); return; }
         const promo = ['Q', 'R', 'B', 'N'].includes(msg.promo) ? msg.promo : 'Q';
         r.state = E.applyMove(st, mv, mv.promo ? promo : null); changed = true;
+        this.record({ t: 'move', q: st.turn, mv: { fr, fc, tr, tc }, promo: mv.promo ? promo : null });
       } else if (msg.type === 'resign' || msg.type === 'drawOffer' || msg.type === 'drawAnswer') { // rendirse y tablas de común acuerdo
         const mine = [0, 1, 2, 3].filter(x => owns(x) && st.alive[x]);
         const q = msg.type === 'drawAnswer' ? mine.find(x => st.drawOffer && E.drawNeeded(st).includes(x) && !st.drawOffer.yes.includes(x)) : mine[0];
         if (q === undefined) return;
         const next = msg.type === 'resign' ? E.resign(st, q) : msg.type === 'drawOffer' ? E.offerDraw(st, q) : E.answerDraw(st, q, !!msg.yes);
-        if (next) { r.state = next; changed = true; }
+        if (next) { r.state = next; changed = true; this.record({ t: msg.type, q, yes: !!msg.yes }); }
       } else if (msg.type === 'pass' && !awaiting && owns(st.turn) && E.canPass(st, st.turn)) {
-        const next = E.passTurn(st); if (next) { r.state = next; changed = true; }
+        const next = E.passTurn(st); if (next) { r.state = next; changed = true; this.record({ t: 'pass', q: st.turn }); }
       } else if (msg.type === 'queen' && awaiting && owns(st.awaitQueen)) {
-        const next = E.placeQueen(st, +msg.r, +msg.c); if (next) { r.state = next; changed = true; }
+        const next = E.placeQueen(st, +msg.r, +msg.c); if (next) { r.state = next; changed = true; this.record({ t: 'queen', q: st.awaitQueen, r: +msg.r, c: +msg.c }); }
+      } else if (msg.type === 'undoAsk') { // pedir deshacer: tiene que haber hecho alguna jugada en esta partida
+        const now = Date.now(), mine = [0, 1, 2, 3].filter(x => owns(x) && st.alive[x]);
+        const q = mine.map(x => [x, this.lastMoveOf(x)]).filter(([, i]) => i >= 0).sort((a, b) => b[1] - a[1]).map(([x]) => x)[0];
+        if (q === undefined) { err('Todavía no hiciste ninguna jugada que se pueda deshacer.'); return; }
+        const next = E.requestUndo(st, q, now); if (next) { r.state = next; changed = true; }
+      } else if (msg.type === 'undoAnswer' && st.undoReq) {
+        const now = Date.now(), mine = [0, 1, 2, 3].filter(x => owns(x) && st.alive[x]);
+        const q = mine.find(x => E.undoNeeded(st).includes(x) && !st.undoReq.yes.includes(x));
+        if (q === undefined) return;
+        const res = E.answerUndo(st, q, !!msg.yes, now);
+        if (res) {
+          r.state = res.state; changed = true;
+          if (res.accepted) { const by = st.undoReq.by, i = this.lastMoveOf(by); if (i >= 0) this.rewind(i, by); }
+        }
       }
     }
     if (changed) { await this.save(); this.broadcast(); }
@@ -199,6 +216,28 @@ export class Room extends DurableObject {
       await this.save();
     }
     this.broadcast();
+  }
+
+  // Registro de acciones de la partida desde r.init: permite deshacer volviendo a jugarlas (no hace falta guardar estados viejos).
+  record(act) { const r = this.room; if (r.acts) { r.acts.push(act); if (r.acts.length > 3000) r.acts = null; } }
+  lastMoveOf(q) { const a = this.room.acts; if (!a) return -1; for (let i = a.length - 1; i >= 0; i--) if (a[i].t === 'move' && a[i].q === q) return i; return -1; }
+  // Vuelve a la posición anterior a la acción número n (la última jugada de quien pidió deshacer).
+  rewind(n, by) {
+    const r = this.room; let st = r.init;
+    for (const a of r.acts.slice(0, n)) {
+      let next = null;
+      if (a.t === 'move') { const mv = E.legalMoves(st, a.mv.fr, a.mv.fc).find(m => m.tr === a.mv.tr && m.tc === a.mv.tc); next = mv && E.applyMove(st, mv, a.promo); }
+      else if (a.t === 'pass') next = E.passTurn(st);
+      else if (a.t === 'queen') next = E.placeQueen(st, a.r, a.c);
+      else if (a.t === 'resign') next = E.resign(st, a.q);
+      else if (a.t === 'drawOffer') next = E.offerDraw(st, a.q);
+      else if (a.t === 'drawAnswer') next = E.answerDraw(st, a.q, a.yes);
+      if (!next) return; // no debería pasar: si algo no se puede volver a jugar, no se deshace nada
+      st = next;
+    }
+    st = JSON.parse(JSON.stringify(st));
+    st.log.push(`Se deshace la última jugada de ${E.nm(st, by)}.`); (st.logBy = st.logBy || []).length = st.log.length - 1; st.logBy.push(-1);
+    r.state = st; r.acts = r.acts.slice(0, n);
   }
 
   // Limpieza: borra la sala si pasaron 7 días sin actividad.

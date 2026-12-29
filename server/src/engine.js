@@ -524,10 +524,13 @@ const Engine = (() => {
   };
 
   // Registro de jugadas. by = jugador que la hizo (-1 = público); sirve para la niebla de guerra.
-  function addLog(state, text, by) {
+  // mv = { p, s } cuando la entrada es una jugada (para la lista compacta "1. e4 e5"); el resto son avisos.
+  function addLog(state, text, by, mv) {
     state.log.push(text);
     (state.logBy = state.logBy || []).length = state.log.length - 1;
     state.logBy.push(by === undefined ? -1 : by);
+    (state.logMv = state.logMv || []).length = state.log.length - 1;
+    state.logMv.push(mv || null);
   }
 
   function eliminate(state, q, reason) {
@@ -694,6 +697,7 @@ const Engine = (() => {
     const keep = state.log.map((_, i) => by[i] === undefined || by[i] === -1 || TEAM_OF[by[i]] === team);
     v.log = state.log.filter((_, i) => keep[i]);
     v.logBy = by.filter((_, i) => keep[i]);
+    v.logMv = (state.logMv || []).filter((_, i) => keep[i]);
     if (v.last && !vis[id(v.last.tr, v.last.tc)]) v.last = null;
     v.ep = v.ep.map(e => e && vis[id(e.pr, e.pc)] ? e : null);
     v.stats = null;
@@ -724,10 +728,14 @@ const Engine = (() => {
     state.ep[p] = null;
     if (mv.dbl) state.ep[p] = { r: (mv.fr + mv.tr) / 2, c: (mv.fc + mv.tc) / 2, pr: mv.tr, pc: mv.tc };
 
-    let txt = `${nm(state, p)}: ${moveLabel(prev, mv, promoType, rec && rec.san)}`;
+    const label = moveLabel(prev, mv, promoType, rec && rec.san);
+    let txt = `${nm(state, p)}: ${label}`;
     if (mv.castle) txt += ' (enroque)';
     if (captured && (state.players || [0, 1, 2, 3]).length > 2) txt += `, captura ${NAMES[captured.t]} ${state.alive[captured.p] ? 'de ' + nm(state, captured.p) : 'gris'}`;
-    addLog(state, txt, p);
+    // en la lista compacta: SAN si la hay; si no, pieza, captura y casilla de llegada (la jugada completa queda en el texto)
+    const capd = !!(captured && !mv.castle);
+    const short = rec && rec.san ? rec.san : mv.castle ? label : (pc.t === 'P' ? (capd ? sqLabel(prev, mv.fr, mv.fc).replace(/\d+$/, '') + 'x' : '') : SAN_LETTER[pc.t] + (capd ? 'x' : '')) + sqLabel(prev, mv.tr, mv.tc) + (mv.promo ? '=' + (promoType || 'Q') : '');
+    addLog(state, txt, p, { p, s: short, l: label });
 
     // Estadísticas
     if (!state.stats) state.stats = blankStats();
@@ -755,6 +763,7 @@ const Engine = (() => {
     const lt = mv.castle && mv.kto ? mv.kto : [mv.tr, mv.tc];
     state.last = { fr: mv.fr, fc: mv.fc, tr: lt[0], tc: lt[1] };
     if (state.drawOffer) { state.drawOffer = null; addLog(state, 'La oferta de tablas se cae con la jugada.', -1); }
+    state.undoReq = null; // un pedido de deshacer se cae con la próxima jugada
     state.moveNo++;
     state.passStreak = 0;
     if (state.justPassed) state.justPassed[p] = false;
@@ -802,6 +811,33 @@ const Engine = (() => {
     state.drawOffer.yes.push(p);
     if (drawNeeded(state).every(q => state.drawOffer.yes.includes(q))) { state.drawOffer = null; drawGame(state, 'acuerdo entre los jugadores'); }
     return state;
+  }
+
+  // Pedido de deshacer en línea (Jere, 29/12: "Sí debería haber solicitud de deshacer, que el otro puede aceptar o no y caduca
+  // en 10 segundos"). Lo pide un jugador en juego; tienen que aceptarlo todos los demás que siguen en juego. Caduca a los 10 s
+  // (now = hora del servidor en ms), con la próxima jugada o si alguien lo rechaza. Qué se deshace lo decide quien guarda las
+  // jugadas (el servidor): todo desde la última jugada de quien lo pidió.
+  const UNDO_MS = 10000;
+  const undoNeeded = state => [0, 1, 2, 3].filter(q => state.alive[q] && (!state.undoReq || q !== state.undoReq.by));
+  const undoLive = (state, now) => !!(state.undoReq && now < state.undoReq.exp);
+  function requestUndo(prev, p, now) {
+    if (isOver(prev) || !prev.alive[p] || undoLive(prev, now)) return null;
+    const state = JSON.parse(JSON.stringify(prev));
+    state.undoReq = { by: p, yes: [], exp: now + UNDO_MS };
+    addLog(state, `${nm(state, p)} pide deshacer su última jugada.`, -1);
+    return state;
+  }
+  // Devuelve { state, accepted }: accepted = todos dijeron que sí (el que guarda las jugadas tiene que deshacer).
+  function answerUndo(prev, p, yes, now) {
+    const o = prev.undoReq;
+    if (isOver(prev) || !o || !undoNeeded(prev).includes(p) || o.yes.includes(p)) return null;
+    const state = JSON.parse(JSON.stringify(prev));
+    if (!undoLive(prev, now)) { state.undoReq = null; return { state, accepted: false }; }
+    if (!yes) { state.undoReq = null; addLog(state, `${nm(state, p)} rechaza deshacer.`, -1); return { state, accepted: false }; }
+    state.undoReq.yes.push(p);
+    const accepted = undoNeeded(state).every(q => state.undoReq.yes.includes(q));
+    if (accepted) state.undoReq = null;
+    return { state, accepted };
   }
 
   // Tablas del ajedrez clásico (solo 2 jugadores con reglas clásicas).
@@ -1022,7 +1058,7 @@ const Engine = (() => {
   // Cada función pública toma la geometría del estado o tablero que recibe como primer argumento.
   const pub = { nm, fogView, visibleSquares, passTurn, canPass, passLeft, standings, isOver, placeQueen,
     queenSquares, legalMoves, allLegal, applyMove, inCheck, kingPos, isAttacked, advanceTurn, toFen, toUci, fromUci, sanOf,
-    resign, offerDraw, answerDraw, drawNeeded };
+    resign, offerDraw, answerDraw, drawNeeded, requestUndo, answerUndo, undoNeeded, undoLive };
   const wrapped = {};
   for (const [k, f] of Object.entries(pub)) wrapped[k] = function (a, ...rest) { if (a && (Array.isArray(a) || a.board)) use(a); return f(a, ...rest); };
   return { ...wrapped, tri: { step: triStep, next: triNext, shape: triShape }, circ: { shape: circShape, layout: n => ({ ...LAYOUTS['circ' + n], valid: undefined, home: undefined, progress: undefined, rankIdx: undefined, homeZone: undefined }) }, fenBoard, analyzable, sqName, coordOf, sqLabel, ANALYSIS, setup960, valid960, N: 14, PLAYERS, ORDER, NAMES, PROMO_PROGRESS, KING_CAPTURE, VALUE, TEAM_OF, partner, newGame, geo,
