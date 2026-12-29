@@ -367,6 +367,7 @@
     .wizside #moreOpts{flex:0 0 auto;font-size:13px;display:flex;align-items:center} .wizside #moreOpts .mo-long{display:none}
     .wizside .playbar .wizsum{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:12px;padding:8px 10px;align-self:center;min-width:0;flex:1 1 0}
     #wizard .vopt > span{font-size:11.5px;line-height:1.3}
+    #wizard .modes.compact .mode{padding:6px 10px} #wizard .modes.compact .big{font-size:22px} #wizard .modes.compact .desc{font-size:11px}
   }
   /* Más opciones abierto en PC (Jere, 29/12: "Evitá el scroll... Usá todo el espacio en pantalla"): ocupa el lugar de la
      configuración, en columnas, con la vista previa a la vista al mismo tiempo que los colores; a la derecha siguen los botones. */
@@ -455,6 +456,10 @@
   .turn .who{margin-top:0}
   .pl .st{margin-left:auto;font-size:13px;color:var(--muted)}
   .pl .st.chk{color:#ff6b6b;font-weight:700}
+  .pl .clk{flex:0 0 auto;font-variant-numeric:tabular-nums;font-weight:700;font-size:17px;background:var(--bg);padding:2px 9px;border-radius:7px;min-width:62px;text-align:right}
+  .pl .clk.run{background:var(--accent);color:#1b1d22} .pl .clk.low{color:#ff6b6b} .pl .clk.run.low{background:#e05555;color:#fff}
+  .clockrow{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:8px;font-size:14px;color:var(--muted)}
+  .clockrow .clocklbl{display:flex;gap:6px;align-items:center} .clockrow .field{width:72px;padding:6px 8px;margin:0}
   .pl.out{opacity:.5}
   .pl.out .name{text-decoration:line-through}
   .log{background:var(--panel);border-radius:12px;padding:10px 14px;font-size:13px;color:#cfd5df;
@@ -550,7 +555,7 @@
       <div>
         <h1 class="wordmark">Poly<span>chess</span></h1>
         <div class="sub">Ajedrez sin límites.</div>
-        <div class="appver" id="appVersion">v8.6</div>
+        <div class="appver" id="appVersion">v8.7</div>
       </div>
     </header>
     <div class="newver hidden" id="newVersion"><span id="newVersionText"></span><button class="btn primary" id="btnNewVersion">Actualizar</button></div>
@@ -624,6 +629,7 @@
         <button class="mode" id="mode3"><div class="big">3</div><div class="desc">Hexágono o circular</div></button>
         <button class="mode" id="mode4"><div class="big">4</div><div class="desc">Cruz, codo a codo o circular</div></button>
       </div>
+      <div class="clockrow" id="clockRow"></div>
     </section>
     <section class="col wizpane" data-pane="2" id="paneTeams">
       <div class="section-title">Modo</div>
@@ -1013,6 +1019,8 @@ const Engine = (() => {
              setup,
              passesUsed: [0, 0, 0, 0], passStreak: 0 };
     if (st.opts.rules === 'classic') st.opts.allowPass = false; // los pases son una regla de Polychess
+    const ck = opts.clock; // reloj (v8.7): base e incremento en ms; left = lo que le queda a cada uno; moved = ya hizo su primera jugada
+    if (ck && ck.base >= 1000) st.clock = { base: Math.round(ck.base), inc: Math.max(0, Math.round(ck.inc || 0)), left: [0, 1, 2, 3].map(() => Math.round(ck.base)), moved: [false, false, false, false] };
     if (st.layout === 'tri' || st.layout === 'circ3') st.turn = st.players[Math.floor((opts.rand || Math.random)() * 3) % 3]; // de 3: empieza uno al azar (Jere)
     st.reps = { [positionKey(st)]: 1 }; // la posición inicial cuenta para la triple repetición (todos los modos)
     if (analyzable(st)) { st.fens = [toFen(st)]; st.ucis = []; st.sans = []; }
@@ -1608,6 +1616,34 @@ const Engine = (() => {
     else if (!state.teams && [0, 1, 2, 3].filter(q => state.alive[q]).length <= 1) advanceTurn(state);
     return state;
   }
+  // ----- Reloj (v8.7). El motor no mide el tiempo: quien juega (el dispositivo o el servidor) le pasa los ms usados. Como en
+  // lichess, la primera jugada de cada uno no gasta tiempo. Devuelve el estado con el reloj descontado e incrementado.
+  function chargeClock(state, p, ms) {
+    const ck = state.clock; if (!ck || !(p >= 0)) return state;
+    if (ck.moved[p]) ck.left[p] = Math.max(0, ck.left[p] - Math.max(0, ms)) + ck.inc;
+    ck.moved[p] = true;
+    return state;
+  }
+  // Sin tiempo: pierde (en todos contra todos queda eliminado; en 2 contra 2 pierde su duelo). De a 2 con reglas clásicas, si el
+  // rival no tiene material para dar mate, son tablas (regla de la FIDE).
+  function lowMaterial(state, q) {
+    const pcs = state.board.filter(x => x && x.p === q && x.t !== 'K');
+    return pcs.length === 0 || (pcs.length === 1 && (pcs[0].t === 'N' || pcs[0].t === 'B'));
+  }
+  function flag(prev, p) {
+    if (isOver(prev) || !prev.alive[p] || !prev.clock) return null;
+    const state = JSON.parse(JSON.stringify(prev));
+    state.clock.left[p] = 0; state.drawOffer = null; state.undoReq = null;
+    addLog(state, `${nm(state, p)} se queda sin tiempo.`, -1);
+    const others = (state.players || [0, 1, 2, 3]).filter(q => q !== p && state.alive[q]);
+    if (classic(state) && others.length === 1 && lowMaterial(state, others[0])) { drawGame(state, 'sin tiempo y sin material para dar mate'); return state; }
+    if (state.teams) resolveDuel(state, p, 'tiempo');
+    else eliminate(state, p, 'tiempo');
+    if (!isOver(state) && (!state.alive[state.turn] || state.turn === p)) advanceTurn(state);
+    else if (!state.teams && [0, 1, 2, 3].filter(q => state.alive[q]).length <= 1) advanceTurn(state);
+    return state;
+  }
+
   // Tablas de común acuerdo: las ofrece un jugador en juego y tienen que aceptarlas todos los demás que siguen en juego
   // (en 2 contra 2, los otros tres). La oferta se cae con la próxima jugada o si alguien la rechaza.
   const drawNeeded = state => [0, 1, 2, 3].filter(q => state.alive[q] && (!state.drawOffer || q !== state.drawOffer.by));
@@ -1873,7 +1909,7 @@ const Engine = (() => {
   // Cada función pública toma la geometría del estado o tablero que recibe como primer argumento.
   const pub = { nm, fogView, visibleSquares, passTurn, canPass, passLeft, standings, isOver, placeQueen,
     queenSquares, legalMoves, allLegal, applyMove, inCheck, kingPos, isAttacked, advanceTurn, toFen, toUci, fromUci, sanOf,
-    resign, offerDraw, answerDraw, drawNeeded, requestUndo, answerUndo, undoNeeded, undoLive };
+    resign, offerDraw, answerDraw, drawNeeded, requestUndo, answerUndo, undoNeeded, undoLive, chargeClock, flag };
   const wrapped = {};
   for (const [k, f] of Object.entries(pub)) wrapped[k] = function (a, ...rest) { if (a && (Array.isArray(a) || a.board)) use(a); return f(a, ...rest); };
   return { ...wrapped, tri: { step: triStep, next: triNext, shape: triShape }, circ: { shape: circShape, layout: n => ({ ...LAYOUTS['circ' + n], valid: undefined, home: undefined, progress: undefined, rankIdx: undefined, homeZone: undefined }) }, fenBoard, analyzable, sqName, coordOf, sqLabel, ANALYSIS, setup960, valid960, N: 14, PLAYERS, ORDER, NAMES, PROMO_PROGRESS, KING_CAPTURE, VALUE, TEAM_OF, partner, newGame, geo,
@@ -2164,14 +2200,35 @@ const Engine = (() => {
   const circOn = () => prefs.board === 'circ' && !(nPlayers() === 2 && prefs.opponent === 'bot');
   const variantOpts = () => quickCfg ? { ...quickCfg } : circOn() ? ({ variant: 'ffa', teamRule: 'refuerzo', fog: false, showCheck: prefs.showCheck !== false,
     allowPass: !!prefs.allowPass, passLimit: Number.isInteger(prefs.passLimit) && prefs.passLimit >= 1 && prefs.passLimit <= 10 ? prefs.passLimit : 3,
-    c960: prefs.c960 === 'same' || prefs.c960 === 'mixed' ? prefs.c960 : null, layout: 'circ' + nPlayers(), rules: 'polychess', bot: null })
+    c960: prefs.c960 === 'same' || prefs.c960 === 'mixed' ? prefs.c960 : null, layout: 'circ' + nPlayers(), rules: 'polychess', bot: null, clock: clockOf() })
     : ({ variant: prefs.variant === 'teams' && nPlayers() === 4 ? 'teams' : 'ffa', teamRule: prefs.teamRule === 'bughouse' ? 'bughouse' : 'refuerzo',
     fog: !!prefs.fog, showCheck: prefs.showCheck !== false, allowPass: !!prefs.allowPass,
     passLimit: Number.isInteger(prefs.passLimit) && prefs.passLimit >= 1 && prefs.passLimit <= 10 ? prefs.passLimit : 3,
     c960: prefs.c960 === 'same' || prefs.c960 === 'mixed' ? prefs.c960 : null,
     layout: prefs.players === 2 ? 'duo' : prefs.players === 3 ? 'tri' : prefs.variant === 'teams' && prefs.layout === 'codo' ? 'codo' : 'cross',
     rules: prefs.players === 2 && prefs.opponent === 'bot' ? 'classic' : rulesOf(nPlayers()),
-    bot: prefs.players === 2 && prefs.opponent === 'bot' ? { level: botLevel(), side: ['white', 'black', 'random'].includes(prefs.botSide) ? prefs.botSide : 'white' } : null });
+    bot: prefs.players === 2 && prefs.opponent === 'bot' ? { level: botLevel(), side: ['white', 'black', 'random'].includes(prefs.botSide) ? prefs.botSide : 'white' } : null, clock: clockOf() });
+  // Reloj (Jere, 29/12: "Tampoco hay modo de juego por tiempo"): ritmos de lichess más uno personalizado; sin reloj por defecto.
+  const CLOCKS = [['Sin reloj', [['none', 'Sin reloj']]], ['Bala', [['1+0', '1+0'], ['2+1', '2+1']]], ['Blitz', [['3+0', '3+0'], ['3+2', '3+2'], ['5+0', '5+0'], ['5+3', '5+3']]],
+    ['Rápida', [['10+0', '10+0'], ['10+5', '10+5'], ['15+10', '15+10']]], ['Clásica', [['30+0', '30+0'], ['30+20', '30+20']]], ['Otro', [['custom', 'Personalizado']]]];
+  const clampNum = (v, lo, hi, d) => { const n = parseFloat(v); return isFinite(n) ? Math.min(hi, Math.max(lo, n)) : d; };
+  function clockOf() {
+    const k = prefs.clock || 'none';
+    if (k === 'custom') return { base: Math.round(clampNum(prefs.clockMin, 0.25, 180, 5) * 60000), inc: Math.round(clampNum(prefs.clockInc, 0, 60, 0) * 1000) };
+    const m = /^(\d+)\+(\d+)$/.exec(k); return m ? { base: +m[1] * 60000, inc: +m[2] * 1000 } : null;
+  }
+  const clockName = ck => ck ? `${+(ck.base / 60000).toFixed(2)}+${Math.round(ck.inc / 1000)}` : '';
+  function drawClockRow() {
+    const k = prefs.clock || 'none', el = $('clockRow'); if (!el) return;
+    el.innerHTML = `<label class="clocklbl">Reloj <select class="pick o-clock" aria-label="Ritmo de juego">` +
+      CLOCKS.map(([g, list]) => `<optgroup label="${g}">${list.map(([v, t]) => `<option value="${v}" ${v === k ? 'selected' : ''}>${g !== 'Sin reloj' && g !== 'Otro' ? g + ' ' : ''}${t}</option>`).join('')}</optgroup>`).join('') + `</select></label>` +
+      (k === 'custom' ? `<label class="clocklbl"><input class="field o-cmin" type="number" min="0.25" max="180" step="0.25" value="${clampNum(prefs.clockMin, 0.25, 180, 5)}" aria-label="Minutos por jugador"> min</label>` +
+        `<label class="clocklbl">+ <input class="field o-cinc" type="number" min="0" max="60" step="1" value="${clampNum(prefs.clockInc, 0, 60, 0)}" aria-label="Segundos de incremento por jugada"> s</label>` : '');
+    el.querySelector('.o-clock').onchange = e => { prefs.clock = e.target.value; savePrefs(); drawClockRow(); drawSummary(); };
+    const cm = el.querySelector('.o-cmin'), ci = el.querySelector('.o-cinc');
+    if (cm) cm.onchange = () => { prefs.clockMin = clampNum(cm.value, 0.25, 180, 5); savePrefs(); drawSummary(); };
+    if (ci) ci.onchange = () => { prefs.clockInc = clampNum(ci.value, 0, 60, 0); savePrefs(); drawSummary(); };
+  }
   const botLevel = () => Number.isInteger(prefs.botLevel) && prefs.botLevel >= 1 && prefs.botLevel <= 8 ? prefs.botLevel : 4;
   // Opciones de la partida (las decide quien crea la partida o la sala).
   function drawGameOpts() {
@@ -2195,7 +2252,7 @@ const Engine = (() => {
     });
   }
   const RULES_TEXT = { classic: 'Reglas clásicas: no se puede dejar el rey en jaque y gana el jaque mate.', polychess: 'Reglas de Polychess: sin restricción de jaque, se pierde cuando te comen el rey.' };
-  const optsSummary = o => o.rules === 'classic' ? RULES_TEXT.classic : `${RULES_TEXT.polychess} Aviso de rey atacado: ${o.showCheck !== false ? 'sí' : 'no'}. Pasar el turno: ${o.rules !== 'classic' && o.allowPass ? `sí, ${o.passLimit} ${o.passLimit === 1 ? 'pase' : 'pases'} por jugador, nunca dos seguidos; dos pases seguidos terminan en empate` : 'no'}.`;
+  const optsSummary = o => (o.clock ? `Reloj ${clockName(o.clock)} (minutos + segundos por jugada). ` : '') + (o.rules === 'classic' ? RULES_TEXT.classic : `${RULES_TEXT.polychess} Aviso de rey atacado: ${o.showCheck !== false ? 'sí' : 'no'}. Pasar el turno: ${o.rules !== 'classic' && o.allowPass ? `sí, ${o.passLimit} ${o.passLimit === 1 ? 'pase' : 'pases'} por jugador, nunca dos seguidos; dos pases seguidos terminan en empate` : 'no'}.`);
   const RULE_TEXT = {
     refuerzo: 'Cuando termina un duelo, salen sus dos ejércitos y el compañero del ganador recibe una dama para su primera fila.',
     bughouse: 'La primera captura de un rey gana la partida para el equipo.',
@@ -2272,7 +2329,7 @@ const Engine = (() => {
         `<button class="vopt ${bot ? 'selected' : ''}" data-o="bot"><b>Contra Stockfish</b><span>El motor de ajedrez más fuerte, con 8 niveles. Solo en este dispositivo y con reglas clásicas.</span></button>${circBtn}</div>` +
         (bot ? `<div class="botopts"><label>Nivel <select class="pick o-level" aria-label="Nivel de Stockfish">${BOT_LEVELS.map((_, k) => `<option value="${k + 1}" ${k + 1 === v.bot.level ? 'selected' : ''}>${levelLabel(k)}</option>`).join('')}</select></label>` +
           `<label>Jugás con <select class="pick o-side" aria-label="Color propio"><option value="white" ${v.bot.side === 'white' ? 'selected' : ''}>blancas</option><option value="black" ${v.bot.side === 'black' ? 'selected' : ''}>negras</option><option value="random" ${v.bot.side === 'random' ? 'selected' : ''}>al azar</option></select></label></div>` +
-          `<div class="vnote">Junto a cada nivel, su Elo aproximado en la escala de motores (CCRL): de 4 a 8, según la calibración de Stockfish; de 1 a 3, medido jugando contra el nivel 4. No equivale exacto al de lichess o chess.com. La primera vez se descarga el motor (1,9 MB).</div>` : '');
+          `<div class="vnote">Elo aproximado en la escala de motores (CCRL), que no equivale exacto al de lichess: de 4 a 8, calibrado por Stockfish; de 1 a 3, medido acá. La primera vez se descarga el motor (1,9 MB).</div>` : '');
       el.querySelectorAll('[data-o]').forEach(b => b.onclick = () => { prefs.opponent = b.dataset.o; prefs.board = ''; savePrefs(); drawTeams(); drawVariant(); drawGameOpts(); drawWizOnline(); drawColorRows(); });
       bindCirc();
       const lv = el.querySelector('.o-level'); if (lv) lv.onchange = () => { prefs.botLevel = +lv.value; savePrefs(); drawSummary(); };
@@ -2289,7 +2346,7 @@ const Engine = (() => {
     });
   }
   function drawVariant() {
-    drawSummary();
+    drawSummary(); drawClockRow();
     const v = variantOpts();
     const html =
       // Un selector con una sola opción posible no se muestra (Jere, 28/12: "esto aplica para todo")
@@ -2333,6 +2390,7 @@ const Engine = (() => {
     else if (v.variant === 'teams') parts.push(`2 contra 2${v.layout === 'codo' ? ' codo a codo' : ''}, ${v.teamRule === 'bughouse' ? 'Bughouse' : 'Refuerzo'}`);
     else parts.push('4 jugadores, todos contra todos');
     parts.push(v.rules === 'classic' ? 'Reglas clásicas' : 'Reglas de Polychess');
+    if (v.clock) parts.push('Reloj ' + clockName(v.clock));
     if (v.c960) parts.push(v.c960 === 'same' ? '960 igual' : '960 distinta');
     if (v.rules !== 'classic') { parts.push(`Aviso de rey atacado: ${v.showCheck ? 'sí' : 'no'}`); parts.push(v.allowPass ? `${v.passLimit} ${v.passLimit === 1 ? 'pase' : 'pases'} por jugador` : 'sin pases'); }
     if (v.variant === 'teams' && v.fog) parts.push('niebla (solo en línea)');
@@ -2473,7 +2531,9 @@ const Engine = (() => {
     if (!lv.limit) return SF.search(fen, { depth: 1, movetime: 50, skill: 0, c960 });
     if (!botClock) botClock = { ms: BOT_CLOCK.ms };
     const t0 = performance.now();
-    return SF.search(fen, { elo: lv.elo, clock: { ms: Math.round(botClock.ms), inc: BOT_CLOCK.inc }, c960 }).then(res => {
+    // con reloj de partida, el motor no piensa más de lo que le queda en él (con un margen para la pausa y el dibujo)
+    const real = st.clock && st.clock.moved[st.turn] ? Math.max(200, clockLeft(st, st.turn) - 400) : Infinity;
+    return SF.search(fen, { elo: lv.elo, clock: { ms: Math.round(Math.min(botClock.ms, real)), inc: Math.min(BOT_CLOCK.inc, st.clock ? st.clock.inc : Infinity) }, c960 }).then(res => {
       botClock.ms = Math.max(1000, botClock.ms - (performance.now() - t0) + BOT_CLOCK.inc); return res; });
   };
   const levelLabel = k => `${k + 1} · ≈${BOT_LEVELS[k].elo}`;
@@ -2792,7 +2852,8 @@ const Engine = (() => {
   }
 
   function enterGame() {
-    selected = null; moves = [];
+    selected = null; moves = []; premove = null;
+    if (mode !== 'guest') clockT0 = Date.now(); // una partida guardada retoma el reloj donde quedó (no corre con el juego cerrado)
     GEO = E.geo(state);
     angle = rotateOpt ? playerAngle(state.turn) : baseAngle();
     show('game');
@@ -3021,19 +3082,20 @@ const Engine = (() => {
     // y conexión); en los modos de 3 o 4, la lista marca con una barra de color a quien le toca.
     const two = (state.players || [0, 1, 2, 3]).length === 2;
     $('turnBox').classList.toggle('hidden', !(E.isOver(state) || awaiting));
-    $('players').classList.toggle('hidden', two && !online());
+    $('players').classList.toggle('hidden', two && !online() && !state.clock);
     $('players').classList.toggle('duo', two);
-    $('players').innerHTML = (state.players || [0, 1, 2, 3]).map(q => {
+    const seatsShown = two && state.clock && Math.abs(((angle % 360) + 360) % 360 - 180) < 1 ? (state.players || [0, 2]).slice() : two && state.clock ? (state.players || [0, 2]).slice().reverse() : (state.players || [0, 1, 2, 3]);
+    $('players').innerHTML = seatsShown.map(q => { // de a 2 con reloj, como en lichess: arriba el rival, abajo quien está abajo en el tablero
       const seat = net.seats[q];
       const off = online() && seat && !seat.connected;
       const two = (state.players || [0, 1, 2, 3]).length === 2;
-      const outText = state.teams ? (state.out[q] || 'Fuera') : two ? (state.out[q] === 'abandono' ? 'Se rindió' : 'Perdió') : `Eliminado (${state.out[q]})`;
+      const outText = state.teams ? (state.out[q] || 'Fuera') : two ? ({ abandono: 'Se rindió', tiempo: 'Sin tiempo' }[state.out[q]] || 'Perdió') : `Eliminado (${state.out[q]})`;
       const lim = state.opts && state.opts.allowPass && state.opts.passLimit > 0 && state.alive[q] ? ` · pases: ${E.passLeft(state, q)}` : '';
       const st = (!state.alive[q] ? outText : off ? 'Desconectado' : checked[q] ? 'Rey atacado' : '') + lim;
       return `<div class="pl ${!two && q === t && state.alive[q] ? 'active' : ''} ${state.alive[q] ? '' : 'out'}" style="--pc:${colOf(q).fill}">
         ${dotHTML(q, state.alive[q])}
         <span class="name">${esc(E.nm(state, q))}${seatLabel(q)}${state.teams ? `<small class="team">eq. ${E.TEAM_OF[q] + 1}</small>` : ''}</span>
-        <span class="st ${checked[q] || off ? 'chk' : ''}">${st}</span></div>`;
+        <span class="st ${checked[q] || off ? 'chk' : ''}">${st}</span>${state.clock ? `<span class="clk${q === t && !E.isOver(state) && state.clock.moved[q] ? ' run' : ''}" data-q="${q}">${fmtClock(clockLeft(state, q))}</span>` : ''}</div>`;
     }).join('');
     renderMoveList(state);
     renderOpening(state);
@@ -3137,6 +3199,37 @@ const Engine = (() => {
     render();
   }
 
+  // ----- Reloj (v8.7). El turno empezó en clockT0 (con el reloj de este dispositivo). En el dispositivo y contra Stockfish,
+  // este dispositivo descuenta el tiempo al jugar y declara la caída; en línea, el servidor (este solo le avisa cuando llega a 0).
+  let clockT0 = Date.now(), flagSent = null;
+  function clockLeft(st, q) {
+    const ck = st && st.clock; if (!ck) return null;
+    let v = ck.left[q];
+    if (!E.isOver(st) && q === st.turn && ck.moved[q] && (st.awaitQueen === null || st.awaitQueen === undefined)) v -= Date.now() - clockT0;
+    return Math.max(0, v);
+  }
+  function fmtClock(ms) {
+    if (ms < 20000) return (Math.floor(ms / 100) / 10).toFixed(1);
+    const t = Math.ceil(ms / 1000), h = Math.floor(t / 3600), m = Math.floor(t % 3600 / 60), sec = String(t % 60).padStart(2, '0');
+    return h ? `${h}:${String(m).padStart(2, '0')}:${sec}` : `${m}:${sec}`;
+  }
+  // Jugada con reloj: si al jugar ya no le quedaba tiempo, en vez de la jugada pierde por tiempo
+  function timedMove(prev, next) {
+    if (!prev.clock || mode !== 'local') return next;
+    const q = prev.turn, used = Date.now() - clockT0;
+    if (prev.clock.moved[q] && used >= prev.clock.left[q]) return E.flag(prev, q) || next;
+    return E.chargeClock(next, q, used);
+  }
+  function tickClock() {
+    if (!state || !state.clock || $('game').classList.contains('hidden')) return;
+    document.querySelectorAll('#players .clk').forEach(el => { const q = +el.dataset.q, v = clockLeft(state, q); el.textContent = fmtClock(v); el.classList.toggle('low', v < 20000); });
+    const st = state, q = st.turn;
+    if (E.isOver(st) || !st.clock.moved[q] || clockLeft(st, q) > 0) return;
+    if (mode === 'guest') { const k = st.moveNo + ':' + q; if (flagSent !== k) { flagSent = k; sendTo(net.hostConn, { type: 'flag' }); } return; }
+    if (mode === 'local') { const next = E.flag(st, q); if (next) { history.push(st); setState(next); save(); } }
+  }
+  setInterval(tickClock, 100);
+
   // ----- Premove (Jere, 29/12: "Tampoco hay... opción de premove"), como en lichess: una jugada por adelantado, elegida fuera
   // de turno; se juega sola al llegar el turno si sigue siendo legal (si corona, a dama) y se cancela con clic derecho o con
   // un clic en otra casilla. Solo cuando la otra parte no juega en este dispositivo: en línea o contra Stockfish.
@@ -3226,7 +3319,8 @@ const Engine = (() => {
   function turnSteps(before, after) { return ((after - before) % 4 + 4) % 4; }
 
   function setState(next) {
-    const before = state ? state.turn : next.turn;
+    const before = state ? state.turn : next.turn, moved0 = state ? state.moveNo : -1;
+    if (mode !== 'guest' && (next.turn !== before || next.moveNo !== moved0)) clockT0 = Date.now(); // arranca el reloj de quien sigue
     state = next;
     selected = null; moves = [];
     if (rotateOpt) angle = nearest(playerAngle(state.turn));
@@ -3248,7 +3342,7 @@ const Engine = (() => {
       mv = real;
     }
     if (mode === 'local') history.push(state);
-    setState(E.applyMove(state, mv, promoType));
+    setState(timedMove(state, E.applyMove(state, mv, promoType)));
     if (mode === 'host') hostBroadcast();
     save();
   }
@@ -3260,7 +3354,7 @@ const Engine = (() => {
     const next = E.passTurn(state);
     if (!next) return;
     if (mode === 'local') history.push(state);
-    setState(next);
+    setState(timedMove(state, next));
     if (mode === 'host') hostBroadcast();
     save();
   }
@@ -3326,6 +3420,7 @@ const Engine = (() => {
     const before = state.turn;
     state = history.pop();
     while (botOf() && state.turn === botOf().seat && history.length) state = history.pop(); // contra Stockfish se deshace hasta tu turno
+    clockT0 = Date.now();
     selected = null; moves = [];
     if (rotateOpt) angle = nearest(playerAngle(state.turn));
     render();
@@ -3738,6 +3833,7 @@ const Engine = (() => {
       net.isAdmin = !!msg.admin;
       net.layout = ['codo', 'duo', 'tri', 'circ2', 'circ3', 'circ4'].includes(msg.layout) ? msg.layout : 'cross';
       net.rules = msg.rules === 'classic' ? 'classic' : 'polychess';
+      net.clock = msg.clock && msg.clock.base > 0 ? msg.clock : null;
       renderChat();
     }
     if (msg.type === 'lobby') {
@@ -3746,6 +3842,7 @@ const Engine = (() => {
       showLobby();
     } else if (msg.type === 'state' && msg.state) {
       net.undoUntil = msg.undoLeft > 0 ? Date.now() + msg.undoLeft : 0;
+      clockT0 = Date.now() - (msg.clockAge || 0); // el turno empezó hace clockAge ms según el servidor
       const first = !net.started || !state || $('game').classList.contains('hidden');
       net.started = true;
       if (first) {
@@ -3841,7 +3938,7 @@ const Engine = (() => {
   // Versión publicada: el navegador puede mostrar una copia vieja de la página (GitHub Pages la guarda hasta 10 minutos).
   // Al abrir el inicio se consulta version.json sin caché; si hay una más nueva se ofrece actualizar, y "Actualizar"
   // abre la página con ?v=<versión>, una dirección nueva que el navegador no tiene guardada.
-  const APP_VERSION = '8.6';
+  const APP_VERSION = '8.7';
   const newVersionUrl = (href, v) => { const u = new URL(href); u.searchParams.set('v', v); return u.toString(); }; // conserva ?sala= y ?servidor=
   async function checkVersion() {
     if (typeof fetch !== 'function' || !/^https?:$/.test(location.protocol)) return;

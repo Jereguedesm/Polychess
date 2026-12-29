@@ -21,7 +21,7 @@
 <body>
 <main>
   <h1>Prueba automática de pantallas</h1>
-  <p>Abre el juego en ventanas del tamaño de PC, tableta y teléfono comunes, y comprueba que el inicio entra sin barra de desplazamiento y que los tableros de 2, 3 y 4 jugadores, codo a codo y los circulares se ven completos, también con el chat y los botones de una sala en línea. Desde la v8.1 además mide el tamaño: en vertical el tablero va arriba y ocupa al menos el 92% del ancho; acostado, al menos el 85% del espacio que le deja el panel; el escudo con Inicio se ve y las coordenadas miden al menos 8 px. Desde la v8.3 comprueba que en PC ningún menú tenga desplazamiento (inicio, Crear partida con los 9 tipos de partida y unirse a una sala) y que en teléfono el botón Jugar aquí quede siempre a la vista y nada se salga a lo ancho. Desde la v8.2 abre también el análisis con Stockfish y comprueba que entra sin desplazamiento y que, acostado, queda horizontal. Tarda unos segundos. No usa datos tuyos.</p>
+  <p>Abre el juego en ventanas del tamaño de PC, tableta y teléfono comunes, y comprueba que el inicio entra sin barra de desplazamiento y que los tableros de 2, 3 y 4 jugadores, codo a codo y los circulares se ven completos, también con el chat y los botones de una sala en línea. Desde la v8.1 además mide el tamaño: en vertical el tablero va arriba y ocupa al menos el 92% del ancho; acostado, al menos el 85% del espacio que le deja el panel; el escudo con Inicio se ve y las coordenadas miden al menos 8 px. Desde la v8.3 comprueba que en PC ningún menú tenga desplazamiento (inicio, Crear partida con los 9 tipos de partida y unirse a una sala) y que en teléfono el botón Jugar aquí quede siempre a la vista y nada se salga a lo ancho. Desde la v8.7 incluye partidas con reloj y el reloj personalizado en Crear partida. Desde la v8.2 abre también el análisis con Stockfish y comprueba que entra sin desplazamiento y que, acostado, queda horizontal. Tarda unos segundos. No usa datos tuyos.</p>
   <button id="go">Probar</button><button class="sec" id="copy">Copiar resultado</button>
   <div id="sum"></div>
   <div id="out"></div>
@@ -77,6 +77,7 @@
           const cases = [['2 personas', 2, '[data-o="human"]'], ['contra Stockfish', 2, '[data-o="bot"]'], ['circular de 2', 2, '[data-b="circ"]'], ['hexágono', 3, '[data-t="tri"]'], ['circular de 3', 3, '[data-b="circ"]'],
             ['4 todos contra todos', 4, '[data-t="ffa"]'], ['2 contra 2', 4, '[data-t="cross"]'], ['codo a codo', 4, '[data-t="codo"]'], ['circular de 4', 4, '[data-b="circ"]']];
           d.getElementById('btnWizard').click();
+          { const ck = d.querySelector('#clockRow .o-clock'); if (ck) { ck.value = 'custom'; ck.dispatchEvent(new win.Event('change')); } } // con el reloj personalizado (la fila más ancha)
           for (const [nm, n, q] of cases) {
             d.getElementById('mode' + n).click(); sel('#teamMenu ' + q); await wait(40);
             const sb = d.getElementById('btnStart').getBoundingClientRect();
@@ -102,7 +103,9 @@
           ['3 jugadores', () => { d.getElementById('btnWizard').click(); d.getElementById('mode3').click(); d.querySelector('#teamMenu [data-t="tri"]').click(); d.getElementById('btnStart').click(); }],
           ['4 jugadores', () => { d.getElementById('btnWizard').click(); d.getElementById('mode4').click(); d.querySelector('#teamMenu [data-t="ffa"]').click(); d.getElementById('btnStart').click(); }],
           ['codo a codo', () => { d.getElementById('btnWizard').click(); d.getElementById('mode4').click(); d.querySelector('#teamMenu [data-t="codo"]').click(); d.getElementById('btnStart').click(); }],
-          ...[2, 3, 4].map(n => [`circular de ${n}`, () => { d.getElementById('btnWizard').click(); d.getElementById('mode' + n).click(); d.querySelector('#teamMenu [data-b="circ"]').click(); d.getElementById('btnStart').click(); }]),
+          ['2 personas con reloj', () => { d.getElementById('btnWizard').click(); d.getElementById('mode2').click(); const hm = d.querySelector('#teamMenu [data-o="human"]'); hm && hm.click(); const ck = d.querySelector('#clockRow .o-clock'); ck.value = '5+3'; ck.dispatchEvent(new win.Event('change')); d.getElementById('btnStart').click(); }],
+          ['4 jugadores con reloj', () => { d.getElementById('btnWizard').click(); d.getElementById('mode4').click(); d.querySelector('#teamMenu [data-t="ffa"]').click(); const ck = d.querySelector('#clockRow .o-clock'); ck.value = '3+2'; ck.dispatchEvent(new win.Event('change')); d.getElementById('btnStart').click(); }],
+          ...[2, 3, 4].map(n => [`circular de ${n}`, () => { d.getElementById('btnWizard').click(); { const ck = d.querySelector('#clockRow .o-clock'); ck.value = 'none'; ck.dispatchEvent(new win.Event('change')); } d.getElementById('mode' + n).click(); d.querySelector('#teamMenu [data-b="circ"]').click(); d.getElementById('btnStart').click(); }]),
         ];
         for (const [g, start] of games) for (const room of [false, true]) {
           d.getElementById('menu').classList.contains('hidden') && d.getElementById('btnMenu').click();

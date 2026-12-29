@@ -198,6 +198,8 @@ const Engine = (() => {
              setup,
              passesUsed: [0, 0, 0, 0], passStreak: 0 };
     if (st.opts.rules === 'classic') st.opts.allowPass = false; // los pases son una regla de Polychess
+    const ck = opts.clock; // reloj (v8.7): base e incremento en ms; left = lo que le queda a cada uno; moved = ya hizo su primera jugada
+    if (ck && ck.base >= 1000) st.clock = { base: Math.round(ck.base), inc: Math.max(0, Math.round(ck.inc || 0)), left: [0, 1, 2, 3].map(() => Math.round(ck.base)), moved: [false, false, false, false] };
     if (st.layout === 'tri' || st.layout === 'circ3') st.turn = st.players[Math.floor((opts.rand || Math.random)() * 3) % 3]; // de 3: empieza uno al azar (Jere)
     st.reps = { [positionKey(st)]: 1 }; // la posición inicial cuenta para la triple repetición (todos los modos)
     if (analyzable(st)) { st.fens = [toFen(st)]; st.ucis = []; st.sans = []; }
@@ -793,6 +795,34 @@ const Engine = (() => {
     else if (!state.teams && [0, 1, 2, 3].filter(q => state.alive[q]).length <= 1) advanceTurn(state);
     return state;
   }
+  // ----- Reloj (v8.7). El motor no mide el tiempo: quien juega (el dispositivo o el servidor) le pasa los ms usados. Como en
+  // lichess, la primera jugada de cada uno no gasta tiempo. Devuelve el estado con el reloj descontado e incrementado.
+  function chargeClock(state, p, ms) {
+    const ck = state.clock; if (!ck || !(p >= 0)) return state;
+    if (ck.moved[p]) ck.left[p] = Math.max(0, ck.left[p] - Math.max(0, ms)) + ck.inc;
+    ck.moved[p] = true;
+    return state;
+  }
+  // Sin tiempo: pierde (en todos contra todos queda eliminado; en 2 contra 2 pierde su duelo). De a 2 con reglas clásicas, si el
+  // rival no tiene material para dar mate, son tablas (regla de la FIDE).
+  function lowMaterial(state, q) {
+    const pcs = state.board.filter(x => x && x.p === q && x.t !== 'K');
+    return pcs.length === 0 || (pcs.length === 1 && (pcs[0].t === 'N' || pcs[0].t === 'B'));
+  }
+  function flag(prev, p) {
+    if (isOver(prev) || !prev.alive[p] || !prev.clock) return null;
+    const state = JSON.parse(JSON.stringify(prev));
+    state.clock.left[p] = 0; state.drawOffer = null; state.undoReq = null;
+    addLog(state, `${nm(state, p)} se queda sin tiempo.`, -1);
+    const others = (state.players || [0, 1, 2, 3]).filter(q => q !== p && state.alive[q]);
+    if (classic(state) && others.length === 1 && lowMaterial(state, others[0])) { drawGame(state, 'sin tiempo y sin material para dar mate'); return state; }
+    if (state.teams) resolveDuel(state, p, 'tiempo');
+    else eliminate(state, p, 'tiempo');
+    if (!isOver(state) && (!state.alive[state.turn] || state.turn === p)) advanceTurn(state);
+    else if (!state.teams && [0, 1, 2, 3].filter(q => state.alive[q]).length <= 1) advanceTurn(state);
+    return state;
+  }
+
   // Tablas de común acuerdo: las ofrece un jugador en juego y tienen que aceptarlas todos los demás que siguen en juego
   // (en 2 contra 2, los otros tres). La oferta se cae con la próxima jugada o si alguien la rechaza.
   const drawNeeded = state => [0, 1, 2, 3].filter(q => state.alive[q] && (!state.drawOffer || q !== state.drawOffer.by));
@@ -1058,7 +1088,7 @@ const Engine = (() => {
   // Cada función pública toma la geometría del estado o tablero que recibe como primer argumento.
   const pub = { nm, fogView, visibleSquares, passTurn, canPass, passLeft, standings, isOver, placeQueen,
     queenSquares, legalMoves, allLegal, applyMove, inCheck, kingPos, isAttacked, advanceTurn, toFen, toUci, fromUci, sanOf,
-    resign, offerDraw, answerDraw, drawNeeded, requestUndo, answerUndo, undoNeeded, undoLive };
+    resign, offerDraw, answerDraw, drawNeeded, requestUndo, answerUndo, undoNeeded, undoLive, chargeClock, flag };
   const wrapped = {};
   for (const [k, f] of Object.entries(pub)) wrapped[k] = function (a, ...rest) { if (a && (Array.isArray(a) || a.board)) use(a); return f(a, ...rest); };
   return { ...wrapped, tri: { step: triStep, next: triNext, shape: triShape }, circ: { shape: circShape, layout: n => ({ ...LAYOUTS['circ' + n], valid: undefined, home: undefined, progress: undefined, rankIdx: undefined, homeZone: undefined }) }, fenBoard, analyzable, sqName, coordOf, sqLabel, ANALYSIS, setup960, valid960, N: 14, PLAYERS, ORDER, NAMES, PROMO_PROGRESS, KING_CAPTURE, VALUE, TEAM_OF, partner, newGame, geo,

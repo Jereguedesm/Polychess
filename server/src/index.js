@@ -2,7 +2,7 @@
 // El Durable Object es la autoridad de la partida: valida cada jugada con el mismo motor que el navegador
 // (server/src/engine.js, copiado de index.html) y le manda a cada dispositivo solo lo que puede ver.
 // Usa la API de hibernación de WebSockets: mientras nadie mueve, la sala no consume cómputo.
-const SERVER_VERSION = '8.5'; // se informa en /health para saber qué versión está desplegada
+const SERVER_VERSION = '8.7'; // se informa en /health para saber qué versión está desplegada
 import { DurableObject } from 'cloudflare:workers';
 import E from './engine.js';
 
@@ -84,10 +84,12 @@ export class Room extends DurableObject {
     const seats = r.seats.map((s, q) => s && { token: s.token === token ? token : 'otro' + q, name: s.name, style: s.style, connected: conn.has(s.token) });
     const base = { code: r.code, seats, colors: r.colors, chat: this.visibleChat(token), admin: token === r.admin,
       variant: o.variant, teamRule: o.teamRule, showCheck: o.showCheck, allowPass: o.allowPass, passLimit: o.passLimit,
-      fog: o.fog, c960: o.c960, layout: o.layout || 'cross', rules: o.rules || 'polychess' };
+      fog: o.fog, c960: o.c960, layout: o.layout || 'cross', rules: o.rules || 'polychess', clock: o.clock || null };
     // undoLeft: ms que le quedan al pedido de deshacer, medidos con el reloj del servidor (cada dispositivo los cuenta con el suyo)
     const undoLeft = r.started && r.state && r.state.undoReq ? Math.max(0, r.state.undoReq.exp - Date.now()) : 0;
-    return r.started ? { type: 'state', state: E.fogView(r.state, this.fogTeam(token)), undoLeft, ...base } : { type: 'lobby', ...base };
+    // clockAge: ms desde que empezó el turno actual (reloj del servidor); cada dispositivo descuenta desde ahí con el suyo
+    const clockAge = r.started && r.state && r.state.clock ? Math.max(0, Date.now() - (r.turnStart || Date.now())) : 0;
+    return r.started ? { type: 'state', state: E.fogView(r.state, this.fogTeam(token)), undoLeft, clockAge, ...base } : { type: 'lobby', ...base };
   }
   broadcast() {
     for (const ws of this.sockets()) { const a = this.att(ws); if (a.token) this.send(ws, this.snapshot(a.token)); }
@@ -95,7 +97,7 @@ export class Room extends DurableObject {
   newState() {
     const r = this.room, o = r.opts;
     const st = E.newGame(r.names.slice(), { variant: o.variant, teamRule: o.teamRule, showCheck: o.showCheck,
-      allowPass: o.allowPass, passLimit: o.passLimit, fog: o.variant === 'teams' && o.fog, c960: o.c960, layout: o.layout, rules: o.rules });
+      allowPass: o.allowPass, passLimit: o.passLimit, fog: o.variant === 'teams' && o.fog, c960: o.c960, layout: o.layout, rules: o.rules, clock: o.clock });
     st.colors = r.colors.slice();
     st.styles = r.seats.map(s => (s && STYLE_KEYS.includes(s.style)) ? s.style : 'clasico');
     return st;
@@ -122,7 +124,9 @@ export class Room extends DurableObject {
                   allowPass: !!o.allowPass, passLimit: Number.isInteger(o.passLimit) && o.passLimit >= 1 && o.passLimit <= 10 ? o.passLimit : 3,
                   fog: variant === 'teams' && !!o.fog, c960: o.c960 === 'same' || o.c960 === 'mixed' ? o.c960 : null,
                   layout: ['duo', 'tri', 'circ2', 'circ3', 'circ4'].includes(o.layout) ? o.layout : variant === 'teams' && o.layout === 'codo' ? 'codo' : 'cross',
-                  rules: o.rules === 'classic' ? 'classic' : 'polychess' } };
+                  rules: o.rules === 'classic' ? 'classic' : 'polychess',
+                  // reloj: de 15 s a 3 h, incremento de 0 a 60 s; sin reloj = null
+                  clock: o.clock && +o.clock.base >= 15000 && +o.clock.base <= 3 * 3600 * 1000 ? { base: Math.round(+o.clock.base), inc: Math.min(60000, Math.max(0, Math.round(+o.clock.inc || 0))) } : null } };
         if (['duo', 'tri', 'circ2', 'circ3', 'circ4'].includes(this.room.opts.layout)) { this.room.opts.variant = 'ffa'; this.room.opts.fog = false; }
         if (/^circ/.test(this.room.opts.layout)) this.room.opts.rules = 'polychess'; // formatos raros: siempre Polychess (Jere)
         await this.ctx.storage.setAlarm(Date.now() + ROOM_TTL_MS);
@@ -161,19 +165,23 @@ export class Room extends DurableObject {
       changed = true;
     } else if (msg.type === 'start' && !r.started && token === r.admin) {
       if (this.seatList().some(q => !r.seats[q])) { err('Faltan jugadores.'); return; }
-      r.started = true; r.state = this.newState(); r.init = r.state; r.acts = []; changed = true;
+      r.started = true; r.state = this.newState(); r.init = r.state; r.acts = []; r.turnStart = Date.now(); changed = true;
     } else if (msg.type === 'again' && r.started && token === r.admin && E.isOver(r.state)) {
-      r.state = this.newState(); r.init = r.state; r.acts = []; changed = true;
+      r.state = this.newState(); r.init = r.state; r.acts = []; r.turnStart = Date.now(); changed = true;
     } else if (r.started && r.state && !E.isOver(r.state)) {
-      const st = r.state, awaiting = st.awaitQueen !== null && st.awaitQueen !== undefined;
+      const st = r.state, awaiting = st.awaitQueen !== null && st.awaitQueen !== undefined, now = Date.now(), turn0 = st.turn;
+      const used = now - (r.turnStart || now), ck = st.clock, outOfTime = ck && ck.moved[st.turn] && used >= ck.left[st.turn];
       const owns = q => r.seats[q] && r.seats[q].token === token;
-      if (msg.type === 'move' && !awaiting && msg.mv) {
+      if (outOfTime && (msg.type === 'move' || msg.type === 'pass' || msg.type === 'flag')) { // se le acabó el tiempo antes de jugar
+        r.state = E.flag(st, st.turn); changed = true; this.record({ t: 'flag', q: st.turn });
+      } else if (msg.type === 'flag') { return; // todavía tiene tiempo (el aviso llegó antes de hora): no pasa nada
+      } else if (msg.type === 'move' && !awaiting && msg.mv) {
         if (!owns(st.turn)) { err('No es tu turno.'); return; }
         const { fr, fc, tr, tc } = msg.mv;
         const mv = E.legalMoves(st, fr, fc).find(m => m.tr === tr && m.tc === tc);
         if (!mv) { err('Jugada no válida.'); this.send(ws, this.snapshot(token)); return; }
         const promo = ['Q', 'R', 'B', 'N'].includes(msg.promo) ? msg.promo : 'Q';
-        r.state = E.applyMove(st, mv, mv.promo ? promo : null); changed = true;
+        r.state = E.chargeClock(E.applyMove(st, mv, mv.promo ? promo : null), st.turn, used); changed = true;
         this.record({ t: 'move', q: st.turn, mv: { fr, fc, tr, tc }, promo: mv.promo ? promo : null });
       } else if (msg.type === 'resign' || msg.type === 'drawOffer' || msg.type === 'drawAnswer') { // rendirse y tablas de común acuerdo
         const mine = [0, 1, 2, 3].filter(x => owns(x) && st.alive[x]);
@@ -182,7 +190,7 @@ export class Room extends DurableObject {
         const next = msg.type === 'resign' ? E.resign(st, q) : msg.type === 'drawOffer' ? E.offerDraw(st, q) : E.answerDraw(st, q, !!msg.yes);
         if (next) { r.state = next; changed = true; this.record({ t: msg.type, q, yes: !!msg.yes }); }
       } else if (msg.type === 'pass' && !awaiting && owns(st.turn) && E.canPass(st, st.turn)) {
-        const next = E.passTurn(st); if (next) { r.state = next; changed = true; this.record({ t: 'pass', q: st.turn }); }
+        const next = E.passTurn(st); if (next) { r.state = E.chargeClock(next, st.turn, used); changed = true; this.record({ t: 'pass', q: st.turn }); }
       } else if (msg.type === 'queen' && awaiting && owns(st.awaitQueen)) {
         const next = E.placeQueen(st, +msg.r, +msg.c); if (next) { r.state = next; changed = true; this.record({ t: 'queen', q: st.awaitQueen, r: +msg.r, c: +msg.c }); }
       } else if (msg.type === 'undoAsk') { // pedir deshacer: tiene que haber hecho alguna jugada en esta partida
@@ -201,6 +209,8 @@ export class Room extends DurableObject {
         }
       }
     }
+    if (changed && r.started && r.state && (r.lastTurn !== r.state.turn || ['move', 'pass', 'flag', 'queen'].includes(msg.type))) r.turnStart = Date.now(); // el reloj del que sigue arranca ahora
+    if (r.started && r.state) r.lastTurn = r.state.turn;
     if (changed) { await this.save(); this.broadcast(); }
   }
 
@@ -232,10 +242,12 @@ export class Room extends DurableObject {
       else if (a.t === 'resign') next = E.resign(st, a.q);
       else if (a.t === 'drawOffer') next = E.offerDraw(st, a.q);
       else if (a.t === 'drawAnswer') next = E.answerDraw(st, a.q, a.yes);
+      else if (a.t === 'flag') next = E.flag(st, a.q);
       if (!next) return; // no debería pasar: si algo no se puede volver a jugar, no se deshace nada
       st = next;
     }
     st = JSON.parse(JSON.stringify(st));
+    if (st.clock && r.state.clock) st.clock = JSON.parse(JSON.stringify(r.state.clock)); // el tiempo gastado no se devuelve
     st.log.push(`Se deshace la última jugada de ${E.nm(st, by)}.`); (st.logBy = st.logBy || []).length = st.log.length - 1; st.logBy.push(-1);
     r.state = st; r.acts = r.acts.slice(0, n);
   }

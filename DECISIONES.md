@@ -13,6 +13,34 @@ Cada entrada: fecha, qué se decidió, quién lo decidió y por qué. "Jere" = d
 - **Servidor en Cloudflare Workers + Durable Objects** (Jere aprobó Cloudflare el 2026-12-28; la propuesta es del 2026-12-28): reemplaza la conexión directa entre dispositivos (P2P), que falló en la prueba real del 2026-12-27.
 - **Criterio de terminado del servidor** (acordado el 2026-12-28): 4 dispositivos en redes distintas juegan una partida completa.
 
+## 2026-12-29 (v8.7: partidas por tiempo)
+
+- **Reloj** (Jere: "Tampoco hay modo de juego por tiempo").
+  - En Crear partida, debajo de Jugadores, hay un selector con los ritmos de lichess (por defecto): Bala 1+0 y 2+1; Blitz 3+0, 3+2, 5+0 y 5+3; Rápida 10+0, 10+5 y 15+10; Clásica 30+0 y 30+20.
+  - "Personalizado" permite de 0,25 a 180 minutos y de 0 a 60 s de incremento.
+  - Sin reloj sigue siendo lo que viene elegido.
+  - Vale para todos los modos: en el dispositivo, contra Stockfish y en línea con el servidor.
+- **Reglas del reloj** (por defecto, como lichess):
+  - La primera jugada de cada uno no gasta tiempo.
+  - Después se descuenta lo usado y se suma el incremento. Pasar el turno también gasta.
+  - Sin tiempo, se pierde: de a 3 o 4 el jugador queda eliminado y en 2 contra 2 pierde su duelo.
+  - De a 2 con reglas clásicas, si al rival solo le queda el rey, o rey y un caballo o un alfil, son tablas (regla de la FIDE).
+  - Deshacer no devuelve el tiempo gastado.
+- **En línea, sin pedidos extra al servidor**: el servidor anota a qué hora empezó cada turno y descuenta el tiempo cuando llega la jugada, que ya viajaba.
+  - Cada estado lleva cuántos ms pasaron desde el comienzo del turno. Cada dispositivo cuenta desde ahí con su propio reloj, así no importa que las horas de los dispositivos difieran.
+  - Si alguien no juega, cuando su reloj llega a 0 el dispositivo manda un único aviso. El servidor lo acepta solo si el tiempo realmente se terminó.
+  - En la conexión directa entre dispositivos (P2P, sin servidor) no hay reloj.
+- **Contra Stockfish con reloj**: el motor sigue usando su reloj de calibración (60 s + 0,6 s), pero nunca piensa más de lo que le queda en el reloj de la partida, con 0,4 s de margen.
+- **Pantalla**:
+  - De a 2 con reloj aparece la lista de jugadores con los dos relojes, el rival arriba y el propio abajo, como en lichess.
+  - El reloj que corre se resalta en dorado; con menos de 20 s se pone rojo y muestra décimas.
+  - De a 3 o 4, cada fila de la lista lleva su reloj.
+- **Pruebas**:
+  - Motor: primera jugada gratis, descuento con incremento, caída, tablas sin material, eliminación de a 4.
+  - Interfaz: reloj personalizado 1+0, descuento con hora simulada, reloj resaltado, caída a cero.
+  - Servidor: 7 comprobaciones, entre ellas que un aviso de caída antes de tiempo no hace nada.
+  - Pantallas: 443 comprobaciones en Chromium, con partidas con reloj y el reloj personalizado abierto en Crear partida.
+
 ## 2026-12-29 (v8.6: flechas, círculos y premove)
 
 - **Flechas y círculos con clic derecho**, como en lichess (Jere: "Todavía no se puede hacer anotaciones con click derecho como en lichess o ches.com. Deberían borrarse con un click izquierdo o al mover").

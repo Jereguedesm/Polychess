@@ -32,7 +32,7 @@ let sent = 0; // mensajes entrantes al servidor (los que cobra Cloudflare a raz�
   const tag = Math.random().toString(36).slice(2, 6); // tokens únicos por corrida
   const h = await (await fetch(BASE + '/health')).json();
   ok(h.ok === true, `el servidor responde /health (versión ${h.version || 'anterior a la 8.1'})`);
-  ok(h.version === '8.5', 'el servidor desplegado tiene la última versión del código (8.5); si falla, Cloudflare no tomó el último cambio del repositorio');
+  ok(h.version === '8.7', 'el servidor desplegado tiene la última versión del código (8.7); si falla, Cloudflare no tomó el último cambio del repositorio');
   ok((await fetch(BASE + '/ws/AB')).status === 426, 'sin WebSocket responde 426');
 
   // Sala inexistente
@@ -221,6 +221,30 @@ let sent = 0; // mensajes entrantes al servidor (los que cobra Cloudflare a raz�
     await sleep(10300);
     A.send({ type: 'undoAnswer', yes: true });
     ok(await until(() => !stB().undoReq && stB().moveNo === 3), 'deshacer: a los 10 s caduca y aceptarlo después no deshace nada');
+    A.ws.close(); B.ws.close();
+  }
+  // ---------- Reloj (v8.7): el servidor descuenta con su hora, suma el incremento y declara la caída ----------
+  {
+    const CD = code(), A = await client(CD, 'tKA'+tag, 'Ana'), B = await client(CD, 'tKB'+tag, 'Beto');
+    A.send({ type: 'create', token: A.token, name: A.name, opts: { variant: 'ffa', layout: 'duo', rules: 'classic', clock: { base: 15000, inc: 1000 } } });
+    const lb = await A.wait(m => m.type === 'lobby'); B.send({ type: 'hello', token: B.token, name: B.name }); await B.wait(m => m.type === 'lobby');
+    ok(lb && lb.clock && lb.clock.base === 15000 && lb.clock.inc === 1000, 'reloj: la sala guarda el ritmo (15 s + 1 s)');
+    A.send({ type: 'claim', seat: 0 }); B.send({ type: 'claim', seat: 2 });
+    await until(() => A.last && A.last.seats && A.last.seats[0] && A.last.seats[2]);
+    A.send({ type: 'start' }); await until(() => A.lastState && B.lastState);
+    const st = () => A.lastState.state, stB = () => B.lastState.state;
+    const mv = (P, fr, fc, tr, tc) => P.send({ type: 'move', mv: { fr, fc, tr, tc } });
+    ok(st().clock && st().clock.left[0] === 15000, 'reloj: la partida empieza con 15 s para cada uno');
+    mv(A, 6, 4, 4, 4); await until(() => stB().moveNo === 1); await sleep(300); mv(B, 1, 4, 3, 4); await until(() => st().moveNo === 2);
+    ok(st().clock.left[0] === 15000 && st().clock.left[2] === 15000, 'reloj: la primera jugada de cada uno no gasta tiempo');
+    await sleep(1500); mv(A, 7, 6, 5, 5); await until(() => stB().moveNo === 3);
+    const l0 = stB().clock.left[0];
+    ok(l0 <= 15000 - 1500 + 1000 + 50 && l0 >= 15000 - 1500 + 1000 - 400, `reloj: el servidor descuenta lo usado y suma el incremento (${l0} ms, esperado ≈ 14500)`);
+    ok(B.lastState.clockAge >= 0 && B.lastState.clockAge < 1000, `reloj: cada estado dice hace cuánto empezó el turno (${B.lastState.clockAge} ms)`);
+    A.send({ type: 'flag' }); await settle();
+    ok(!stB().over && stB().winner === null, 'reloj: un aviso de caída antes de tiempo no hace nada');
+    await sleep(15200); A.send({ type: 'flag' });
+    ok(await until(() => st().winner === 0 && st().out[2] === 'tiempo'), 'reloj: cuando a Negras se le acaba el tiempo, el aviso de caída termina la partida');
     A.ws.close(); B.ws.close();
   }
   return { fails, latency: lat };

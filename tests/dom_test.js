@@ -462,5 +462,45 @@ ok(/const SERVER_URL = 'https:\/\/polychess\.jereguedesm\.workers\.dev'/.test(ht
   let st2 = E.newGame(['Blanco', 'Negro'], { layout: 'duo', rules: 'polychess' }); const x = E.fromUci(st2, 'e2e4'); st2 = E.applyMove(st2, x.mv, x.promo); P.load(st2);
   ok(d.getElementById('openingName').classList.contains('hidden'), 'con reglas de Polychess no se muestra apertura');
 }
+(async () => { // v8.7: reloj. Motor: la primera jugada de cada uno no gasta; después descuenta y suma el incremento; sin tiempo pierde
+  const E2 = w.__polychess.E;
+  let g = E2.newGame(['Blanco', 'Negro'], { layout: 'duo', rules: 'classic', clock: { base: 60000, inc: 2000 } });
+  ok(g.clock && g.clock.left[0] === 60000 && g.clock.left[2] === 60000 && !g.clock.moved[0], 'reloj: 1+... arranca con el tiempo base para cada uno');
+  const mvU = (st, u) => { const x = E2.fromUci(st, u); return E2.applyMove(st, x.mv, x.promo); };
+  g = E2.chargeClock(mvU(g, 'e2e4'), 0, 9000); ok(g.clock.left[0] === 60000 && g.clock.moved[0], 'reloj: la primera jugada no gasta tiempo ni suma incremento');
+  g = E2.chargeClock(mvU(g, 'e7e5'), 2, 500); g = E2.chargeClock(mvU(g, 'g1f3'), 0, 7000);
+  ok(g.clock.left[0] === 55000, `reloj: después descuenta lo usado y suma el incremento (60 − 7 + 2 = ${g.clock.left[0] / 1000} s)`);
+  const f = E2.flag(g, 2);
+  ok(E2.isOver(f) && f.winner === 0 && f.out[2] === 'tiempo' && f.clock.left[2] === 0, 'reloj: sin tiempo, pierde');
+  let k = E2.newGame(['Blanco', 'Negro'], { layout: 'duo', rules: 'classic', clock: { base: 60000, inc: 0 } });
+  k.board = k.board.map(x => x && (x.t === 'K' || (x.p === 2 && x.t === 'N' && !k.board.some((y, j) => y && y.p === 2 && y.t === 'N' && j < k.board.indexOf(x)))) ? x : null);
+  const fk = E2.flag(k, 0);
+  ok(E2.isOver(fk) && fk.winner === null, 'reloj: si el rival no tiene material para dar mate (rey y caballo), son tablas');
+  let m4 = E2.newGame(['B', 'A', 'N', 'R'], { clock: { base: 60000, inc: 0 } }); m4 = E2.flag(m4, 0);
+  ok(!E2.isOver(m4) && !m4.alive[0] && m4.turn === 1, 'reloj de a 4: quien se queda sin tiempo queda eliminado y sigue el próximo');
+  // Interfaz: elegir 1+0 en Crear partida, jugar con el reloj y caer por tiempo (con la hora del navegador simulada)
+  let now = 1e12; const realNow = w.Date.now; w.Date.now = () => now;
+  click(d.querySelector('#panel .homebadge')); const cf = d.getElementById('confirmOverlay'); if (!cf.classList.contains('hidden')) click(d.getElementById('btnConfirmYes'));
+  click(d.getElementById('btnWizard')); click(d.getElementById('mode2')); const hm = d.querySelector('#teamMenu [data-o="human"]'); if (hm) click(hm);
+  const ckSel = d.querySelector('#clockRow .o-clock'); ok(!!ckSel && [...ckSel.options].length === 13, 'Crear partida: selector de reloj con sin reloj, 11 ritmos de lichess y personalizado');
+  ckSel.value = 'custom'; ckSel.dispatchEvent(new w.Event('change'));
+  const cmin = d.querySelector('#clockRow .o-cmin'), cinc = d.querySelector('#clockRow .o-cinc');
+  ok(!!cmin && !!cinc, 'personalizado: minutos e incremento');
+  cmin.value = '1'; cmin.dispatchEvent(new w.Event('change')); cinc.value = '0'; cinc.dispatchEvent(new w.Event('change'));
+  ok(d.getElementById('wizSummary').textContent.includes('Reloj 1+0'), 'el resumen dice el reloj');
+  click(d.getElementById('btnStart'));
+  const ps = () => w.__polychess.state, clk = () => [...d.querySelectorAll('#players .clk')].map(x => x.textContent);
+  ok(ps().clock && ps().clock.base === 60000 && !d.getElementById('players').classList.contains('hidden') && clk().join() === '1:00,1:00', `de a 2 con reloj se ven los dos relojes (${clk().join(' ')})`);
+  const s8 = (r, c) => d.querySelectorAll('#board .sq')[r * 8 + c];
+  click(s8(6, 4)); click(s8(4, 4)); now += 5000; click(s8(1, 4)); click(s8(3, 4)); now += 3000; click(s8(7, 6)); click(s8(5, 5));
+  ok(ps().clock.left[0] === 57000 && ps().clock.left[2] === 60000, `primeras jugadas gratis; después se descuenta (blancas ${ps().clock.left[0] / 1000} s)`);
+  now += 4000; await new Promise(r => setTimeout(r, 250));
+  ok(clk().includes('56.0') || clk().includes('0:56') || clk().some(t => /^0:5[56]$/.test(t)), `el reloj de quien juega corre (${clk().join(' ')})`);
+  ok(d.querySelector('#players .clk.run') && d.querySelector('#players .clk.run').dataset.q === '2', 'se resalta el reloj que corre');
+  now += 70000; await new Promise(r => setTimeout(r, 250));
+  ok(w.__polychess.E.isOver(ps()) && ps().winner === 0 && ps().out[2] === 'tiempo' && d.getElementById('players').textContent.includes('Sin tiempo'), 'al llegar a cero, pierde por tiempo');
+  w.Date.now = realNow;
+})().then(() => {
 ok(errors.length === 0, 'sin errores de JavaScript ' + JSON.stringify(errors));
 console.log(fails ? fails + ' FALLAS' : 'Todo OK'); process.exit(fails ? 1 : 0);
+});
