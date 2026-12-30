@@ -2,7 +2,7 @@
 // El Durable Object es la autoridad de la partida: valida cada jugada con el mismo motor que el navegador
 // (server/src/engine.js, copiado de index.html) y le manda a cada dispositivo solo lo que puede ver.
 // Usa la API de hibernación de WebSockets: mientras nadie mueve, la sala no consume cómputo.
-const SERVER_VERSION = '8.9.2'; // se informa en /health para saber qué versión está desplegada
+const SERVER_VERSION = '8.9.3'; // se informa en /health para saber qué versión está desplegada
 import { DurableObject } from 'cloudflare:workers';
 import E from './engine.js';
 
@@ -16,7 +16,12 @@ const COLOR_KEYS = ['blanco', 'negro', 'azul', 'rojo', 'verde', 'amarillo', 'vio
 // los otros proyectos de la cuenta: quien mande mensajes o abra conexiones en masa no debe poder agotarlo. -----
 const MAX_SOCKETS_PER_ROOM = 12;  // 4 jugadores, sus reconexiones y algunos mirando
 const BUCKET = 60, REFILL_PER_S = 4; // por conexión: hasta 60 mensajes seguidos y después 4 por segundo (de sobra para jugar, aun con premoves)
-const IP_WINDOW_MS = 60000, IP_MAX = 60; // conexiones nuevas por dirección IP y minuto (por instancia del Worker; env.IP_MAX lo cambia para pruebas)
+const IP_WINDOW_MS = 60000, IP_MAX = 60; // primer filtro, en la memoria de cada instancia del Worker (env.IP_MAX lo cambia para pruebas)
+// Tirada 2 (v8.9.3): límites por dirección IP en todo Cloudflare, con un Durable Object "Gate" por dirección (sin almacenamiento)
+const GATE = { perMin: 20, perDay: 150, createsPerDay: 10 }; // env.GATE_PER_MIN, GATE_PER_DAY, GATE_CREATES cambian los topes (pruebas)
+// Por sala y por día: escrituras al almacenamiento y mensajes recibidos. Una partida larga de 4 son unas 500 escrituras y 1.500 mensajes.
+const ROOM_WRITES_PER_DAY = 1500, ROOM_MSGS_PER_DAY = 20000; // env.ROOM_WRITES y env.ROOM_MSGS los cambian (pruebas)
+const CONN_MAX_MSGS = 4000;       // mensajes por conexión en toda su vida (después se corta; el cliente se reconecta solo)
 const MIN_TOKEN = 16;             // largo mínimo de la credencial del dispositivo
 const ipSeen = new Map();
 function ipAllowed(ip, max = IP_MAX) {
@@ -39,15 +44,47 @@ export default {
       if (request.headers.get('Upgrade') !== 'websocket') return json({ error: 'Se esperaba un WebSocket.' }, 426);
       const code = m[1].toUpperCase();
       if (!CODE_RE.test(code)) return json({ error: 'Código de sala inválido.' }, 400);
-      if (!ipAllowed(request.headers.get('CF-Connecting-IP') || 'local', +env.IP_MAX || IP_MAX)) return json({ error: 'Demasiadas conexiones. Probá en un minuto.' }, 429);
+      const ip = request.headers.get('CF-Connecting-IP') || 'local';
+      if (!ipAllowed(ip, +env.IP_MAX || IP_MAX)) return json({ error: 'Demasiadas conexiones. Probá en un minuto.' }, 429);
+      if (!(await gateAsk(env, ip, 'conn'))) return json({ error: 'Demasiadas conexiones desde tu red. Probá más tarde.' }, 429);
       const stub = env.ROOMS.get(env.ROOMS.idFromName(code));
-      return stub.fetch(request);
+      const h = new Headers(request.headers); h.set('X-Polychess-IP', ip); // la sala la usa para limitar salas nuevas por dirección
+      return stub.fetch(new Request(request, { headers: h }));
     }
     return json({ error: 'No encontrado.' }, 404);
   },
 };
 
-const clean = (s, n) => String(s == null ? '' : s).replace(/\s+/g, ' ').trim().slice(0, n);
+// Texto de otros: sin caracteres de control ni de formato (como los que dan vuelta el texto o los invisibles, que dejan imitar
+// otro nombre), espacios juntos y largo máximo (tirada 2, v8.9.3).
+const clean = (s, n) => String(s == null ? '' : s).replace(/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/gu, '').replace(/\s+/g, ' ').trim().slice(0, n);
+async function gateAsk(env, ip, kind) {
+  try {
+    const g = env.GATE.get(env.GATE.idFromName(ip));
+    const lim = { perMin: +env.GATE_PER_MIN || GATE.perMin, perDay: +env.GATE_PER_DAY || GATE.perDay, createsPerDay: +env.GATE_CREATES || GATE.createsPerDay };
+    const r = await g.fetch('https://gate/' + kind, { method: 'POST', body: JSON.stringify(lim) });
+    return r.status === 200;
+  } catch (e) { return true; } // si el contador falla, no se corta el juego (los demás límites siguen)
+}
+// Contador por dirección IP. El de cada minuto vive en memoria. Los del día se guardan en el almacenamiento (cada sala nueva
+// y cada 10 conexiones: pocas escrituras), para que esperar a que Cloudflare lo saque de memoria no los ponga en cero.
+export class Gate extends DurableObject {
+  constructor(ctx, env) {
+    super(ctx, env); this.c = { min: 0, minT: 0, day: 0, dayT: 0, cr: 0 };
+    ctx.blockConcurrencyWhile(async () => { const v = await ctx.storage.get('c'); if (v) Object.assign(this.c, v, { min: 0, minT: 0 }); });
+  }
+  async fetch(request) {
+    const kind = new URL(request.url).pathname.slice(1), lim = await request.json().catch(() => GATE), c = this.c, now = Date.now();
+    if (now - c.minT > 60000) { c.minT = now; c.min = 0; }
+    if (now - c.dayT > 86400000) { c.dayT = now; c.day = 0; c.cr = 0; }
+    const keep = () => this.ctx.storage.put('c', { day: c.day, dayT: c.dayT, cr: c.cr });
+    if (kind === 'create') { if (c.cr >= lim.createsPerDay) return new Response('no', { status: 429 }); c.cr++; await keep(); return new Response('ok'); }
+    if (c.min >= lim.perMin || c.day >= lim.perDay) return new Response('no', { status: 429 });
+    c.min++; c.day++;
+    if (c.day % 10 === 0) await keep();
+    return new Response('ok');
+  }
+}
 
 export class Room extends DurableObject {
   constructor(ctx, env) {
@@ -64,7 +101,7 @@ export class Room extends DurableObject {
     const pair = new WebSocketPair();
     const [client, server] = Object.values(pair);
     this.ctx.acceptWebSocket(server);
-    server.serializeAttachment({ code, token: null, name: null, b: BUCKET, bt: Date.now() });
+    server.serializeAttachment({ code, token: null, name: null, b: BUCKET, bt: Date.now(), n: 0, ip: request.headers.get('X-Polychess-IP') || 'local' });
     return new Response(null, { status: 101, webSocket: client });
   }
 
@@ -73,8 +110,20 @@ export class Room extends DurableObject {
   sockets() { return this.ctx.getWebSockets(); }
   att(ws) { return ws.deserializeAttachment() || {}; }
   send(ws, msg) { try { ws.send(JSON.stringify(msg)); } catch (e) {} }
+  // Cupos diarios de la sala (tirada 2, v8.9.3). kind 'm' = un mensaje, 'w' = una escritura. Devuelve false si ya no hay cupo.
+  budget(kind) {
+    const r = this.room, day = new Date().toISOString().slice(0, 10);
+    if (!r.quota || r.quota.day !== day) { r.quota = { day, m: 0, w: 0 }; r.quotaWarned = false; }
+    const max = kind === 'm' ? (+this.env.ROOM_MSGS || ROOM_MSGS_PER_DAY) : (+this.env.ROOM_WRITES || ROOM_WRITES_PER_DAY); // env: para las pruebas
+    if (r.quota[kind] >= max) return false;
+    r.quota[kind]++; return true;
+  }
   async save() {
     this.room.touched = Date.now();
+    if (!this.budget('w')) { // sin cupo de escrituras: se avisa una vez y lo nuevo queda solo en memoria
+      if (!this.room.quotaWarned) { this.room.quotaWarned = true; for (const w of this.sockets()) this.send(w, { type: 'error', msg: 'Esta sala llegó a su límite de hoy: lo que pase ahora puede perderse si el servidor se reinicia.' }); }
+      return;
+    }
     await this.ctx.storage.put('room', this.room);
   }
   seatsOf(token) { return [0, 1, 2, 3].filter(q => this.room.seats[q] && this.room.seats[q].token === token); }
@@ -126,7 +175,12 @@ export class Room extends DurableObject {
     const a = this.att(ws), now0 = Date.now();
     a.b = Math.min(BUCKET, (a.b === undefined ? BUCKET : a.b) + (now0 - (a.bt || now0)) / 1000 * REFILL_PER_S); a.bt = now0;
     if (a.b < 1) { this.send(ws, { type: 'error', msg: 'Demasiados mensajes seguidos: se cortó la conexión.' }); try { ws.close(4008, 'demasiados mensajes'); } catch (e) {} return; }
-    a.b -= 1; ws.serializeAttachment(a);
+    a.b -= 1; a.n = (a.n || 0) + 1;
+    if (a.n > (+this.env.CONN_MAX || CONN_MAX_MSGS)) { this.send(ws, { type: 'error', msg: 'Esta conexión llegó a su límite de mensajes: se reconecta sola.' }); try { ws.close(4008, 'límite de la conexión'); } catch (e) {} return; }
+    ws.serializeAttachment(a);
+    if (this.room && !this.budget('m')) { // tope diario de mensajes de la sala
+      this.send(ws, { type: 'error', msg: 'Esta sala llegó a su límite de hoy. Mañana vuelve a andar; mientras tanto se puede abrir otra.' }); try { ws.close(4009, 'límite diario de la sala'); } catch (e) {} return;
+    }
     if (typeof data !== 'string' || data.length > MAX_MSG) return;
     let msg; try { msg = JSON.parse(data); } catch (e) { return; }
     if (!msg || typeof msg !== 'object' || Array.isArray(msg)) return;
@@ -136,6 +190,7 @@ export class Room extends DurableObject {
       if (token.length < MIN_TOKEN) { this.send(ws, { type: 'error', msg: 'Credencial inválida: recargá la página.' }); return; }
       if (msg.type === 'create') {
         if (this.room) { this.send(ws, { type: 'exists' }); return; }
+        if (!(await gateAsk(this.env, a.ip || 'local', 'create'))) { this.send(ws, { type: 'error', msg: 'Se crearon demasiadas salas desde tu red hoy. Probá mañana o unite a una sala con su código.' }); return; }
         const o = msg.opts || {};
         const colors = Array.isArray(msg.colors) && msg.colors.length === 4 && msg.colors.every(x => COLOR_KEYS.includes(x)) ? msg.colors.slice() : ['blanco', 'azul', 'negro', 'rojo'];
         const names = Array.isArray(msg.names) && msg.names.length === 4 ? msg.names.map(x => clean(x, 20) || 'Jugador') : ['Blanco', 'Azul', 'Negro', 'Rojo'];

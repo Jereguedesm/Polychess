@@ -13,6 +13,15 @@ Cada entrada: fecha, qué se decidió, quién lo decidió y por qué. "Jere" = d
 - **Servidor en Cloudflare Workers + Durable Objects** (Jere aprobó Cloudflare el 2026-12-28; la propuesta es del 2026-12-28): reemplaza la conexión directa entre dispositivos (P2P), que falló en la prueba real del 2026-12-27.
 - **Criterio de terminado del servidor** (acordado el 2026-12-28): 4 dispositivos en redes distintas juegan una partida completa.
 
+## 2026-12-30 (v8.9.3: tirada 2 de seguridad)
+
+- **Tirada 2, más intensa** (Jere, por el canal principal: "hagan ambos otra tirada más intensa todavía. Intenten hackear las webs si hace falta"): ataques solo contra el sitio propio y servidores locales; contra el servidor real, solo `prueba.html`. Detalle en SECURITY.md (hallazgos 10 a 13).
+- **Todo estado que llega de afuera se revisa antes de usarlo** (por defecto): conexión directa, servidor y partida guardada pasan por `cleanState`. Motivo: el almacenamiento se comparte con las otras páginas del sitio y en la conexión directa el anfitrión puede estar modificado.
+- **Topes por dirección IP en todo el servidor** (por defecto): 20 conexiones por minuto, 150 por día, 10 salas nuevas por día, con un Durable Object "Gate" por dirección. Motivo: el tope de la tirada 1 era por instancia del Worker y no frenaba a una sola dirección.
+- **Cupos diarios por sala** (por defecto): 1.500 escrituras y 20.000 mensajes; 4.000 mensajes por conexión. Una partida larga de 4 usa unas 500 escrituras y 1.500 mensajes (*estimación*). Al pasar el de escrituras, la sala sigue andando sin guardar y avisa; al pasar el de mensajes, se cierra hasta el día siguiente.
+- **Nombres y chat sin caracteres invisibles ni de dirección del texto** (por defecto): evitan imitar el nombre de otro jugador.
+- **Se acepta que la niebla revele piezas por jugadas rechazadas** (por defecto): ocultarlo obligaría a aceptar jugadas imposibles.
+
 ## 2026-12-30 (v8.9.2: tirada 1 de seguridad)
 
 - **Revisión de seguridad completa** (Jere, por el canal ingeniero: "Decile a Polychess que haga una tirada de pruebas de seguridad intensivas como hiciste vos. Probemos proteger primero Polychess... Intenten hackear las webs si hace falta"). Reporte por gravedad en SECURITY.md; pruebas en tests/security_test.js y tests/security_chromium_test.js.

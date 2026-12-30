@@ -1,4 +1,4 @@
-// Pruebas de seguridad (v8.9.2). Uso:
+// Pruebas de seguridad (v8.9.2, ampliado en la 8.9.3 con el Gate). Uso:
 //   (en server/) npx wrangler dev --port 8787            y   npx wrangler dev --port 8788 --var IP_MAX:5
 //   JSDOM_PATH=... node tests/security_test.js index.html [http://127.0.0.1:8787] [http://127.0.0.1:8788]
 // Solo contra servidores locales: las pruebas de abuso mandan muchos mensajes y no se corren contra el servidor real.

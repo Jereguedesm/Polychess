@@ -32,7 +32,7 @@ let sent = 0; // mensajes entrantes al servidor (los que cobra Cloudflare a raz�
   const tag = (Math.random().toString(36).slice(2, 10) + Date.now().toString(36)).padEnd(16, '0'); // tokens únicos por corrida
   const h = await (await fetch(BASE + '/health')).json();
   ok(h.ok === true, `el servidor responde /health (versión ${h.version || 'anterior a la 8.1'})`);
-  ok(h.version === '8.9.2', 'el servidor desplegado tiene la última versión del código (8.9.2); si falla, Cloudflare no tomó el último cambio del repositorio');
+  ok(h.version === '8.9.3', 'el servidor desplegado tiene la última versión del código (8.9.3); si falla, Cloudflare no tomó el último cambio del repositorio');
   ok((await fetch(BASE + '/ws/AB')).status === 426, 'sin WebSocket responde 426');
 
   // Sala inexistente

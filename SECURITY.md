@@ -1,7 +1,7 @@
 # Seguridad de Polychess
 
-Revisión de seguridad hecha el 30/12/2026 (tirada 1, v8.9.2), a pedido de Jere: "Probemos proteger primero Polychess", siguiendo la de Tesela v8.3.
-Cada hallazgo tiene su prueba automática en `tests/security_test.js` (jsdom y servidor local) o `tests/security_chromium_test.js` (Chromium real: la CSP y los marcos no existen en jsdom).
+Revisión de seguridad hecha el 30/12/2026 en dos tiradas, a pedido de Jere: "Probemos proteger primero Polychess", siguiendo la de Tesela v8.3. Tirada 1 en la v8.9.2; tirada 2, más intensa ("Intenten hackear las webs si hace falta"), en la v8.9.3.
+Cada hallazgo tiene su prueba automática en `tests/security_test.js` y `tests/security2_test.js` (jsdom y servidor local) o `tests/security_chromium_test.js` (Chromium real: la CSP y los marcos no existen en jsdom).
 Las pruebas de abuso (mensajes y conexiones en masa) se corren solo contra servidores locales (`wrangler dev`); contra el servidor real solo corre `prueba.html`, que no hace carga masiva.
 
 **Marcas**: *verificado* = lo comprobé con una prueba o un ataque de prueba; *estimación* = razonamiento sin prueba directa.
@@ -10,11 +10,14 @@ Las pruebas de abuso (mensajes y conexiones en masa) se corren solo contra servi
 
 ```
 cd server
-npx wrangler dev --port 8787 --var IP_MAX:1000
-npx wrangler dev --port 8788 --var IP_MAX:5 --persist-to /tmp/wr2 --inspector-port 9230
+G="--var GATE_PER_MIN:100000 --var GATE_PER_DAY:1000000 --var GATE_CREATES:100000"
+npx wrangler dev --port 8787 --var IP_MAX:1000 $G
+npx wrangler dev --port 8788 --var IP_MAX:5 $G --persist-to /tmp/wr2 --inspector-port 9230
+npx wrangler dev --port 8789 --var IP_MAX:1000 --var GATE_PER_MIN:5 --var GATE_CREATES:3 --var ROOM_MSGS:60 --var ROOM_WRITES:15 --var CONN_MAX:40 --persist-to /tmp/wr3 --inspector-port 9231
 cd ..
 python3 -m http.server 8099
 JSDOM_PATH=... node tests/security_test.js index.html
+JSDOM_PATH=... node tests/security2_test.js index.html
 PLAYWRIGHT_PATH=... CHROMIUM_PATH=... node tests/security_chromium_test.js http://127.0.0.1:8099
 ```
 
@@ -43,9 +46,25 @@ Después de cambiar el script de `index.html`: `node tools/csp.js` (actualiza el
 - **Secretos en el historial de git** (55 commits, todas las ramas): sin claves, tokens, contraseñas ni archivos `.env`; los commits no llevan datos personales.
 - **Dependencias**: Stockfish 19 lite (GPLv3, en `vendor/`), PeerJS 1.5.5 (MIT, en `vendor/`, última versión publicada) y wrangler, que solo se usa para probar y desplegar. El servidor no tiene dependencias en producción.
 
+## Hallazgos de la tirada 2
+
+Ataques probados: anfitrión modificado en la conexión directa que manda datos armados; almacenamiento del navegador envenenado por otra página del sitio; nombres con caracteres invisibles; agotar el cupo gratuito con una sola dirección, con muchas conexiones y con muchas salas; pasar la cuenta por día esperando a que se reinicie el contador.
+
+| # | Gravedad | Dónde | Hallazgo | Estado |
+|---|---|---|---|---|
+| 10 | Media | Cliente, conexión directa | El motivo de eliminación de cada jugador (`out`) entraba al panel como HTML. Un anfitrión modificado, o una partida guardada envenenada por otra página del sitio (R2), podía meter elementos en la página. La CSP impedía que corriera código (*verificado* en la tirada 1), pero sí se podían agregar imágenes o textos falsos. | Corregido: se muestra como texto (*verificado*). Además, todo estado que llega de afuera (conexión directa, servidor, partida guardada) pasa por `cleanState`, que revisa tablero, piezas, colores, estilos, nombres, registro y largos, y descarta lo que no tiene forma de partida (*verificado*: 5 ataques con estados armados o rotos, sin elementos agregados ni errores). |
+| 11 | Media | Servidor (cupo diario) | Una sola dirección podía gastar buena parte del cupo gratuito del día: el límite de la tirada 1 era por instancia del Worker (Cloudflare reparte las conexiones entre muchas) y no había tope de salas ni de escrituras. Cuenta (*estimación*): una conexión a 4 mensajes por segundo durante un día son unas 345.000 escrituras, más que el tope gratuito, que creo que ronda las 100.000 filas escritas por día. | Corregido: contador por dirección en todo Cloudflare (un Durable Object "Gate" por dirección): 20 conexiones por minuto, 150 por día y 10 salas nuevas por día. Por sala y por día: 1.500 escrituras y 20.000 mensajes; por conexión, 4.000 mensajes en toda su vida (*verificado* con topes chicos en el servidor local; también que el conteo de salas del día sobrevive a reiniciar el servidor). Lo que puede gastar una dirección en un día (*estimación*): 10 salas × 1.500 escrituras = 15.000 escrituras, y unas 10.000 cuentas de pedidos por los mensajes (Cloudflare cuenta 20 mensajes como un pedido). Una partida larga de 4 usa unas 500 escrituras y 1.500 mensajes, así que los topes no la tocan. |
+| 12 | Baja | Servidor y conexión directa | Los nombres y el chat aceptaban caracteres invisibles y los que dan vuelta el texto (U+202E), con los que se puede imitar el nombre de otro jugador. | Corregido: se sacan los caracteres de control y de formato (*verificado*). Las palabras muy largas del chat se cortan para no romper la columna. |
+| 13 | Baja | Cliente | Las preferencias guardadas se usaban sin revisar el tipo (una lista o un nombre que no es texto rompían el arranque). | Corregido: se descartan (*verificado*: 3 almacenamientos envenenados, la página arranca sin errores). |
+
+### Aceptado en la tirada 2
+
+- **Niebla de guerra y jugadas inválidas** (*estimación*): si se intenta una jugada por una casilla tapada y una pieza oculta la bloquea, el servidor la rechaza, y eso revela que hay algo ahí. Pasa en toda variante con niebla que prohíbe atravesar piezas; ocultarlo obligaría a aceptar jugadas imposibles. Queda así.
+- **Contador por dirección y redes compartidas** (*estimación*): muchas compañías de celulares en Argentina ponen a muchos clientes detrás de una misma dirección (CGNAT). Si varios desconocidos juegan Polychess desde la misma, comparten los topes. Con 150 conexiones y 10 salas por día, lo veo improbable.
+
 ## Riesgos que quedan (aceptados o para más adelante)
 
-- **R1, cupo diario (estimación)**: los límites frenan errores y abusos simples, pero alguien decidido, con muchas direcciones IP, todavía puede agotar el cupo gratuito del día. Las reglas de Cloudflare que lo frenarían del todo (WAF por dirección) son para dominios propios o pagas. Si pasa, el servidor deja de andar hasta el día siguiente y Cuerda también; **no hay cobros**, porque el plan gratuito sin medio de pago no factura: solo corta.
+- **R1, cupo diario (estimación)**: desde la tirada 2 una sola dirección ya no alcanza, pero alguien decidido, con decenas de direcciones IP, todavía puede agotar el cupo gratuito del día. Las reglas de Cloudflare que lo frenarían del todo (WAF por dirección) son para dominios propios o pagas. Si pasa, el servidor deja de andar hasta el día siguiente y Cuerda también; **no hay cobros**, porque el plan gratuito sin medio de pago no factura: solo corta.
 - **R2, mismo origen que Tesela y Cuerda (estimación)**: las tres páginas viven en `jereguedesm.github.io`, así que comparten `localStorage`. Si una tuviera un XSS, podría leer la credencial de Polychess. Las tres tienen CSP; separarlas del todo requiere un dominio propio por proyecto.
 - **R3, ganchos de prueba**: `window.__polychess` queda en producción porque lo usa `prueba-pantalla.html` en el navegador de Jere. Solo muestra la vista propia (con niebla, la que ya filtró el servidor), así que no da ventajas en línea.
 - **R4, conexión directa (P2P)**: quien crea la sala es la autoridad; un anfitrión modificado puede hacer trampa. Es la opción de respaldo; el servidor de salas es el modo normal.
@@ -53,4 +72,4 @@ Después de cambiar el script de `index.html`: `node tools/csp.js` (actualiza el
 
 ## Despliegue
 
-El servidor cambió (8.9.2): Cloudflare lo toma solo del repositorio; `prueba.html` tiene que decir 8.9.2.
+El servidor cambió (8.9.3): Cloudflare lo toma solo del repositorio; `prueba.html` tiene que decir 8.9.3. La 8.9.3 agrega una clase de Durable Object (`Gate`) con su migración en `wrangler.jsonc`; el despliegue automático la crea solo, sin pasos a mano (*estimación*: lo confirma `prueba.html` cuando diga 8.9.3).
