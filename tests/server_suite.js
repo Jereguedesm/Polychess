@@ -256,8 +256,11 @@ let sent = 0; // mensajes entrantes al servidor (los que cobra Cloudflare a raz�
     mv(B, 0, 6, 2, 5); await until(() => B.lastState.state.moveNo === 2); // no es su turno: no pasa nada
     mv(A, 7, 6, 5, 5); await until(() => stB().moveNo === 3);
     ok(!stB().undoReq, 'deshacer: el pedido se cae con la próxima jugada');
-    B.send({ type: 'undoAsk' }); await until(() => st().undoReq);
-    await sleep(10300);
+    // Se espera a que el pedido de Beto (lugar 2) le llegue a Ana y se duerme lo que el servidor dice que le queda, más un margen.
+    // Antes se esperaba cualquier pedido en el estado de Ana (podía ser el anterior, todavía sin borrar) y 10,3 s fijos: con una
+    // conexión real, si el pedido tardaba en llegar al servidor más que la respuesta, la respuesta llegaba antes de los 10 s.
+    B.send({ type: 'undoAsk' }); await until(() => st().undoReq && st().undoReq.by === 2 && A.lastState.undoLeft > 0);
+    await sleep(A.lastState.undoLeft + 700);
     A.send({ type: 'undoAnswer', yes: true });
     ok(await until(() => !stB().undoReq && stB().moveNo === 3), 'deshacer: a los 10 s caduca y aceptarlo después no deshace nada');
     A.ws.close(); B.ws.close();
@@ -274,11 +277,15 @@ let sent = 0; // mensajes entrantes al servidor (los que cobra Cloudflare a raz�
     const st = () => A.lastState.state, stB = () => B.lastState.state;
     const mv = (P, fr, fc, tr, tc) => P.send({ type: 'move', mv: { fr, fc, tr, tc } });
     ok(st().clock && st().clock.left[0] === 15000, 'reloj: la partida empieza con 15 s para cada uno');
-    mv(A, 6, 4, 4, 4); await until(() => stB().moveNo === 1); await sleep(300); mv(B, 1, 4, 3, 4); await until(() => st().moveNo === 2);
+    mv(A, 6, 4, 4, 4); await until(() => stB().moveNo === 1); await sleep(300);
+    const tB = Date.now(); mv(B, 1, 4, 3, 4); await until(() => st().moveNo === 2); const rtt = Date.now() - tB; // ida al servidor y vuelta a Ana
     ok(st().clock.left[0] === 15000 && st().clock.left[2] === 15000, 'reloj: la primera jugada de cada uno no gasta tiempo');
     await sleep(1500); mv(A, 7, 6, 5, 5); await until(() => stB().moveNo === 3);
     const l0 = stB().clock.left[0];
-    ok(l0 <= 15000 - 1500 + 1000 + 50 && l0 >= 15000 - 1500 + 1000 - 400, `reloj: el servidor descuenta lo usado y suma el incremento (${l0} ms, esperado ≈ 14500)`);
+    // El servidor cobra desde que empieza el turno hasta que le llega la jugada: los 1,5 s más la ida y vuelta de la red. La tolerancia
+    // es la ida y vuelta medida en esta misma conexión (mínimo 400 ms) más 250 ms de margen.
+    const tol = Math.max(400, rtt + 250);
+    ok(l0 <= 15000 - 1500 + 1000 + 50 && l0 >= 15000 - 1500 + 1000 - tol, `reloj: el servidor descuenta lo usado y suma el incremento (${l0} ms, esperado ≈ 14500 − la red; ida y vuelta medida ${rtt} ms, tolerancia ${tol} ms)`);
     ok(B.lastState.clockAge >= 0 && B.lastState.clockAge < 1000, `reloj: cada estado dice hace cuánto empezó el turno (${B.lastState.clockAge} ms)`);
     A.send({ type: 'flag' }); await settle();
     ok(!stB().over && stB().winner === null, 'reloj: un aviso de caída antes de tiempo no hace nada');

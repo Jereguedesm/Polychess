@@ -251,9 +251,14 @@ click(d.getElementById('btnStart'));
   click(s8(6, 4)); click(s8(4, 4)); // Blanco 1: e4
   click(s8(1, 4)); click(s8(3, 4)); // Negro 1: e5
   ok(w.__polychess.state.turn === 2, 'Dobles: después juega Blanco 2');
+  const lab = q => d.querySelector(`#board .klabel[data-q="${q}"]`);
+  ok(d.querySelectorAll('#board .klabel').length === 4 && lab(2).textContent === ds.names[2] && lab(0).textContent === ds.names[0], 'Dobles: cada rey lleva una etiqueta con el nombre de su dueño');
+  ok(lab(2).classList.contains('on') && !lab(0).classList.contains('on') && !lab(1).classList.contains('on') && !lab(3).classList.contains('on'), 'Dobles: se ilumina la etiqueta de quien tiene el turno');
+  ok(lab(2).closest('.sq') === s8(7, 3) && lab(0).closest('.sq') === s8(7, 4), 'Dobles: la etiqueta va en la casilla de su rey');
   click(s8(7, 4)); ok(!s8(7, 4).classList.contains('sel'), 'Dobles: Blanco 2 no puede tocar el rey de Blanco 1');
   click(s8(7, 6)); ok(s8(7, 6).classList.contains('sel'), 'Dobles: Blanco 2 sí mueve las piezas compartidas');
   click(s8(5, 5));
+  ok(d.querySelector('#board .klabel[data-q="3"]').classList.contains('on'), 'Dobles: la luz pasa a Negro 2');
   ok(w.__polychess.state.turn === 3 && w.__polychess.state.board[5 * 8 + 5].p === 0 && w.__polychess.state.log.some(l => l.startsWith(ds.names[2] + ':')), 'Dobles: la jugada queda a nombre de Blanco 2 y la pieza sigue siendo del equipo');
 }
 click(d.getElementById('btnMenu')); click(d.getElementById('btnWizard')); click(tbtn('[data-t="ffa"]'));

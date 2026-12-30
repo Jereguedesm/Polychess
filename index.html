@@ -215,6 +215,12 @@
     font-family:"Segoe UI Symbol","Noto Sans Symbols2","DejaVu Sans","Apple Symbols",sans-serif;
     text-shadow:0 0 1px #000,0 0 1px #000,0 0 2px #000,1px 1px 0 #000,-1px -1px 0 #000,1px -1px 0 #000,-1px 1px 0 #000}
   .pc.lightline{text-shadow:0 0 1px #fff,0 0 2px #fff,1px 1px 0 #ddd,-1px -1px 0 #ddd,1px -1px 0 #ddd,-1px 1px 0 #ddd}
+  /* Dobles: etiqueta con el nombre sobre cada rey; la de quien tiene el turno se ilumina (Jere, 30/12) */
+  .klabel{position:absolute;left:50%;top:50%;z-index:5;pointer-events:none;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+    max-width:calc(var(--cell)*.98);box-sizing:border-box;padding:0 calc(var(--cell)*.05);border-radius:calc(var(--cell)*.1);
+    font:600 max(8px, calc(var(--cell)*.17))/1.25 system-ui,sans-serif;color:#e8e8e8;background:rgba(20,22,28,.72);border:1px solid rgba(255,255,255,.18)}
+  .klabel.on{color:#1d1d1d;background:#f0c24b;border-color:#fff3c4;box-shadow:0 0 calc(var(--cell)*.12) calc(var(--cell)*.03) rgba(240,194,75,.85)}
+  .klabel.off{opacity:.45;text-decoration:line-through}
   .colors{background:var(--panel);border-radius:12px;padding:10px 14px;margin-bottom:10px}
   .crow{display:flex;align-items:center;gap:8px;padding:5px 0}
   .crow .pos{width:78px;font-size:14px;color:var(--muted);flex:0 0 auto}
@@ -555,7 +561,7 @@
       <div>
         <h1 class="wordmark">Poly<span>chess</span></h1>
         <div class="sub">Ajedrez sin límites.</div>
-        <div class="appver" id="appVersion">v8.9</div>
+        <div class="appver" id="appVersion">v8.9.1</div>
       </div>
     </header>
     <div class="newver hidden" id="newVersion"><span id="newVersionText"></span><button class="btn primary" id="btnNewVersion">Actualizar</button></div>
@@ -3075,7 +3081,7 @@ const Engine = (() => {
         ? `<i class="edge e${EDGE_OF(GEO.fwd[t0])}" style="background:${colOf(t0).fill}"></i>` : '';
       const co = coords.get(i);
       d.innerHTML = edge + (co ? `<span class="co" style="transform:rotate(${-angle}deg)">${co.l ? `<b class="cl">${co.l}</b>` : ''}${co.b ? `<b class="cb">${co.b}</b>` : ''}</span>` : '') +
-        (x ? pieceHTML(x.p, x.t, state.alive[x.p], -angle) : '');
+        (x ? pieceHTML(x.p, x.t, state.alive[x.p], -angle) : '') + (x && x.t === 'K' && state.shared ? kingLabel(state, x.p, angle) : '');
     }
     const t = state.turn;
     const mine = online() && mySeats().includes(t);
@@ -3448,6 +3454,16 @@ const Engine = (() => {
       s.onerror = () => rej(new Error('carga'));
       document.head.appendChild(s);
     });
+  }
+  // Dobles: nombre del dueño de cada rey, arriba de la pieza (girado con la vista para que se lea derecho). En línea, el nombre
+  // que puso cada uno al entrar; si no puso ninguno, o en este dispositivo, "Blanco 1", "Blanco 2"…
+  function seatName(st, q) {
+    const s = online() && net.seats && net.seats[q], n = s && s.name && s.name !== 'Jugador' ? s.name : '';
+    return n || E.nm(st, q);
+  }
+  function kingLabel(st, q, ang) {
+    const cls = !st.alive[q] ? 'off' : !E.isOver(st) && st.turn === q ? 'on' : '';
+    return `<span class="klabel ${cls}" data-q="${q}" style="transform:translate(-50%,-50%) rotate(${-ang}deg) translateY(calc(var(--cell)*-.47))">${esc(seatName(st, q))}</span>`;
   }
   function onlineStatus(msg) { $('onlineStatus').textContent = msg; }
   function myName() {
@@ -3945,7 +3961,7 @@ const Engine = (() => {
   // Versión publicada: el navegador puede mostrar una copia vieja de la página (GitHub Pages la guarda hasta 10 minutos).
   // Al abrir el inicio se consulta version.json sin caché; si hay una más nueva se ofrece actualizar, y "Actualizar"
   // abre la página con ?v=<versión>, una dirección nueva que el navegador no tiene guardada.
-  const APP_VERSION = '8.9';
+  const APP_VERSION = '8.9.1';
   const newVersionUrl = (href, v) => { const u = new URL(href); u.searchParams.set('v', v); return u.toString(); }; // conserva ?sala= y ?servidor=
   async function checkVersion() {
     if (typeof fetch !== 'function' || !/^https?:$/.test(location.protocol)) return;

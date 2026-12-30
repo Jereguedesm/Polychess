@@ -217,6 +217,9 @@ function openWindow(name) {
     const ang8 = P => P.$('board').style.transform;
     ok(ang8(A8).includes('rotate(0deg)') && ang8(C8).includes('rotate(0deg)') && ang8(B8).includes('rotate(180deg)') && ang8(D8).includes('rotate(180deg)'), 'Dobles: cada pareja ve su ejército abajo');
     ok([A8, B8, C8, D8].every(P => P.$('chatScope').classList.contains('hidden')), 'Dobles: sin chat de equipo (no aparece el selector)');
+    const kl = (P, q) => P.d.querySelector(`#board .klabel[data-q="${q}"]`);
+    ok([A8, B8, C8, D8].every(P => kl(P, 0) && kl(P, 0).textContent === 'Ana'), 'Dobles en línea: el rey de Ana lleva su nombre en las cuatro pantallas');
+    ok([A8, B8, C8, D8].every(P => kl(P, 0).classList.contains('on') && !kl(P, 2).classList.contains('on')), 'Dobles en línea: se ilumina el nombre de quien tiene el turno');
     // flecha con clic derecho real en la ventana de Ana (Blanco 1): e2→e4
     const sqs = A8.d.querySelectorAll('#board .sq');
     A8.d.elementFromPoint = (x, y) => sqs[y * 8 + x];
@@ -234,6 +237,7 @@ function openWindow(name) {
     ok(await until(() => B8.pc().state.moveNo === 1 && B8.pc().state.turn === 1), 'Dobles: juega Blanco 1 y le toca a Negro 1');
     B8.click(s8(B8, 1, 4)); B8.click(s8(B8, 3, 4));
     ok(await until(() => C8.pc().state.moveNo === 2 && C8.pc().state.turn === 2), 'Dobles: le toca a Blanco 2');
+    ok(await until(() => [A8, B8, C8, D8].every(P => kl(P, 2).classList.contains('on') && !kl(P, 0).classList.contains('on'))), 'Dobles en línea: la luz pasa al rey de Blanco 2');
     C8.click(s8(C8, 7, 6)); C8.click(s8(C8, 5, 5));
     ok(await until(() => A8.pc().state.moveNo === 3 && A8.pc().state.board[5 * 8 + 5] && A8.pc().state.board[5 * 8 + 5].p === 0 && A8.pc().state.turn === 3), 'Dobles: Blanco 2 mueve el caballo del equipo y todos lo ven');
     ok([A8, B8, C8, D8].every(P => P.errors.length === 0), 'sin errores de JavaScript en Dobles ' + JSON.stringify([A8, B8, C8, D8].map(P => P.errors)));
