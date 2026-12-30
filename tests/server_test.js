@@ -1,5 +1,6 @@
 // Prueba del servidor de salas: cuatro dispositivos simulados con WebSockets reales juegan partidas completas.
-// Uso: node tests/server_test.js [dirección del servidor]   (por defecto http://127.0.0.1:8787, con `npx wrangler dev --port 8787` en server/)
+// Uso: node tests/server_test.js [dirección del servidor]   (por defecto http://127.0.0.1:8787, con `npx wrangler dev --port 8787 --var IP_MAX:1000` en server/:
+// la batería abre muchas conexiones seguidas, más que el tope de 60 por minuto y dirección del servidor real)
 // Contra el servidor desplegado: node tests/server_test.js https://polychess.<subdominio>.workers.dev
 // La misma batería corre en el navegador con prueba.html.
 const fs = require('fs');

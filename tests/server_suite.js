@@ -29,10 +29,10 @@ let sent = 0; // mensajes entrantes al servidor (los que cobra Cloudflare a raz�
   const code = () => Array.from({ length: 5 }, () => 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[Math.floor(Math.random() * 32)]).join('');
   
   
-  const tag = Math.random().toString(36).slice(2, 6); // tokens únicos por corrida
+  const tag = (Math.random().toString(36).slice(2, 10) + Date.now().toString(36)).padEnd(16, '0'); // tokens únicos por corrida
   const h = await (await fetch(BASE + '/health')).json();
   ok(h.ok === true, `el servidor responde /health (versión ${h.version || 'anterior a la 8.1'})`);
-  ok(h.version === '8.9', 'el servidor desplegado tiene la última versión del código (8.9); si falla, Cloudflare no tomó el último cambio del repositorio');
+  ok(h.version === '8.9.2', 'el servidor desplegado tiene la última versión del código (8.9.2); si falla, Cloudflare no tomó el último cambio del repositorio');
   ok((await fetch(BASE + '/ws/AB')).status === 426, 'sin WebSocket responde 426');
 
   // Sala inexistente
@@ -122,6 +122,8 @@ let sent = 0; // mensajes entrantes al servidor (los que cobra Cloudflare a raz�
         const kc = ms.filter(m => m.cap && st.board[m.tr * W + m.tc] && st.board[m.tr * W + m.tc].t === 'K');
         const caps = ms.filter(m => m.cap);
         const mv = kc[0] || (caps.length && rnd() < .6 ? caps[Math.floor(rnd() * caps.length)] : ms[Math.floor(rnd() * ms.length)]);
+        // cada dispositivo manda como mucho una jugada cada 260 ms: el servidor corta a quien pasa de 4 mensajes por segundo seguidos
+        const wait = 260 - (Date.now() - (P[q].lastSend || 0)); if (wait > 0) await sleep(wait); P[q].lastSend = Date.now();
         P[q].send({ type: 'move', mv: { fr: mv.fr, fc: mv.fc, tr: mv.tr, tc: mv.tc }, promo: 'Q' });
       }
       // esperar a que los cuatro reciban el mismo estado nuevo (evita leer un estado viejo de otra conexión)

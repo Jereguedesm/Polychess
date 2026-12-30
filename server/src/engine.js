@@ -703,8 +703,13 @@ const Engine = (() => {
     v.logBy = by.filter((_, i) => keep[i]);
     v.logMv = (state.logMv || []).filter((_, i) => keep[i]);
     if (v.last && !vis[id(v.last.tr, v.last.tc)]) v.last = null;
+    else if (v.last && !vis[id(v.last.fr, v.last.fc)]) v.last = { fr: v.last.tr, fc: v.last.tc, tr: v.last.tr, tc: v.last.tc }; // no se dice de dónde vino
     v.ep = v.ep.map(e => e && vis[id(e.pr, e.pc)] ? e : null);
     v.stats = null;
+    // Seguridad (v8.9.2): fuera también lo que deja reconstruir lo tapado. reps guarda un resumen de cada posición (con las
+    // piezas rivales): probando las jugadas posibles del rival contra esos resúmenes se podían deducir sus jugadas. setup
+    // muestra el fondo sorteado de cada ejército en 960, y halfmove avisa si el rival movió un peón o capturó.
+    delete v.reps; delete v.setup; delete v.halfmove;
     v.fogTeam = team;
     return v;
   }

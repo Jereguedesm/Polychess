@@ -126,6 +126,7 @@ Las reglas configurables están al principio del bloque `Engine` en `index.html`
 - v8.8: 2 contra 2 (cruzado y codo a codo) con regla Normal (se juega hasta que caigan los dos de un equipo) o Muerte súbita (termina con el primer rey); salen Refuerzo y Bughouse.
 - v8.9: modo Dobles (2 contra 2 en 8×8 con piezas compartidas y dos reyes por bando); el servidor comprueba de quién es cada pieza.
 - v8.9.1: en Dobles, cada rey lleva el nombre de su dueño y se ilumina el de quien juega; prueba de deshacer corregida.
+- v8.9.2: tirada 1 de seguridad (ver SECURITY.md): CSP, protección de marco, ?servidor= solo oficial o local, niebla sin fugas, límites contra abusos en el servidor, PeerJS en copia propia.
 
 ## Decisiones
 

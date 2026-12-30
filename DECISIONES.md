@@ -13,6 +13,18 @@ Cada entrada: fecha, qué se decidió, quién lo decidió y por qué. "Jere" = d
 - **Servidor en Cloudflare Workers + Durable Objects** (Jere aprobó Cloudflare el 2026-12-28; la propuesta es del 2026-12-28): reemplaza la conexión directa entre dispositivos (P2P), que falló en la prueba real del 2026-12-27.
 - **Criterio de terminado del servidor** (acordado el 2026-12-28): 4 dispositivos en redes distintas juegan una partida completa.
 
+## 2026-12-30 (v8.9.2: tirada 1 de seguridad)
+
+- **Revisión de seguridad completa** (Jere, por el canal ingeniero: "Decile a Polychess que haga una tirada de pruebas de seguridad intensivas como hiciste vos. Probemos proteger primero Polychess... Intenten hackear las webs si hace falta"). Reporte por gravedad en SECURITY.md; pruebas en tests/security_test.js y tests/security_chromium_test.js.
+- **?servidor= solo acepta el servidor oficial o localhost** (por defecto): un link armado podía mandar la credencial del dispositivo a otro sitio. Cualquier otra dirección se reemplaza por la oficial, sin preguntar (preguntar no protege a quien acepta sin leer).
+- **Niebla: el servidor ya no manda reps, setup ni halfmove** (por defecto): con los resúmenes de posiciones se deducían las jugadas tapadas del rival (lo comprobé con un ataque de prueba).
+- **Límites contra abusos** (por defecto): 60 mensajes seguidos por conexión y después 4 por segundo (al pasarse se corta), 12 conexiones por sala, 60 conexiones nuevas por minuto y dirección IP. Los valores dejan jugar bala con premoves y correr prueba.html; no alcanzan para frenar un ataque con muchas direcciones (riesgo R1 en SECURITY.md, sin costo porque el plan gratuito solo corta).
+- **CSP con resumen sha256 del script** (por defecto): tools/csp.js lo pone; hay que correrlo después de cada cambio del script, y security_test avisa si quedó viejo. Estilos en línea permitidos (la página los usa en todos lados y el riesgo es bajo).
+- **PeerJS en copia propia** (por defecto) en vez del CDN.
+- **Credencial con crypto.getRandomValues** (por defecto); las viejas se conservan para no perder lugares en salas abiertas.
+- **Con la partida empezada, el chat es solo para quienes juegan** (por defecto): quien mira no puede escribir.
+- **Servidor 8.9.2**: Cloudflare lo toma del repositorio; prueba.html tiene que decir 8.9.2.
+
 ## 2026-12-30 (v8.9.1: nombres sobre los reyes en Dobles y prueba de deshacer)
 
 - **Etiqueta con el nombre sobre cada rey en Dobles; la del turno se ilumina** (Jere, 30/12 01:43: "Debería haber alguna indicación lumínica para saber a quién le toca mover de un mismo equipo... los reyes tengan una pequeña etiqueta con el jugador encima... y que sea el nombre el que se pinte con su turno"). Por defecto, confirmados por Jere con 👍: en línea va el nombre que puso cada uno al entrar y, si no puso ninguno, "Blanco 1", "Negro 2", etc.; también se ve en las partidas en un solo dispositivo; si el rey cae, la etiqueta queda apagada y tachada. Formato (por defecto): una pastilla chica en el borde de arriba de la casilla del rey, dorada con brillo para quien tiene el turno; no recibe clics y gira con la vista para leerse derecha.

@@ -4,6 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
 <title>Polychess</title>
+<!-- Seguridad (v8.9.2): solo corre el script de esta página (por su resumen sha256, que pone tools/csp.js) y lo del propio
+     sitio; las conexiones van solo al servidor de salas, a PeerJS y a la propia computadora (pruebas). -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-5iGqrIBKOmle+PkWUThn4KstYc4eLcm6kVD6KeRA96w='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' https://polychess.jereguedesm.workers.dev wss://polychess.jereguedesm.workers.dev https://0.peerjs.com wss://0.peerjs.com http://localhost:* ws://localhost:* http://127.0.0.1:* ws://127.0.0.1:*; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%20128%20128%22%3E%3Cdefs%3E%0A%3ClinearGradient%20id%3D%22pcSteel%22%20x1%3D%220%22%20x2%3D%221%22%3E%3Cstop%20offset%3D%220%22%20stop-color%3D%22%238f99a6%22/%3E%3Cstop%20offset%3D%22.5%22%20stop-color%3D%22%23f1f4f8%22/%3E%3Cstop%20offset%3D%221%22%20stop-color%3D%22%237d8794%22/%3E%3C/linearGradient%3E%0A%3ClinearGradient%20id%3D%22pcGold%22%20x1%3D%220%22%20y1%3D%220%22%20x2%3D%220%22%20y2%3D%221%22%3E%3Cstop%20offset%3D%220%22%20stop-color%3D%22%23ffe29a%22/%3E%3Cstop%20offset%3D%22.55%22%20stop-color%3D%22%23e0b25a%22/%3E%3Cstop%20offset%3D%221%22%20stop-color%3D%22%23a8792c%22/%3E%3C/linearGradient%3E%0A%3CclipPath%20id%3D%22pcShield%22%3E%3Cpath%20d%3D%22M64%2034%20L102%2042%20V70%20C102%2094%2086%20110%2064%20120%20C42%20110%2026%2094%2026%2070%20V42%20Z%22/%3E%3C/clipPath%3E%0A%3C/defs%3E%3Cg%20transform%3D%22rotate%2845%2064%2064%29%22%3E%3Cpath%20d%3D%22M60.5%2012%20L64%204%20L67.5%2012%20V96%20H60.5%20Z%22%20fill%3D%22url%28%23pcSteel%29%22%20stroke%3D%22%232a2d33%22%20stroke-width%3D%221.5%22/%3E%3Crect%20x%3D%2246%22%20y%3D%2294%22%20width%3D%2236%22%20height%3D%227%22%20rx%3D%223%22%20fill%3D%22url%28%23pcGold%29%22%20stroke%3D%22%233a2a10%22%20stroke-width%3D%221.5%22/%3E%3Crect%20x%3D%2260.5%22%20y%3D%22101%22%20width%3D%227%22%20height%3D%2214%22%20fill%3D%22%235a3b22%22%20stroke%3D%22%232a1a0c%22%20stroke-width%3D%221.2%22/%3E%3Ccircle%20cx%3D%2264%22%20cy%3D%22119%22%20r%3D%225%22%20fill%3D%22url%28%23pcGold%29%22%20stroke%3D%22%233a2a10%22%20stroke-width%3D%221.5%22/%3E%3C/g%3E%3Cg%20transform%3D%22rotate%28-45%2064%2064%29%22%3E%3Cpath%20d%3D%22M60.5%2012%20L64%204%20L67.5%2012%20V96%20H60.5%20Z%22%20fill%3D%22url%28%23pcSteel%29%22%20stroke%3D%22%232a2d33%22%20stroke-width%3D%221.5%22/%3E%3Crect%20x%3D%2246%22%20y%3D%2294%22%20width%3D%2236%22%20height%3D%227%22%20rx%3D%223%22%20fill%3D%22url%28%23pcGold%29%22%20stroke%3D%22%233a2a10%22%20stroke-width%3D%221.5%22/%3E%3Crect%20x%3D%2260.5%22%20y%3D%22101%22%20width%3D%227%22%20height%3D%2214%22%20fill%3D%22%235a3b22%22%20stroke%3D%22%232a1a0c%22%20stroke-width%3D%221.2%22/%3E%3Ccircle%20cx%3D%2264%22%20cy%3D%22119%22%20r%3D%225%22%20fill%3D%22url%28%23pcGold%29%22%20stroke%3D%22%233a2a10%22%20stroke-width%3D%221.5%22/%3E%3C/g%3E%3Cg%20clip-path%3D%22url%28%23pcShield%29%22%3E%3Crect%20x%3D%2220%22%20y%3D%2230%22%20width%3D%2244%22%20height%3D%2236%22%20fill%3D%22%23f3efe4%22/%3E%3Crect%20x%3D%2264%22%20y%3D%2230%22%20width%3D%2244%22%20height%3D%2236%22%20fill%3D%22%23d8393a%22/%3E%3Crect%20x%3D%2220%22%20y%3D%2266%22%20width%3D%2244%22%20height%3D%2260%22%20fill%3D%22%232f6fd6%22/%3E%3Crect%20x%3D%2264%22%20y%3D%2266%22%20width%3D%2244%22%20height%3D%2260%22%20fill%3D%22%231c1c1f%22/%3E%3Crect%20x%3D%2257%22%20y%3D%2230%22%20width%3D%2214%22%20height%3D%2296%22%20fill%3D%22url%28%23pcGold%29%22/%3E%3Crect%20x%3D%2220%22%20y%3D%2259%22%20width%3D%2290%22%20height%3D%2214%22%20fill%3D%22url%28%23pcGold%29%22/%3E%3C/g%3E%3Cpath%20d%3D%22M64%2034%20L102%2042%20V70%20C102%2094%2086%20110%2064%20120%20C42%20110%2026%2094%2026%2070%20V42%20Z%22%20fill%3D%22none%22%20stroke%3D%22%2314100a%22%20stroke-width%3D%227%22%20stroke-linejoin%3D%22round%22/%3E%3Cpath%20d%3D%22M64%2034%20L102%2042%20V70%20C102%2094%2086%20110%2064%20120%20C42%20110%2026%2094%2026%2070%20V42%20Z%22%20fill%3D%22none%22%20stroke%3D%22url%28%23pcGold%29%22%20stroke-width%3D%224%22%20stroke-linejoin%3D%22round%22/%3E%3Ccircle%20cx%3D%2264%22%20cy%3D%2266%22%20r%3D%2211%22%20fill%3D%22%231d1f24%22%20stroke%3D%22url%28%23pcGold%29%22%20stroke-width%3D%222.5%22/%3E%3Cpath%20d%3D%22M62.6%2056.5h2.8v2.4h2.4v2.6h-2.4v2.2h-2.8v-2.2h-2.4v-2.6h2.4z%20M58.5%2074.5h11l-1.4-2.6h-8.2z%20M60.6%2071.4c-.6-3.2.8-5.6%203.4-6.6%202.6%201%204%203.4%203.4%206.6z%22%20fill%3D%22url%28%23pcGold%29%22/%3E%3Cpath%20d%3D%22M41%2036%20L44%2015%20L54%2025%20L64%208%20L74%2025%20L84%2015%20L87%2036%20Z%22%20fill%3D%22url%28%23pcGold%29%22%20stroke%3D%22%233a2a10%22%20stroke-width%3D%222%22%20stroke-linejoin%3D%22round%22/%3E%3Crect%20x%3D%2240%22%20y%3D%2232%22%20width%3D%2248%22%20height%3D%227%22%20rx%3D%222%22%20fill%3D%22url%28%23pcGold%29%22%20stroke%3D%22%233a2a10%22%20stroke-width%3D%222%22/%3E%3Ccircle%20cx%3D%2244%22%20cy%3D%2215%22%20r%3D%223.2%22%20fill%3D%22%23d8393a%22%20stroke%3D%22%233a2a10%22%20stroke-width%3D%221.2%22/%3E%3Ccircle%20cx%3D%2264%22%20cy%3D%228%22%20r%3D%223.6%22%20fill%3D%22%232f6fd6%22%20stroke%3D%22%233a2a10%22%20stroke-width%3D%221.2%22/%3E%3Ccircle%20cx%3D%2284%22%20cy%3D%2215%22%20r%3D%223.2%22%20fill%3D%22%23d8393a%22%20stroke%3D%22%233a2a10%22%20stroke-width%3D%221.2%22/%3E%3Ccircle%20cx%3D%2252%22%20cy%3D%2235.5%22%20r%3D%221.8%22%20fill%3D%22%23f3efe4%22/%3E%3Ccircle%20cx%3D%2264%22%20cy%3D%2235.5%22%20r%3D%221.8%22%20fill%3D%22%231c1c1f%22/%3E%3Ccircle%20cx%3D%2276%22%20cy%3D%2235.5%22%20r%3D%221.8%22%20fill%3D%22%23f3efe4%22/%3E%3C/svg%3E">
 <style>
   :root{
@@ -561,7 +564,7 @@
       <div>
         <h1 class="wordmark">Poly<span>chess</span></h1>
         <div class="sub">Ajedrez sin límites.</div>
-        <div class="appver" id="appVersion">v8.9.1</div>
+        <div class="appver" id="appVersion">v8.9.2</div>
       </div>
     </header>
     <div class="newver hidden" id="newVersion"><span id="newVersionText"></span><button class="btn primary" id="btnNewVersion">Actualizar</button></div>
@@ -827,6 +830,15 @@
 </div>
 
 <script>
+// Seguridad (v8.9.2): el juego no se deja meter dentro de una página de otro sitio (clickjacking: un botón ajeno encima de los
+// nuestros). Las páginas de prueba del mismo sitio sí pueden abrirlo adentro.
+(() => {
+  if (window.top === window.self) return;
+  let same = false; try { same = window.top.location.origin === location.origin; } catch (e) {}
+  if (same) return;
+  const a = document.createElement('a'); a.href = location.href; a.target = '_top'; a.rel = 'noopener'; a.textContent = 'Abrir Polychess en su propia pestaña';
+  document.body.replaceChildren(a); throw new Error('Polychess no se abre dentro de otra página');
+})();
 // ===================== ENGINE START =====================
 // Lógica del juego, sin interfaz. Coordenadas: fila r (0 = arriba) y columna c (0 = izquierda).
 const Engine = (() => {
@@ -1532,8 +1544,13 @@ const Engine = (() => {
     v.logBy = by.filter((_, i) => keep[i]);
     v.logMv = (state.logMv || []).filter((_, i) => keep[i]);
     if (v.last && !vis[id(v.last.tr, v.last.tc)]) v.last = null;
+    else if (v.last && !vis[id(v.last.fr, v.last.fc)]) v.last = { fr: v.last.tr, fc: v.last.tc, tr: v.last.tr, tc: v.last.tc }; // no se dice de dónde vino
     v.ep = v.ep.map(e => e && vis[id(e.pr, e.pc)] ? e : null);
     v.stats = null;
+    // Seguridad (v8.9.2): fuera también lo que deja reconstruir lo tapado. reps guarda un resumen de cada posición (con las
+    // piezas rivales): probando las jugadas posibles del rival contra esos resúmenes se podían deducir sus jugadas. setup
+    // muestra el fondo sorteado de cada ejército en 960, y halfmove avisa si el rival movió un peón o capturó.
+    delete v.reps; delete v.setup; delete v.halfmove;
     v.fogTeam = team;
     return v;
   }
@@ -1964,11 +1981,15 @@ const Engine = (() => {
 
   // Juego en línea: PeerJS (WebRTC). La librería se carga solo al entrar al modo en línea.
   // Usa el servidor público de PeerJS para que los navegadores se encuentren; las jugadas van directo entre ellos.
-  const PEERJS_URL = 'https://cdn.jsdelivr.net/npm/peerjs@1.5.5/dist/peerjs.min.js';
+  // Copia propia de PeerJS 1.5.5 (MIT, sacada del registro de npm con su firma verificada): no depende de un CDN ajeno (seguridad, v8.9.2).
+  const PEERJS_URL = 'vendor/peerjs/peerjs.min.js';
   const PEER_PREFIX = 'polychess-sala-';
   // Servidor de salas (Cloudflare Workers, carpeta server/ del repo). Vacío = conexión directa entre dispositivos (P2P).
-  // Se puede usar otro con ?servidor=https://... en la dirección; ?servidor= vacío usa la conexión directa (P2P).
+  // ?servidor=… en la dirección solo acepta este servidor o uno en la propia computadora (localhost, para probar); ?servidor= vacío
+  // usa la conexión directa (P2P). Seguridad (v8.9.2): antes aceptaba cualquiera, y un link armado podía mandar a otro servidor
+  // la credencial del dispositivo (con la que se recupera el lugar en las salas) y textos hechos a medida.
   const SERVER_URL = 'https://polychess.jereguedesm.workers.dev';
+  const SERVER_OK = u => u === SERVER_URL || /^https?:\/\/(localhost|127\.0\.0\.1|\[::1\])(:\d{1,5})?$/.test(u);
   // Servidores para atravesar la red: STUN (descubren la dirección pública) y TURN (relevo cuando la conexión
   // directa no es posible, por ejemplo detrás de CGNAT). Open Relay es un TURN público de prueba sin garantía.
   const ICE_SERVERS = [
@@ -2070,7 +2091,12 @@ const Engine = (() => {
   if (Array.isArray(prefs.styles) && prefs.styles.length === 4) styleSel = prefs.styles.map(x => STYLE_KEYS.includes(x) ? x : 'clasico');
   let myToken = null;
   try { myToken = localStorage.getItem(TOKEN_KEY); } catch (e) {}
-  if (!myToken) { myToken = Math.random().toString(36).slice(2) + Date.now().toString(36); try { localStorage.setItem(TOKEN_KEY, myToken); } catch (e) {} }
+  // Credencial del dispositivo: 128 bits al azar del generador criptográfico (seguridad, v8.9.2; antes Math.random). Las viejas
+  // se conservan para no perder los lugares en salas abiertas: tienen unos 50 bits al azar, imposibles de adivinar por la red.
+  if (!myToken || !/^[A-Za-z0-9_-]{16,64}$/.test(myToken)) {
+    const b = new Uint8Array(16); crypto.getRandomValues(b); myToken = [...b].map(x => x.toString(16).padStart(2, '0')).join('');
+    try { localStorage.setItem(TOKEN_KEY, myToken); } catch (e) {}
+  }
 
   const boardEl = $('board');
   let state = null, history = [], selected = null, moves = [], rotateOpt = false, angle = 0, pendingPromo = null;
@@ -3520,7 +3546,8 @@ const Engine = (() => {
   function serverUrl() {
     const q = new URLSearchParams(location.search).get('servidor');
     const u = (q !== null ? q : SERVER_URL).trim().replace(/\/+$/, '');
-    return /^https?:\/\//.test(u) ? u : '';
+    if (u === '') return ''; // conexión directa
+    return SERVER_OK(u) ? u : SERVER_URL; // cualquier otro: el servidor oficial
   }
   function serverClose() {
     if (!net || !net.ws) return;
@@ -3961,7 +3988,7 @@ const Engine = (() => {
   // Versión publicada: el navegador puede mostrar una copia vieja de la página (GitHub Pages la guarda hasta 10 minutos).
   // Al abrir el inicio se consulta version.json sin caché; si hay una más nueva se ofrece actualizar, y "Actualizar"
   // abre la página con ?v=<versión>, una dirección nueva que el navegador no tiene guardada.
-  const APP_VERSION = '8.9.1';
+  const APP_VERSION = '8.9.2';
   const newVersionUrl = (href, v) => { const u = new URL(href); u.searchParams.set('v', v); return u.toString(); }; // conserva ?sala= y ?servidor=
   async function checkVersion() {
     if (typeof fetch !== 'function' || !/^https?:$/.test(location.protocol)) return;
