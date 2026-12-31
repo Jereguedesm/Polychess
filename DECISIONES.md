@@ -13,6 +13,11 @@ Cada entrada: fecha, qué se decidió, quién lo decidió y por qué. "Jere" = d
 - **Servidor en Cloudflare Workers + Durable Objects** (Jere aprobó Cloudflare el 2026-12-28; la propuesta es del 2026-12-28): reemplaza la conexión directa entre dispositivos (P2P), que falló en la prueba real del 2026-12-27.
 - **Criterio de terminado del servidor** (acordado el 2026-12-28): 4 dispositivos en redes distintas juegan una partida completa.
 
+## 2026-12-31 (v9.0.1: vista de Dice Chess verificada)
+
+- **Cada uno ve su formación tal cual la armó** (Jere, 23:38: "Cada uno arma su posición y debe verse tal cuál siempre. Se sortean los colores, pero no se gira nada"): así funcionaba la v9.0 (*verificado* en Chromium, casilla por casilla, en línea, contra Stockfish y en este dispositivo). La "media vuelta" de la v9.0 era solo cómo se guarda en el tablero la formación de negras, para que desde su lado se vea igual; desde el punto de vista de cada jugador, nada se gira.
+- **Girar el tablero** (Jere: "tenés que poder girarlo sin que nada se rompa"): probado en la partida (vista, jugadas tocando las casillas, ida y vuelta) en los tres modos; durante la compra no hay tablero que girar (se arma siempre desde el propio lado) y el botón no hace nada.
+
 ## 2026-12-31 (v9.0: Dice Chess)
 
 - **Dice Chess** (Jere, 31/12 22:44 y 22:56): 1 contra 1 en 8×8; cada uno arranca solo con el rey, tira 2 veces 2 dados y compra con la suma (dama 9, torre 5, alfil 3, caballo 3, peón 1). Sus palabras sobre el reparto: "Creo que jugar con material de menos es parte de la diversión. Sí me gusta que juegue con blancas quién tiene menos material." Dados propios para cada uno.
