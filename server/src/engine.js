@@ -172,6 +172,63 @@ const Engine = (() => {
     ['K', 'Q', 'R', 'R', 'B', 'B', 'N', 'N'].sort().join() === o.slice().sort().join() &&
     o.indexOf('B') % 2 !== o.lastIndexOf('B') % 2 && o.indexOf('R') < o.indexOf('K') && o.indexOf('K') < o.lastIndexOf('R');
 
+  // ----- Dice Chess (Jere, 31/12) -----
+  // Cada uno arranca solo con el rey, hace 2 tiradas de 2 dados y con la suma compra piezas (dama 9, torre 5, alfil 3,
+  // caballo 3, peón 1; sin tope por tipo; lo que sobra se pierde) que coloca en sus dos primeras filas, peones incluidos en la
+  // primera. Formación = 16 casillas vistas desde el propio lado: 0-7 primera fila de a a h, 8-15 segunda. El rey va en la primera.
+  const DICE_COST = { Q: 9, R: 5, B: 3, N: 3, P: 1 }, DICE_BUY_MS = 40000;
+  const diceRoll = rand => { const d = () => 1 + Math.floor((rand || Math.random)() * 6); return [[d(), d()], [d(), d()]]; };
+  const diceSum = roll => roll.flat().reduce((a, b) => a + b, 0);
+  const formCost = f => f.reduce((a, t) => a + (DICE_COST[t] || 0), 0);
+  function validForm(f, budget) {
+    if (!Array.isArray(f) || f.length !== 16 || !f.every(t => t === null || t === 'K' || DICE_COST[t])) return false;
+    const k = f.map((t, j) => t === 'K' ? j : -1).filter(j => j >= 0);
+    return k.length === 1 && k[0] < 8 && (budget === undefined || formCost(f) <= budget);
+  }
+  const diceForm = () => { const f = new Array(16).fill(null); f[4] = 'K'; return f; }; // de entrada, solo el rey en e1
+  // Fase de compra: dados de cada lugar, formación (empieza con el rey solo) y quién ya dio el "listo".
+  function diceBuy(seats, rand, now) {
+    const b = { until: (now || Date.now()) + DICE_BUY_MS, seats: seats.slice(), roll: {}, form: {}, ok: {} };
+    for (const q of seats) { b.roll[q] = diceRoll(rand); b.form[q] = diceForm(); b.ok[q] = false; }
+    return b;
+  }
+  // Un lugar actualiza su formación (y opcionalmente da el listo). Devuelve false si no vale (y no cambia nada).
+  function diceSetForm(b, q, f, ok) {
+    if (!b || !b.seats.includes(q) || b.ok[q] || !validForm(f, diceSum(b.roll[q]))) return false;
+    b.form[q] = f.slice(); if (ok) b.ok[q] = true; return true;
+  }
+  // Lo que ve cada dispositivo de la compra: sus dados y su formación (los del rival quedan ocultos) y si el rival ya está listo.
+  // mine = lugares de ese dispositivo; si tiene los dos, arma primero uno y después el otro.
+  function diceSnap(b, mine, now) {
+    const own = b.seats.filter(q => mine.includes(q)), seat = own.find(q => !b.ok[q]) ?? (own.length ? own[0] : -1);
+    return { seat, roll: seat >= 0 ? b.roll[seat] : null, form: seat >= 0 ? b.form[seat].slice() : null, ok: seat >= 0 ? b.ok[seat] : false,
+             rivalOk: b.seats.filter(q => !mine.includes(q)).every(q => b.ok[q]), left: Math.max(0, b.until - (now || Date.now())) };
+  }
+  const diceDone = (b, now) => b.seats.every(q => b.ok[q]) || (now || Date.now()) >= b.until;
+  // Fin de la compra: juega con blancas quien gastó menos (Jere: "juegue con blancas quién tiene menos material"); si gastaron
+  // lo mismo, al azar (por defecto). Devuelve { white, black, forms, info } con los lugares de cada color.
+  function diceFinish(b, rand) {
+    const [a, c] = b.seats, ca = formCost(b.form[a]), cc = formCost(b.form[c]);
+    const aWhite = ca < cc || (ca === cc && (rand || Math.random)() < 0.5);
+    const w = aWhite ? a : c, k = aWhite ? c : a;
+    return { white: w, black: k, forms: [b.form[w].slice(), b.form[k].slice()],
+             info: { rolls: [b.roll[w], b.roll[k]], pts: [diceSum(b.roll[w]), diceSum(b.roll[k])], spent: [formCost(b.form[w]), formCost(b.form[k])] } };
+  }
+  // Formación automática (Stockfish o quien no armó nada): compra de mayor a menor con un reparto razonable y llena la
+  // segunda fila de peones con lo que sobra. Rey en e1.
+  function diceAuto(budget, rand) {
+    const f = diceForm(), back = [3, 5, 2, 6, 1, 7, 0], front = [12, 11, 13, 10, 14, 9, 15, 8];
+    let left = budget, want = [];
+    if (left >= 14) { want.push('Q'); left -= 9; }
+    while (left >= 8 && want.filter(t => t === 'R').length < 2) { want.push('R'); left -= 5; }
+    const minors = ['N', 'B']; let mi = (rand || Math.random)() < .5 ? 0 : 1;
+    while (left >= 4 && want.filter(t => t === 'N' || t === 'B').length < 4) { want.push(minors[mi]); mi ^= 1; left -= 3; }
+    want.sort((x, y) => DICE_COST[y] - DICE_COST[x]);
+    want.slice(0, back.length).forEach((t, i) => { f[back[i]] = t; });
+    for (const j of front) { if (left < 1) break; f[j] = 'P'; left -= 1; }
+    return f;
+  }
+
   // opts: { variant: 'ffa' | 'teams', teamRule: 'normal' | 'subita', c960: null | 'same' | 'mixed', setup: [4 órdenes] }
   function newGame(names, opts) {
     opts = opts || {};
@@ -179,13 +236,20 @@ const Engine = (() => {
     if (G.circ) { opts = { ...opts, variant: 'ffa', fog: false, rules: 'polychess' }; } // formatos raros: siempre Polychess (Jere)
     if (G.shared) { opts = { ...opts, variant: 'teams', fog: false, rules: 'polychess', c960: null, setup: null }; } // Dobles: solo Polychess (Jere), sin 960 ni niebla
     const board = new Array(G.size).fill(null);
+    // Dice Chess (Jere, 31/12): 1 contra 1 en 8×8; cada uno arma su ejército en una fase de compra (ver diceFinish)
+    const dice = G.layout === 'duo' && opts.dice && Array.isArray(opts.dice.forms) && opts.dice.forms.length === 2 && opts.dice.forms.every(f => validForm(f)) ? opts.dice : null;
+    if (dice) opts = { ...opts, c960: null, setup: null, variant: 'ffa', fog: false };
     const c960 = opts.c960 === 'same' || opts.c960 === 'mixed' ? opts.c960 : null;
     let setup;
     if (Array.isArray(opts.setup) && opts.setup.length === 4 && opts.setup.every(valid960)) setup = opts.setup.map(o => o.slice());
     else if (c960 === 'same') { const o = setup960(opts.rand); setup = [o, o, o, o].map(x => x.slice()); }
     else if (c960 === 'mixed') setup = [0, 1, 2, 3].map(() => setup960(opts.rand));
     else setup = [0, 1, 2, 3].map(() => ORDER.slice());
-    for (const p of G.players) {
+    if (dice) { // blancas = forms[0] tal cual la armó; negras = forms[1] girada media vuelta (así la ve igual desde su lado)
+      dice.forms.forEach((f, k) => f.forEach((t, j) => { if (!t) return; const rk = j < 8 ? 0 : 1, fl = j % 8;
+        board[k === 0 ? (7 - rk) * 8 + fl : rk * 8 + (7 - fl)] = { p: k === 0 ? 0 : 2, t, m: false }; }));
+    }
+    for (const p of (dice ? [] : G.players)) {
       if (G.shared) { // Dobles: un ejército por pareja; el segundo rey (del compañero) va en la casilla de la dama
         if (p > 1) continue;
         for (let i = 0; i < 8; i++) {
@@ -220,6 +284,9 @@ const Engine = (() => {
              setup,
              passesUsed: [0, 0, 0, 0], passStreak: 0 };
     if (st.opts.rules === 'classic') st.opts.allowPass = false; // los pases son una regla de Polychess
+    if (dice) { st.opts.dice = true; st.setup = null; st.dmoved = [false, false, false, false];
+      if (dice.info) { st.dice = JSON.parse(JSON.stringify(dice.info));
+        addLog(st, `Dice Chess: ${nm(st, 0)} gastó ${st.dice.spent[0]} de ${st.dice.pts[0]} puntos y ${nm(st, 2)}, ${st.dice.spent[1]} de ${st.dice.pts[1]}. Juega con blancas quien gastó menos (si gastaron lo mismo, se sortea).`); } }
     if (G.shared && st.names.every((n, q) => n === st.names[q % 2])) st.names = st.names.map((n, q) => `${n} ${q < 2 ? 1 : 2}`); // "Blanco 1", "Negro 1"…
     const ck = opts.clock; // reloj (v8.7): base e incremento en ms; left = lo que le queda a cada uno; moved = ya hizo su primera jugada
     if (ck && ck.base >= 1000) st.clock = { base: Math.round(ck.base), inc: Math.max(0, Math.round(ck.inc || 0)), left: [0, 1, 2, 3].map(() => Math.round(ck.base)), moved: [false, false, false, false] };
@@ -502,7 +569,7 @@ const Engine = (() => {
     // Todas las casillas que recorren deben estar libres (salvo ellos dos) y el rey no puede pasar ni llegar a una
     // casilla atacada. Con CASTLE_IN_CHECK se puede enrocar estando en jaque. En la posición clásica se marca la
     // casilla de llegada del rey; en 960 se enroca tocando la propia torre.
-    if (pc.t === 'K' && !pc.m && progress(p, r, c) === 0 && ((CASTLE_IN_CHECK && !classic(state)) || !isAttacked(state.board, state.alive, r, c, p, state.teams))) {
+    if (pc.t === 'K' && !pc.m && !(state.opts && state.opts.dice) && progress(p, r, c) === 0 && ((CASTLE_IN_CHECK && !classic(state)) || !isAttacked(state.board, state.alive, r, c, p, state.teams))) {
       const ki = rankIdx(p, r, c), is960 = !!(state.opts && state.opts.c960);
       for (let ri = 0; ri < 8; ri++) {
         if (ri === ki) continue;
@@ -529,12 +596,24 @@ const Engine = (() => {
                      castle: { fr: rr, fc: rc, tr: rto[0], tc: rto[1] } });
       }
     }
-    if (KING_CAPTURE && !classic(state)) return moves;
-    return moves.filter(mv => {
+    if (!(KING_CAPTURE && !classic(state))) moves = moves.filter(mv => {
       const b = simulate(state.board, mv);
       const k = kingPos(b, p);
       return k && !isAttacked(b, state.alive, k[0], k[1], p, state.teams);
     });
+    // Dice Chess (Jere, 31/12): en la primera jugada de cada uno no se puede capturar ni dar jaque al rey (con formaciones
+    // ocultas, al despejarse la niebla un rey puede quedar a tiro). Un jaque que ya venía de la formación no cuenta como dado.
+    if (state.opts && state.opts.dice && state.dmoved && !state.dmoved[p]) {
+      const rivals = state.players.filter(q => q !== p && state.alive[q]).map(q => [q, kingPos(state.board, q)]).filter(([, k]) => k);
+      const before = rivals.map(([q, k]) => isAttacked(state.board, state.alive, k[0], k[1], q, state.teams));
+      moves = moves.filter(mv => {
+        const x = state.board[id(mv.tr, mv.tc)];
+        if (x && x.t === 'K' && x.p !== p) return false;
+        const b = simulate(state.board, mv);
+        return rivals.every(([q, k], i) => before[i] || !isAttacked(b, state.alive, k[0], k[1], q, state.teams));
+      });
+    }
+    return moves;
   }
 
   function allLegal(state, p) {
@@ -721,6 +800,7 @@ const Engine = (() => {
     const state = JSON.parse(JSON.stringify(prev));
     const b = state.board, pc = b[id(mv.fr, mv.fc)], p = pc.p;
     const who = state.shared ? state.turn : p; // en Dobles mueve quien tiene el turno, aunque la pieza sea del compañero
+    if (state.dmoved) state.dmoved[who] = true; // Dice Chess: ya hizo su primera jugada
     let captured = mv.castle ? null : b[id(mv.tr, mv.tc)];
     if (mv.castle) {
       const rook = b[id(mv.castle.fr, mv.castle.fc)], kt = mv.kto || [mv.tr, mv.tc];
@@ -964,7 +1044,7 @@ const Engine = (() => {
     }
     const c960 = !!(state.opts && state.opts.c960);
     let cast = '';
-    for (const p of [0, 2]) {
+    for (const p of (state.opts && state.opts.dice ? [] : [0, 2])) { // en Dice Chess no hay enroque
       const br = p === 0 ? 7 : 0, k = state.board.findIndex((x, i) => x && x.p === p && x.t === 'K' && Math.floor(i / 8) === br && !x.m);
       if (k < 0) continue;
       const kc = k % 8, rooks = [];
@@ -972,7 +1052,8 @@ const Engine = (() => {
       const letters = rooks.sort((a, b) => b - a).map(c => c960 ? FILES[c].toUpperCase() : (c > kc ? 'K' : 'Q'));
       cast += (p === 0 ? letters : letters.map(l => l.toLowerCase())).join('');
     }
-    const mover = state.turn === 0 ? 2 : 0, e = state.ep[mover];
+    const mover = state.turn === 0 ? 2 : 0, e0 = state.ep[mover];
+    const e = e0 && (e0.r === 2 || e0.r === 5) ? e0 : null; // Dice Chess: un peón que salta desde la primera fila deja el paso en la 2.ª, que el FEN no admite
     return `${rows.join('/')} ${state.turn === 0 ? 'w' : 'b'} ${cast || '-'} ${e ? sqName(e.r, e.c) : '-'} ${state.halfmove || 0} ${Math.floor((state.moveNo || 0) / 2) + 1}`;
   }
   // Nombre de una casilla en cualquier tablero: columnas con letras de izquierda a derecha y filas desde abajo, como se ve
@@ -1004,6 +1085,34 @@ const Engine = (() => {
       for (const ch of row) { if (/\d/.test(ch)) c += +ch; else { b[r * 8 + c] = { p: ch === ch.toUpperCase() ? 0 : 2, t: ch.toUpperCase() }; c++; } }
     });
     return b;
+  }
+  // FEN que Stockfish admite. Stockfish 19 se cierra con posiciones que no pueden salir del ajedrez normal: peones en la
+  // primera u octava fila, más de 8 peones, más piezas que las que dejan 8 peones coronando, o el rey de quien no mueve
+  // atacado. En Dice Chess pueden pasar todas: se le manda la posición sin esos peones (los de la fila de fondo y, si sobran,
+  // los menos avanzados) y approx dice que la evaluación es aproximada. null = no se le puede mandar (rey a tiro o sin rey).
+  function sfFen(fen) {
+    use('duo');
+    const b = fenBoard(fen), parts = fen.split(' ');
+    let approx = false;
+    for (const p of [0, 2]) {
+      const back = p === 0 ? 7 : 0;
+      for (let c = 0; c < 8; c++) { const x = b[back * 8 + c]; if (x && x.p === p && x.t === 'P') { b[back * 8 + c] = null; approx = true; } }
+      const cnt = t => b.filter(x => x && x.p === p && x.t === t).length;
+      const extra = () => Math.max(0, cnt('Q') - 1) + Math.max(0, cnt('R') - 2) + Math.max(0, cnt('B') - 2) + Math.max(0, cnt('N') - 2);
+      while (cnt('P') > 8 || cnt('P') + extra() > 8 || b.filter(x => x && x.p === p).length > 16) {
+        let best = -1, bestAdv = 99;
+        b.forEach((x, i) => { if (x && x.p === p && x.t === 'P') { const adv = p === 0 ? 7 - Math.floor(i / 8) : Math.floor(i / 8); if (adv < bestAdv) { bestAdv = adv; best = i; } } });
+        if (best < 0) return null;
+        b[best] = null; approx = true;
+      }
+      if (!b.some(x => x && x.p === p && x.t === 'K')) return null;
+    }
+    const mover = parts[1] === 'w' ? 0 : 2, other = mover === 0 ? 2 : 0, k = b.findIndex(x => x && x.p === other && x.t === 'K');
+    if (isAttacked(b, [true, false, true, false], Math.floor(k / 8), k % 8, other, null)) return null;
+    if (!approx) return { fen, approx: false };
+    const rows = [];
+    for (let r = 0; r < 8; r++) { let row = '', e = 0; for (let c = 0; c < 8; c++) { const x = b[r * 8 + c]; if (!x) { e++; continue; } if (e) { row += e; e = 0; } row += x.p === 0 ? x.t : x.t.toLowerCase(); } rows.push(row + (e || '')); }
+    return { fen: [rows.join('/'), parts[1], parts[2], '-', parts[4], parts[5]].join(' '), approx: true };
   }
   // Jugada en UCI. En 960 el enroque se escribe "rey toma torre" (como pide Stockfish con UCI_Chess960).
   function toUci(state, mv, promoType) {
@@ -1087,12 +1196,14 @@ const Engine = (() => {
   };
   // Cada función pública toma la geometría del estado o tablero que recibe como primer argumento.
   const pub = { nm, fogView, visibleSquares, passTurn, canPass, passLeft, standings, isOver, canMove, teamOf, partner,
-    legalMoves, allLegal, applyMove, inCheck, kingPos, isAttacked, advanceTurn, toFen, toUci, fromUci, sanOf,
+    legalMoves, allLegal, applyMove, inCheck, kingPos, isAttacked, advanceTurn, toFen, toUci, fromUci, sanOf, sfFen,
     resign, offerDraw, answerDraw, drawNeeded, requestUndo, answerUndo, undoNeeded, undoLive, chargeClock, flag };
   const wrapped = {};
   for (const [k, f] of Object.entries(pub)) wrapped[k] = function (a, ...rest) { if (a && (Array.isArray(a) || a.board)) use(a); return f(a, ...rest); };
   return { ...wrapped, tri: { step: triStep, next: triNext, shape: triShape }, circ: { shape: circShape, layout: n => ({ ...LAYOUTS['circ' + n], valid: undefined, home: undefined, progress: undefined, rankIdx: undefined, homeZone: undefined }) }, fenBoard, analyzable, sqName, coordOf, sqLabel, ANALYSIS, setup960, valid960, N: 14, PLAYERS, ORDER, NAMES, PROMO_PROGRESS, KING_CAPTURE, VALUE, TEAM_OF, partner, newGame, geo,
            LAYOUTS: Object.keys(LAYOUTS),
+           dice: { COST: DICE_COST, BUY_MS: DICE_BUY_MS, roll: diceRoll, sum: diceSum, cost: formCost, valid: validForm, form: diceForm,
+                   buy: diceBuy, setForm: diceSetForm, done: diceDone, snap: diceSnap, finish: diceFinish, auto: diceAuto },
            // compatibilidad: valid, id y homeZone del tablero en cruz
            valid: LAYOUTS.cross.valid, id: (r, c) => r * 14 + c, homeZone: LAYOUTS.cross.homeZone };
 })();

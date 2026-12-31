@@ -127,6 +127,36 @@ function startSF() {
   // Clasificación por umbrales de lichess
   ok(E.ANALYSIS.classify(4.9) === null && E.ANALYSIS.classify(5) === 'inaccuracy' && E.ANALYSIS.classify(10) === 'mistake' && E.ANALYSIS.classify(15) === 'blunder', 'umbrales: 5, 10 y 15 puntos de porcentaje de victoria');
   ok(Math.abs(E.ANALYSIS.winPct(0) - 50) < 1e-9 && E.ANALYSIS.winPct(5000) === E.ANALYSIS.winPct(1000), 'porcentaje de victoria: 50 en 0 y límite en ±1000');
+  // Dice Chess (v9.0): posiciones con peones en la primera fila, más de 8 peones y ejércitos raros. Stockfish 19 se cierra
+  // con esas posiciones, así que el juego le manda la adaptada (E.sfFen). No tiene que cerrarse nunca, y sus jugadas tienen
+  // que valer, salvo las que dan jaque en la primera jugada o que pasan por un peón sacado (las cambia el juego por una propia).
+  {
+    const D = E.dice; let asked = 0, accepted = 0, replaced = 0, skipped = 0, approx = 0, games = 0;
+    for (let g = 0; g < 14; g++) {
+      const forms = [0, 1].map(k => { const f = D.auto(4 + Math.floor(rnd() * 21), rnd);
+        if (g % 3 === 0) { for (let j = 0; j < 16; j++) if (!f[j]) f[j] = 'P'; } // ejército de peones (hasta 15)
+        else if (rnd() < .6) for (const j of [0, 1, 2, 5, 6, 7]) if (!f[j] && rnd() < .5) f[j] = 'P';
+        return f; });
+      let st = E.newGame(['B', 'N'], { layout: 'duo', rules: 'classic', dice: { forms } }); games++;
+      for (let ply = 0; ply < 16 && !E.isOver(st); ply++) {
+        let mv;
+        const sfp = E.sfFen(E.toFen(st));
+        if (!sfp) skipped++;
+        else {
+          asked++; if (sfp.approx) approx++;
+          const r = await sf.go(sfp.fen, { depth: 5 });
+          const x = r.best && r.best !== '(none)' ? E.fromUci(st, r.best) : null;
+          if (x) { accepted++; mv = x; } else if (sfp.approx || (st.dmoved && !st.dmoved[st.turn])) replaced++;
+          else ok(false, `Dice Chess: Stockfish propuso ${r.best} en ${E.toFen(st)}`);
+        }
+        if (!mv) { const ms = E.allLegal(st, st.turn); if (!ms.length) break; const m = ms[Math.floor(rnd() * ms.length)]; mv = { mv: m, promo: m.promo ? 'Q' : null }; }
+        st = E.applyMove(st, mv.mv, mv.promo);
+      }
+    }
+    ok(asked > 100 && accepted + replaced === asked && accepted > asked * 0.7, `Dice Chess: ${games} partidas, ${asked} posiciones a Stockfish (${approx} adaptadas), ${accepted} jugadas aceptadas, ${replaced} cambiadas por una propia, ${skipped} no mandadas; Stockfish no se cerró`);
+    ok(E.sfFen('4k3/8/8/8/8/PPPPPPPP/PPPPPPP1/P3K3 w - - 0 1').fen === '4k3/8/8/8/8/PPPPPPPP/8/4K3 w - - 0 1', 'adaptación: saca los peones de la primera fila y los que sobran de 8 (los menos avanzados)');
+    ok(E.sfFen('k7/8/8/8/8/8/8/R3K3 w - - 0 1') === null && E.sfFen('rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1').approx === false, 'con el rey a tiro no se manda; la posición normal va tal cual');
+  }
   sf.quit();
   console.log(fails ? `${fails} FALLAS` : 'Todo OK');
   process.exit(fails ? 1 : 0);

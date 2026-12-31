@@ -13,6 +13,19 @@ Cada entrada: fecha, qué se decidió, quién lo decidió y por qué. "Jere" = d
 - **Servidor en Cloudflare Workers + Durable Objects** (Jere aprobó Cloudflare el 2026-12-28; la propuesta es del 2026-12-28): reemplaza la conexión directa entre dispositivos (P2P), que falló en la prueba real del 2026-12-27.
 - **Criterio de terminado del servidor** (acordado el 2026-12-28): 4 dispositivos en redes distintas juegan una partida completa.
 
+## 2026-12-31 (v9.0: Dice Chess)
+
+- **Dice Chess** (Jere, 31/12 22:44 y 22:56): 1 contra 1 en 8×8; cada uno arranca solo con el rey, tira 2 veces 2 dados y compra con la suma (dama 9, torre 5, alfil 3, caballo 3, peón 1). Sus palabras sobre el reparto: "Creo que jugar con material de menos es parte de la diversión. Sí me gusta que juegue con blancas quién tiene menos material." Dados propios para cada uno.
+- **Compra** (Jere): 40 s totales o hasta que los dos den el listo, con niebla siempre sobre las dos filas del otro (Jere, 23:25: "Que la niebla solo afecte las dos filas de cada jugador durante la fase de compra"; tampoco se ven sus dados) y piezas grises ("Que las piezas sean grises entonces durante la fase de compra"); se puede revender; puntos sobrantes se pierden; sin tope por tipo ("También podés tener un súper ejército de peones"); al terminar el tiempo vale lo que está puesto.
+- **Colocación** (Jere): filas 1 y 2; peones también en la primera, con doble salto desde cualquier lugar en su primer movimiento; rey donde quiera en la primera fila; sin enroque.
+- **Primera jugada de cada uno: no se puede capturar ni dar jaque al rey** (propuesta del canal, Jere: "Ok"). Un jaque que ya venía de las formaciones no cuenta como dado (por defecto): en reglas clásicas, el que lo recibe lo resuelve en su jugada.
+- **Reglas clásicas o de Polychess** (Jere). Contra Stockfish, solo clásicas, como el resto del modo contra Stockfish (por defecto; el selector no se muestra con una sola opción).
+- **"Menos material" = menos puntos gastados en el tablero; empate = color al azar** (por defecto del canal, sin confirmar).
+- **La formación de negras se gira media vuelta** (por defecto): cada uno la arma viéndola desde su lado, y así la ve igual al jugar. Consecuencia: los reyes no quedan necesariamente enfrentados en la misma columna.
+- **También en este dispositivo y contra Stockfish** (por defecto del canal): de a dos, cada uno arma por turno con un aviso para que el otro no mire; Stockfish arma su ejército con un reparto automático (dama si alcanza, torres, menores y peones en la segunda fila).
+- **Stockfish y posiciones imposibles** (por defecto, *verificado*): Stockfish 19 se cierra con peones en la primera u octava fila, más de 8 peones o el rey de quien no mueve atacado. Se le manda la posición sin esos peones (los de la fila de fondo y, si sobran, los menos avanzados); el rival de Stockfish juega una jugada propia cuando la de Stockfish no vale, y el análisis marca esas evaluaciones como aproximadas.
+- **Servidor 9.0**: la compra vive en el servidor (dados con su azar, formaciones solo para su dueño); guarda en el almacenamiento solo al empezar, con cada listo y al terminar (pocas escrituras por partida).
+
 ## 2026-12-30 (v8.9.3: tirada 2 de seguridad)
 
 - **Tirada 2, más intensa** (Jere, por el canal principal: "hagan ambos otra tirada más intensa todavía. Intenten hackear las webs si hace falta"): ataques solo contra el sitio propio y servidores locales; contra el servidor real, solo `prueba.html`. Detalle en SECURITY.md (hallazgos 10 a 13).

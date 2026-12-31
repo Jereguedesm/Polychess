@@ -2,7 +2,7 @@
 // El Durable Object es la autoridad de la partida: valida cada jugada con el mismo motor que el navegador
 // (server/src/engine.js, copiado de index.html) y le manda a cada dispositivo solo lo que puede ver.
 // Usa la API de hibernación de WebSockets: mientras nadie mueve, la sala no consume cómputo.
-const SERVER_VERSION = '8.9.3'; // se informa en /health para saber qué versión está desplegada
+const SERVER_VERSION = '9.0'; // se informa en /health para saber qué versión está desplegada
 import { DurableObject } from 'cloudflare:workers';
 import E from './engine.js';
 
@@ -150,7 +150,9 @@ export class Room extends DurableObject {
     const seats = r.seats.map((s, q) => s && { token: s.token === token ? token : 'otro' + q, name: s.name, style: s.style, connected: conn.has(s.token) });
     const base = { code: r.code, seats, colors: r.colors, chat: this.visibleChat(token), admin: token === r.admin,
       variant: o.variant, teamRule: o.teamRule, showCheck: o.showCheck, allowPass: o.allowPass, passLimit: o.passLimit,
-      fog: o.fog, c960: o.c960, layout: o.layout || 'cross', rules: o.rules || 'polychess', clock: o.clock || null };
+      fog: o.fog, c960: o.c960, layout: o.layout || 'cross', rules: o.rules || 'polychess', clock: o.clock || null, dice: !!o.dice };
+    // Dice Chess: durante la compra cada dispositivo recibe solo sus dados y su formación
+    if (r.buy) return { type: 'buy', buy: E.dice.snap(r.buy, this.seatsOf(token), Date.now()), ...base };
     // undoLeft: ms que le quedan al pedido de deshacer, medidos con el reloj del servidor (cada dispositivo los cuenta con el suyo)
     const undoLeft = r.started && r.state && r.state.undoReq ? Math.max(0, r.state.undoReq.exp - Date.now()) : 0;
     // clockAge: ms desde que empezó el turno actual (reloj del servidor); cada dispositivo descuenta desde ahí con el suyo
@@ -160,10 +162,10 @@ export class Room extends DurableObject {
   broadcast() {
     for (const ws of this.sockets()) { const a = this.att(ws); if (a.token) this.send(ws, this.snapshot(a.token)); }
   }
-  newState() {
+  newState(dice) {
     const r = this.room, o = r.opts;
     const st = E.newGame(r.names.slice(), { variant: o.variant, teamRule: o.teamRule, showCheck: o.showCheck,
-      allowPass: o.allowPass, passLimit: o.passLimit, fog: o.variant === 'teams' && o.fog, c960: o.c960, layout: o.layout, rules: o.rules, clock: o.clock });
+      allowPass: o.allowPass, passLimit: o.passLimit, fog: o.variant === 'teams' && o.fog, c960: o.c960, layout: o.layout, rules: o.rules, clock: o.clock, dice });
     st.colors = r.colors.slice();
     st.styles = r.seats.map(s => (s && STYLE_KEYS.includes(s.style)) ? s.style : 'clasico');
     return st;
@@ -204,6 +206,8 @@ export class Room extends DurableObject {
                   // reloj: de 15 s a 3 h, incremento de 0 a 60 s; sin reloj = null
                   clock: o.clock && +o.clock.base >= 15000 && +o.clock.base <= 3 * 3600 * 1000 ? { base: Math.round(+o.clock.base), inc: Math.min(60000, Math.max(0, Math.round(+o.clock.inc || 0))) } : null } };
         if (['duo', 'tri', 'circ2', 'circ3', 'circ4'].includes(this.room.opts.layout)) { this.room.opts.variant = 'ffa'; this.room.opts.fog = false; }
+        this.room.opts.dice = this.room.opts.layout === 'duo' && !!o.dice; // Dice Chess (Jere, 31/12): solo 1 contra 1
+        if (this.room.opts.dice) this.room.opts.c960 = null;
         if (this.room.opts.layout === 'dobles') Object.assign(this.room.opts, { variant: 'teams', fog: false, c960: null, rules: 'polychess' }); // Dobles: solo Polychess
         if (/^circ/.test(this.room.opts.layout)) this.room.opts.rules = 'polychess'; // formatos raros: siempre Polychess (Jere)
         await this.ctx.storage.setAlarm(Date.now() + ROOM_TTL_MS);
@@ -252,9 +256,19 @@ export class Room extends DurableObject {
       return;
     } else if (msg.type === 'start' && !r.started && token === r.admin) {
       if (this.seatList().some(q => !r.seats[q])) { err('Faltan jugadores.'); return; }
-      r.started = true; r.state = this.newState(); r.init = r.state; r.acts = []; r.turnStart = Date.now(); changed = true;
-    } else if (msg.type === 'again' && r.started && token === r.admin && E.isOver(r.state)) {
-      r.state = this.newState(); r.init = r.state; r.acts = []; r.turnStart = Date.now(); changed = true;
+      r.started = true;
+      if (r.opts.dice) { r.buy = E.dice.buy(this.seatList(), null, Date.now()); r.state = null; changed = true; }
+      else { r.state = this.newState(); r.init = r.state; r.acts = []; r.turnStart = Date.now(); changed = true; }
+    } else if (msg.type === 'again' && r.started && token === r.admin && r.state && E.isOver(r.state)) {
+      if (r.opts.dice) { r.buy = E.dice.buy(this.seatList(), null, Date.now()); r.state = null; changed = true; }
+      else { r.state = this.newState(); r.init = r.state; r.acts = []; r.turnStart = Date.now(); changed = true; }
+    } else if ((msg.type === 'buyForm' || msg.type === 'buyOk' || msg.type === 'buyEnd') && r.buy) {
+      // Dice Chess: cada uno manda su formación mientras la arma (sin guardar en el almacenamiento: dura 40 s) y el "listo"
+      const b = r.buy, mine = this.seatsOf(token), q = b.seats.find(x => mine.includes(x) && !b.ok[x]);
+      if (q !== undefined && Array.isArray(msg.form)) E.dice.setForm(b, q, msg.form, msg.type === 'buyOk');
+      if (E.dice.done(b, Date.now() + (msg.type === 'buyEnd' ? 1500 : 0))) { this.finishBuy(); changed = true; } // hasta 1,5 s antes, por la demora de la red
+      else if (msg.type === 'buyOk') { await this.save(); this.broadcast(); return; } // se guarda (por si el servidor se duerme) y el rival ve que ya está listo
+      else return;
     } else if (r.started && r.state && !E.isOver(r.state)) {
       const st = r.state, now = Date.now(), turn0 = st.turn;
       const used = now - (r.turnStart || now), ck = st.clock, outOfTime = ck && ck.moved[st.turn] && used >= ck.left[st.turn];
@@ -315,6 +329,12 @@ export class Room extends DurableObject {
     this.broadcast();
   }
 
+  // Fin de la compra de Dice Chess: juega con blancas quien gastó menos (si es el otro lugar, se intercambian los lugares).
+  finishBuy() {
+    const r = this.room, b = r.buy, fin = E.dice.finish(b), [s0, s1] = b.seats;
+    if (fin.white !== s0) { const t = r.seats[s0]; r.seats[s0] = r.seats[s1]; r.seats[s1] = t; }
+    r.buy = null; r.state = this.newState(fin); r.init = r.state; r.acts = []; r.turnStart = Date.now();
+  }
   // Registro de acciones de la partida desde r.init: permite deshacer volviendo a jugarlas (no hace falta guardar estados viejos).
   record(act) { const r = this.room; if (r.acts) { r.acts.push(act); if (r.acts.length > 3000) r.acts = null; } }
   lastMoveOf(q) { const a = this.room.acts; if (!a) return -1; for (let i = a.length - 1; i >= 0; i--) if (a[i].t === 'move' && a[i].q === q) return i; return -1; }
