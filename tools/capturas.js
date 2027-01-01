@@ -13,6 +13,13 @@ const [BASE, DIR, PRE] = process.argv.slice(2); const PAGE = process.argv.find(a
     await p.evaluate(() => { const P = window.__polychess, E = P.E; let s = P.state, seed = 5; const r = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
       for (let i = 0; i < 14; i++) { const ms = E.allLegal(s, s.turn); s = E.applyMove(s, ms[Math.floor(r() * ms.length)], 'Q'); } P.load(s); });
     await p.waitForTimeout(400); await p.screenshot({ path: `${DIR}/${PRE}_partida_${tag}.png` });
+    // 1 contra 1
+    await p.evaluate(() => { localStorage.setItem('polychess_prefs', JSON.stringify({ players: 2, opponent: 'human', board: '' })); localStorage.removeItem('polychess_v2'); });
+    await p.goto(`${BASE}/${PAGE}`); await p.waitForFunction(() => window.__polychess && !document.getElementById('menu').classList.contains('hidden'));
+    await p.click('#btnWizard'); await p.click('#btnStart'); await p.waitForTimeout(300);
+    await p.evaluate(() => { const P = window.__polychess, E = P.E; let s = P.state, seed = 9; const r = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+      for (let i = 0; i < 9; i++) { const ms = E.allLegal(s, s.turn); s = E.applyMove(s, ms[Math.floor(r() * ms.length)], 'Q'); } P.load(s); });
+    await p.waitForTimeout(400); await p.screenshot({ path: `${DIR}/${PRE}_1v1_${tag}.png` });
     await ctx.close();
   }
   await b.close();

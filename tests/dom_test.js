@@ -150,7 +150,7 @@ const ol = d.querySelector('#gameOptsMenu .o-limit'); ol.value = '2'; ol.dispatc
 click(d.querySelector('#wizSteps [data-step="5"]'));
 ok(d.getElementById('wizSummary').textContent.includes('2 pases') && d.getElementById('wizSummary').textContent.includes('Aviso de rey atacado: no'), 'el último paso del asistente resume las opciones elegidas');
 click(d.getElementById('btnStart'));
-ok(!d.getElementById('btnPass').classList.contains('hidden') && d.getElementById('btnPass').textContent === 'Pasar (2)', 'botón Pasar con pases restantes');
+ok(!d.getElementById('btnPass').classList.contains('hidden') && d.getElementById('btnPass').getAttribute('aria-label') === 'Pasar el turno (quedan 2)' && d.getElementById('btnPass').textContent === '2', 'botón Pasar con pases restantes');
 click(d.getElementById('btnPass'));
 ok(d.getElementById('turnWho').textContent.includes('Azul') && d.getElementById('players').textContent.includes('pases: 1'), 'Blanco pasó; el panel muestra sus pases');
 // rey expuesto sin aviso

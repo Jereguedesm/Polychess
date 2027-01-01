@@ -135,7 +135,7 @@ const PRE = { players: 2, c960: 'dice', opponent: 'human', board: '' };
     P.click(P.$('btnRoll')); await tick(20);
     ok(P.d.querySelector('#buyDice .die.spin') && P.$('btnRoll').disabled, 'al tocar "Tirar", el dado gira (animación)');
     await until(() => P.pc().buy.roll.length === 1, 2000);
-    ok(P.pc().buy.roll.length === 1 && P.d.querySelectorAll('#buyDice .die.wait').length === 2 && /2 de 3/.test(P.$('btnRoll').textContent), 'después queda el número y sigue el segundo dado');
+    ok(P.pc().buy.roll.length === 1 && P.d.querySelectorAll('#buyDice .die.wait').length === 2 && /2 de 3/.test(P.$('btnRoll').getAttribute('aria-label')), 'después queda el número y sigue el segundo dado');
     P.pc().buy.rollUntil = Date.now() - 1; await until(() => P.pc().buy.roll.length === 2, 2500);
     ok(P.pc().buy.roll.length === 2, 'si no se toca en 10 s, el dado se tira solo');
     P.click(P.$('btnRoll')); await until(() => P.pc().buy.roll.length === 3, 2000);
@@ -168,7 +168,7 @@ const PRE = { players: 2, c960: 'dice', opponent: 'human', board: '' };
     ok(P.vis('game') && !P.vis('buyOverlay') && st && st.opts.dice, 'a los 40 s empieza la partida con lo que estaba puesto');
     ok(st.dice.spent.join() === '4,11' && st.dice.pts.join() === '4,18', 'juega con blancas Jugador 2, que gastó menos (4 contra 11): ' + JSON.stringify(st.dice));
     ok(at(st, 'c1') && at(st, 'c1').t === 'B' && at(st, 'e2') && at(st, 'e2').p === 0 && at(st, 'e2').t === 'P' && at(st, 'b8').t === 'K' && at(st, 'b8').p === 2 && at(st, 'e8').t === 'Q', 'tablero: blancas con la formación de Jugador 2, negras con la de Jugador 1 girada');
-    ok(P.$('banner').textContent.includes('Jugador 2 juega con blancas'), 'aviso de quién juega con qué color: ' + P.$('banner').textContent);
+    ok(P.$('banner').textContent.includes('Blancas: Jugador 2') && P.$('banner').classList.contains('info'), 'aviso de quién juega con qué color: ' + P.$('banner').textContent);
     ok(P.errors.length === 0, 'sin errores de la página ' + P.errors.slice(0, 2));
     P.w.close();
   }

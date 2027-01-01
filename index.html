@@ -6,7 +6,7 @@
 <title>Polychess</title>
 <!-- Seguridad (v8.9.2): solo corre el script de esta página (por su resumen sha256, que pone tools/csp.js) y lo del propio
      sitio; las conexiones van solo al servidor de salas, a PeerJS y a la propia computadora (pruebas). -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-KUPEgxzwXp6rF896+cXPPcGfNuilj8zzfDcdiXdpoOY='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' https://polychess.jereguedesm.workers.dev wss://polychess.jereguedesm.workers.dev https://0.peerjs.com wss://0.peerjs.com http://localhost:* ws://localhost:* http://127.0.0.1:* ws://127.0.0.1:*; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-KTrY2lUt+3kDg64chPsPOnKu5ca4OOIFSGW50xtrDl8='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' https://polychess.jereguedesm.workers.dev wss://polychess.jereguedesm.workers.dev https://0.peerjs.com wss://0.peerjs.com http://localhost:* ws://localhost:* http://127.0.0.1:* ws://127.0.0.1:*; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg%20xmlns=%22http://www.w3.org/2000/svg%22%20viewBox=%220%200%20128%20128%22%20role=%22img%22%20aria-label=%22Polychess%22%3E%3Ctitle%3EPolychess%3C/title%3E%3Cpath%20d=%22M32%208H96V32H120V96H96V120H32V96H8V32H32Z%22%20fill=%22#f0dfbb%22/%3E%3Cpath%20d=%22M32%208h8v8h-8zM48%208h8v8h-8zM64%208h8v8h-8zM80%208h8v8h-8zM40%2016h8v8h-8zM56%2016h8v8h-8zM72%2016h8v8h-8zM88%2016h8v8h-8zM32%2024h8v8h-8zM48%2024h8v8h-8zM64%2024h8v8h-8zM80%2024h8v8h-8zM8%2032h8v8h-8zM24%2032h8v8h-8zM40%2032h8v8h-8zM56%2032h8v8h-8zM72%2032h8v8h-8zM88%2032h8v8h-8zM104%2032h8v8h-8zM16%2040h8v8h-8zM32%2040h8v8h-8zM48%2040h8v8h-8zM64%2040h8v8h-8zM80%2040h8v8h-8zM96%2040h8v8h-8zM112%2040h8v8h-8zM8%2048h8v8h-8zM24%2048h8v8h-8zM40%2048h8v8h-8zM56%2048h8v8h-8zM72%2048h8v8h-8zM88%2048h8v8h-8zM104%2048h8v8h-8zM16%2056h8v8h-8zM32%2056h8v8h-8zM48%2056h8v8h-8zM64%2056h8v8h-8zM80%2056h8v8h-8zM96%2056h8v8h-8zM112%2056h8v8h-8zM8%2064h8v8h-8zM24%2064h8v8h-8zM40%2064h8v8h-8zM56%2064h8v8h-8zM72%2064h8v8h-8zM88%2064h8v8h-8zM104%2064h8v8h-8zM16%2072h8v8h-8zM32%2072h8v8h-8zM48%2072h8v8h-8zM64%2072h8v8h-8zM80%2072h8v8h-8zM96%2072h8v8h-8zM112%2072h8v8h-8zM8%2080h8v8h-8zM24%2080h8v8h-8zM40%2080h8v8h-8zM56%2080h8v8h-8zM72%2080h8v8h-8zM88%2080h8v8h-8zM104%2080h8v8h-8zM16%2088h8v8h-8zM32%2088h8v8h-8zM48%2088h8v8h-8zM64%2088h8v8h-8zM80%2088h8v8h-8zM96%2088h8v8h-8zM112%2088h8v8h-8zM40%2096h8v8h-8zM56%2096h8v8h-8zM72%2096h8v8h-8zM88%2096h8v8h-8zM32%20104h8v8h-8zM48%20104h8v8h-8zM64%20104h8v8h-8zM80%20104h8v8h-8zM40%20112h8v8h-8zM56%20112h8v8h-8zM72%20112h8v8h-8zM88%20112h8v8h-8z%22%20fill=%22#d4ac78%22/%3E%3Crect%20x=%2234%22%20y=%22113%22%20width=%2260%22%20height=%225%22%20rx=%221%22%20fill=%22#ffffff%22%20stroke=%22#4e3119%22%20stroke-width=%221%22/%3E%3Crect%20x=%2210%22%20y=%2234%22%20width=%225%22%20height=%2260%22%20rx=%221%22%20fill=%22#2f6fd6%22/%3E%3Crect%20x=%2234%22%20y=%2210%22%20width=%2260%22%20height=%225%22%20rx=%221%22%20fill=%22#242424%22/%3E%3Crect%20x=%22113%22%20y=%2234%22%20width=%225%22%20height=%2260%22%20rx=%221%22%20fill=%22#d63b3b%22/%3E%3Cpath%20d=%22M32%208H96V32H120V96H96V120H32V96H8V32H32Z%22%20fill=%22none%22%20stroke=%22#4e3119%22%20stroke-width=%223%22%20stroke-linejoin=%22round%22/%3E%3Ccircle%20cx=%2264%22%20cy=%2264%22%20r=%2225%22%20fill=%22#fbf3e3%22%20stroke=%22#4e3119%22%20stroke-width=%223%22/%3E%3Cpath%20d=%22M48.5%2072%20L45%2053%20L55.5%2061%20L64%2046%20L72.5%2061%20L83%2053%20L79.5%2072%20Z%22%20fill=%22#8b5a2b%22%20stroke=%22#4e3119%22%20stroke-width=%222.2%22%20stroke-linejoin=%22round%22/%3E%3Crect%20x=%2248%22%20y=%2274.5%22%20width=%2232%22%20height=%225.5%22%20rx=%222%22%20fill=%22#8b5a2b%22%20stroke=%22#4e3119%22%20stroke-width=%222.2%22/%3E%3Ccircle%20cx=%2245%22%20cy=%2252%22%20r=%222.6%22%20fill=%22#4e3119%22/%3E%3Ccircle%20cx=%2264%22%20cy=%2245%22%20r=%222.6%22%20fill=%22#4e3119%22/%3E%3Ccircle%20cx=%2283%22%20cy=%2252%22%20r=%222.6%22%20fill=%22#4e3119%22/%3E%3C/svg%3E">
 <style>
   :root{
@@ -32,8 +32,9 @@
   #menu .menu-wrap{max-width:560px;display:flex;flex-direction:column;align-items:stretch}
   #menu .brand{justify-content:center}
   .home-actions{display:flex;flex-direction:column;gap:12px}
-  .hbtn{display:flex;flex-direction:column;align-items:flex-start;gap:3px;text-align:left;background:var(--panel);color:var(--text);border:2px solid var(--panel2);border-radius:16px;padding:14px 18px;cursor:pointer}
+  .hbtn{display:flex;flex-direction:row;align-items:center;gap:12px;text-align:left;background:var(--panel);color:var(--text);border:2px solid var(--panel2);border-radius:16px;padding:14px 18px;cursor:pointer}
   .hbtn b{font-size:19px}
+  .hbtn .ic{width:24px;height:24px}
   .hbtn span{font-size:13.5px;color:var(--muted);line-height:1.35}
   .hbtn.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
   .hbtn.primary span{color:rgba(252,245,230,.82)}
@@ -122,6 +123,7 @@
   .chatbar .pick{flex:0 0 auto;max-width:96px}
   .chatinput{font-size:14px;padding:7px 9px;min-width:0;flex:1 1 auto}
   .chatbar .chatsend{width:auto;margin:0;padding:7px 10px;font-size:14px}
+  .chatbar .chatsend.ib{min-height:0;padding:5px 10px}
   .chathint{font-size:11px;color:var(--muted);margin-top:4px}
   #lobby .chat{margin-top:14px}
   @media (max-aspect-ratio: 1/1){ .chatlog{max-height:72px} .chathint{display:none} }
@@ -134,6 +136,8 @@
   .field.small{font-size:13px;padding:7px 9px;margin-top:4px}
   .turnrow{display:flex;gap:6px}
   .banner{background:#f4d9cf;color:#6b2217;border:1px solid #e3b3a5;border-radius:12px;padding:10px 12px;font-size:13px;line-height:1.4}
+  .banner.info{background:var(--panel);color:var(--text);border:1px solid var(--line2)}
+  .log:empty{display:none!important}
   .banner .btn{display:inline-block;width:auto;margin:6px 0 0;padding:6px 12px;font-size:13px}
   .menu-box{width:100%;max-width:460px}
   .menu-box h1{margin:0;font-size:38px;letter-spacing:.5px}
@@ -490,6 +494,18 @@
   .mlist .mhead .dot{width:11px;height:11px}
   .mlist .ev{border:0;color:var(--muted);font-size:12px;font-style:italic;padding:1px 0 1px 36px}
   .actions{display:flex;gap:8px}
+  /* íconos (v9.3) */
+  .ic{width:22px;height:22px;flex:0 0 auto;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;display:block}
+  .ic .icf{fill:currentColor;stroke:none} .ic .ict{fill:currentColor;stroke:none;font:700 17px var(--serif)} .ic .ict.sm{font-size:11px}
+  .btn.ib{display:flex;align-items:center;justify-content:center;gap:4px;padding:0;min-height:42px}
+  .btn.ib .icn{font-size:12px;font-weight:700;line-height:1}
+  .actions.tools{flex-wrap:wrap;gap:6px}
+  .actions.tools .btn.ib{flex:1 1 0;min-width:38px;width:auto;margin:0;border-radius:10px}
+  .actions.tools .vbtn{color:var(--muted);background:transparent;border:1px solid var(--line2);box-shadow:none}
+  .actions.tools .vbtn:hover{color:var(--text)}
+  .actions.tools .vbtn.on{color:var(--accent-ink);background:var(--accent);border-color:var(--accent)}
+  .toolsep{flex:0 0 4px}
+  .drawbox .btn.ib{min-width:56px}
   .actions .btn{margin-top:0;font-size:15px;padding:11px}
   .actions.view{flex-wrap:wrap;gap:6px}
   .actions.view .vbtn{flex:1 1 auto;width:auto;padding:7px 10px;font-size:13px;font-weight:600;border-radius:10px;color:var(--muted);border:1px solid var(--panel2)}
@@ -520,6 +536,7 @@
     .log.mlist{display:flex;flex-wrap:nowrap;overflow-x:auto;overflow-y:hidden;max-height:none;gap:10px;padding:4px 8px;white-space:nowrap;font-size:13px}
     .log.mlist .mrow{display:flex;gap:5px;flex:0 0 auto} .log.mlist .mhead,.log.mlist .ev{display:none}
     .log.mlist .mc:empty{display:none}
+    .log.mlist.nomoves{display:none} /* en el teléfono la lista muestra solo jugadas: sin jugadas no queda una barra vacía */
     .chat{padding:4px 10px}
     .actions{gap:6px}
     .actions .btn{padding:7px 6px;font-size:13px}
@@ -605,15 +622,15 @@
       <div>
         <h1 class="wordmark">Poly<span>chess</span></h1>
         <div class="sub">Ajedrez sin límites.</div>
-        <div class="appver" id="appVersion">v9.2</div>
+        <div class="appver" id="appVersion">v9.3</div>
       </div>
     </header>
     <div class="newver hidden" id="newVersion"><span id="newVersionText"></span><button class="btn primary" id="btnNewVersion">Actualizar</button></div>
 
     <div class="home-actions">
-      <button class="hbtn primary" id="btnWizard"><b>Crear partida</b><span>Elegís jugadores, modo y reglas; después jugás en este dispositivo o creás una sala en línea.</span></button>
-      <button class="hbtn" id="btnOnline"><b>Unirse con código</b><span>Entrar a una sala que creó otra persona.</span></button>
-      <button class="hbtn" id="btnBot"><b>Jugar contra Stockfish</b><span>1 contra 1 con reglas clásicas, contra el motor.</span></button>
+      <button class="hbtn primary" id="btnWizard" title="Elegís jugadores, modo y reglas; jugás en este dispositivo o en línea"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg><b>Crear partida</b></button>
+      <button class="hbtn" id="btnOnline" title="Entrar a una sala que creó otra persona"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M10 14a4.5 4.5 0 0 0 6.4 0l3-3a4.5 4.5 0 0 0-6.4-6.4l-1 1"/><path d="M14 10a4.5 4.5 0 0 0-6.4 0l-3 3a4.5 4.5 0 0 0 6.4 6.4l1-1"/></svg><b>Unirse con código</b></button>
+      <button class="hbtn" id="btnBot" title="1 contra 1 con reglas clásicas, contra el motor"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="8" width="14" height="11" rx="3"/><path d="M12 8V4.5"/><circle cx="12" cy="3.8" r="1" class="icf"/><circle cx="9.3" cy="13" r="1.3" class="icf"/><circle cx="14.7" cy="13" r="1.3" class="icf"/><path d="M2.5 12.5v3M21.5 12.5v3"/></svg><b>Jugar contra Stockfish</b></button>
       <button class="hbtn slim hidden" id="btnContinue"><b>Continuar la partida guardada</b></button>
       <button class="linkbtn" id="btnRules">Reglas</button>
     </div>
@@ -796,30 +813,29 @@
             <option value="team" disabled>Equipo (con el modo 2 contra 2)</option>
           </select>
           <input class="field chatinput" id="chatInput" maxlength="200" placeholder="Escribí un mensaje" autocomplete="off" enterkeyhint="send">
-          <button class="btn secondary chatsend" id="chatSend">Enviar</button>
+          <button class="btn secondary chatsend ib" id="chatSend" data-ic="send" title="Enviar" aria-label="Enviar"></button>
         </div>
         <div class="chathint" id="chatHint">Enter: chat general · Ctrl+Enter: chat de equipo (en 2 contra 2)</div>
       </div>
     </div>
-    <div class="actions view">
-      <button class="btn secondary vbtn" id="btnViewL" title="Girar la vista a la izquierda" aria-label="Girar la vista a la izquierda">⟲ Girar</button>
-      <button class="btn secondary vbtn" id="btnView180" title="Dar vuelta la vista" aria-label="Dar vuelta la vista">Dar vuelta</button>
-      <button class="btn secondary vbtn" id="btnViewR" title="Girar la vista a la derecha" aria-label="Girar la vista a la derecha">Girar ⟳</button>
-      <button class="btn secondary vbtn" id="btnRotate" title="Girar el tablero hacia quien juega" aria-label="Girar el tablero hacia quien juega" aria-pressed="false">Giro automático</button>
-    </div>
     <div class="drawbox hidden" id="drawBox"><span id="drawText"></span>
-      <button class="btn primary" id="btnDrawYes">Aceptar tablas</button><button class="btn secondary" id="btnDrawNo">Rechazar</button></div>
+      <button class="btn primary ib" id="btnDrawYes" data-ic="check" title="Aceptar tablas" aria-label="Aceptar tablas"></button><button class="btn secondary ib" id="btnDrawNo" data-ic="x" title="Rechazar" aria-label="Rechazar"></button></div>
     <div class="drawbox hidden" id="undoBox"><span id="undoText"></span>
-      <button class="btn primary" id="btnUndoYes">Aceptar</button><button class="btn secondary" id="btnUndoNo">Rechazar</button></div>
-    <div class="actions">
-      <button class="btn secondary" id="btnResign">Rendirse</button>
-      <button class="btn secondary" id="btnDrawOffer">Ofrecer tablas</button>
-    </div>
-    <div class="actions">
-      <button class="btn secondary" id="btnUndo">Deshacer</button>
-      <button class="btn secondary hidden" id="btnUndoAsk">Pedir deshacer</button>
-      <button class="btn secondary hidden" id="btnPass">Pasar</button>
-      <button class="btn secondary" id="btnMenu">Inicio</button>
+      <button class="btn primary ib" id="btnUndoYes" data-ic="check" title="Aceptar" aria-label="Aceptar"></button><button class="btn secondary ib" id="btnUndoNo" data-ic="x" title="Rechazar" aria-label="Rechazar"></button></div>
+    <!-- v9.3 (Jere, 1/1: "la menor cantidad de texto posible en botones e interfaces. Si es posible arreglar las cosas con un
+         logo, mejor aún"): una fila de íconos; el nombre de cada botón queda al pasar el mouse y para lectores de pantalla -->
+    <div class="actions tools">
+      <button class="btn secondary ib vbtn" id="btnViewL" data-ic="rotL" title="Girar la vista a la izquierda" aria-label="Girar la vista a la izquierda"></button>
+      <button class="btn secondary ib vbtn" id="btnView180" data-ic="flip" title="Dar vuelta la vista" aria-label="Dar vuelta la vista"></button>
+      <button class="btn secondary ib vbtn" id="btnViewR" data-ic="rotR" title="Girar la vista a la derecha" aria-label="Girar la vista a la derecha"></button>
+      <button class="btn secondary ib vbtn" id="btnRotate" data-ic="auto" title="Giro automático: el tablero mira hacia quien juega" aria-label="Giro automático: el tablero mira hacia quien juega" aria-pressed="false"></button>
+      <span class="toolsep"></span>
+      <button class="btn secondary ib" id="btnResign" data-ic="flag" title="Rendirse" aria-label="Rendirse"></button>
+      <button class="btn secondary ib" id="btnDrawOffer" data-ic="half" title="Ofrecer tablas" aria-label="Ofrecer tablas"></button>
+      <button class="btn secondary ib" id="btnUndo" data-ic="undo" title="Deshacer" aria-label="Deshacer"></button>
+      <button class="btn secondary ib hidden" id="btnUndoAsk" data-ic="undoAsk" title="Pedir deshacer" aria-label="Pedir deshacer"></button>
+      <button class="btn secondary ib hidden" id="btnPass" data-ic="pass" title="Pasar el turno" aria-label="Pasar el turno"></button>
+      <button class="btn secondary ib" id="btnMenu" data-ic="home" title="Inicio" aria-label="Inicio"></button>
     </div>
   </div>
 </div>
@@ -828,12 +844,12 @@
   <div class="dialog buydlg">
     <h2 id="buyTitle">Compra</h2>
     <div class="buyhead"><span id="buyDice"></span><span id="buyPts"></span><span id="buyTime"></span></div>
-    <div class="buyroll" id="buyRollRow"><button class="btn primary" id="btnRoll">Tirar el dado</button><span id="buyRollHint"></span></div>
+    <div class="buyroll" id="buyRollRow"><button class="btn primary ib" id="btnRoll" title="Tirar el dado" aria-label="Tirar el dado"></button><span id="buyRollHint"></span></div>
     <div class="buybar"><div id="buyBar"></div></div>
     <div class="buyboard" id="buyBoard"></div>
     <div class="buypal" id="buyPal"></div>
-    <p class="buyhelp" id="buyHelp">Tirá los tres dados. Después elegí una pieza y tocá una casilla de tus dos primeras filas. Tocá una pieza tuya para venderla. Para mover el rey, tocalo y tocá otra casilla de la primera fila.</p>
-    <div class="buyactions"><button class="btn secondary" id="btnBuyRandom">Al azar</button><button class="btn primary" id="btnBuyOk">Listo</button></div>
+    <p class="buyhelp" id="buyHelp">Pieza y después casilla de tus dos filas. Tocá una tuya para venderla; el rey se mueve por la primera fila.</p>
+    <div class="buyactions"><button class="btn secondary ib" id="btnBuyRandom" data-ic="shuffle" title="Armar al azar" aria-label="Armar al azar"></button><button class="btn primary ib" id="btnBuyOk" data-ic="check" title="Listo" aria-label="Listo"></button></div>
     <p id="buyRival"></p>
   </div>
 </div>
@@ -2625,6 +2641,9 @@ const Engine = (() => {
     `<button class="vopt ${o.k === cur ? 'selected' : ''}" data-${attr}="${o.k || 'clasica'}" ${o.soon || o.soonText ? 'disabled' : ''}>` +
     `<b>${o.title}${o.soon || o.soonText ? ` <span class="badge">${o.soonText || 'Próximamente'}</span>` : ''}</b><span>${o.desc}</span></button>`).join('');
   const nPlayers = () => prefs.players === 2 || prefs.players === 3 ? prefs.players : 4;
+  // Giro automático al empezar: lo que diga la opción del menú, salvo de a 2 (1 contra 1 en cualquier tablero, y Dobles),
+  // donde arranca apagado y se activa con el botón de la partida (Jere, 1/1: "que venga apagado por default")
+  const rotDefault = st => $('optRotate').checked && (st ? (st.players || [0, 1, 2, 3]).length > 2 && !st.shared : nPlayers() !== 2 && variantOpts().layout !== 'dobles');
   function drawPlayers() {
     const n = nPlayers();
     $('mode2').classList.toggle('selected', n === 2); $('mode3').classList.toggle('selected', n === 3); $('mode4').classList.toggle('selected', n === 4);
@@ -2891,7 +2910,7 @@ const Engine = (() => {
       doMove(x.mv, x.promo);
     }).catch(e => { botBusy = false; showBanner('No se pudo cargar Stockfish: ' + e.message + (location.protocol === 'file:' ? ' Abrí el juego desde la página web, no desde el archivo.' : '')); });
   }
-  function showBanner(t) { $('banner').textContent = t; $('banner').classList.remove('hidden'); }
+  function showBanner(t, info) { $('banner').textContent = t; $('banner').classList.toggle('info', !!info); $('banner').classList.remove('hidden'); }
 
   // ===================== ANÁLISIS =====================
   const ANA_DEPTH = 13, ANA_MS = 600; // por posición (por defecto)
@@ -3050,7 +3069,7 @@ const Engine = (() => {
 
   // ----- Escudo y vuelta al inicio en todas las pantallas (Jere: "El logo de Polychess no debería desaparecer, y debería haber un botón para volver al inicio en todo momento") -----
   const badge = () => { const b = document.createElement('button'); b.className = 'homebadge'; b.setAttribute('aria-label', 'Volver al inicio');
-    b.innerHTML = '<img src="logo.svg" alt=""><b>Polychess</b><small>Inicio</small>'; b.onclick = () => goHome(); return b; };
+    b.innerHTML = '<img src="logo.svg" alt=""><b>Polychess</b>'; b.title = 'Volver al inicio'; b.setAttribute('aria-label', 'Volver al inicio'); b.onclick = () => goHome(); return b; };
   $('panel').prepend(badge());
   ['online', 'lobby'].forEach(k => { const box = $(k).firstElementChild; box.prepend(badge()); });
   document.querySelector('#wizard .wizhead').prepend(badge()); // en Crear partida, escudo y título en la misma fila
@@ -3196,10 +3215,10 @@ const Engine = (() => {
       : i < rolled ? `<span class="die">${b.roll[i]}</span>` : '<span class="die wait">?</span>').join(' + ') + ` = <b>${DC.sum(b.roll)}</b> puntos`;
     $('buyPts').innerHTML = all ? `Te quedan <b>${left}</b>` : '';
     $('buyRollRow').classList.toggle('hidden', all || !!b.ok);
-    $('btnRoll').textContent = `Tirar el dado (${Math.min(rolled + 1, DC.N)} de ${DC.N})`;
+    setIcon($('btnRoll'), 'die', `Tirar el dado (${Math.min(rolled + 1, DC.N)} de ${DC.N})`, `${Math.min(rolled + 1, DC.N)}/${DC.N}`);
     $('btnRoll').disabled = b.anim !== null && b.anim !== undefined;
     // la niebla tapa solo las dos filas del rival (Jere, 31/12: "Que la niebla solo afecte las dos filas de cada jugador")
-    let h = `<div class="buyfog">Niebla: el ejército del rival se ve cuando empieza la partida</div>`;
+    let h = `<div class="buyfog">El ejército rival se ve al empezar</div>`;
     for (let rank = 5; rank >= 2; rank--) for (let f = 0; f < 8; f++) h += `<div class="sq mid ${(rank + f) % 2 === 0 ? 'dark' : 'light'}"></div>`;
     for (let rank = 1; rank >= 0; rank--) for (let f = 0; f < 8; f++) {
       const j = rank * 8 + f, t = b.form[j], cls = (rank + f) % 2 === 0 ? 'dark' : 'light';
@@ -3211,7 +3230,7 @@ const Engine = (() => {
       `aria-label="${BUY_NAMES[t]}, ${DC.COST[t]} ${DC.COST[t] === 1 ? 'punto' : 'puntos'}"><span class="sq">${pieceHTML(0, t, false, 0, st)}</span>${DC.COST[t]}</button>`).join('');
     $('btnBuyOk').disabled = !!b.ok;
     $('btnBuyRandom').disabled = !!b.ok || !all;
-    $('btnBuyOk').textContent = b.ok ? 'Listo · esperando que empiece' : 'Listo';
+    setIcon($('btnBuyOk'), b.ok ? 'wait' : 'check', b.ok ? 'Listo: esperando que empiece' : 'Listo');
     $('buyRival').textContent = b.rivalText ? b.rivalText() : '';
     $('buyBoard').querySelectorAll('[data-j]').forEach(el => el.onclick = () => buyClick(+el.dataset.j));
     buyRollHint();
@@ -3322,8 +3341,8 @@ const Engine = (() => {
     }
     enterGame(); save();
     const sp = fin.info.spent;
-    showBanner(v.bot ? `Jugás con ${fin.white === 0 ? 'blancas' : 'negras'}: gastaste ${fin.white === 0 ? sp[0] : sp[1]} puntos y Stockfish, ${fin.white === 0 ? sp[1] : sp[0]}.`
-      : `Jugador ${fin.white === 0 ? 1 : 2} juega con blancas (gastó ${sp[0]} puntos) y Jugador ${fin.white === 0 ? 2 : 1}, con negras (gastó ${sp[1]}).`);
+    showBanner(v.bot ? `Jugás con ${fin.white === 0 ? 'blancas' : 'negras'} · gastaste ${fin.white === 0 ? sp[0] : sp[1]}, Stockfish ${fin.white === 0 ? sp[1] : sp[0]}`
+      : `Blancas: Jugador ${fin.white === 0 ? 1 : 2} (${sp[0]} pts) · Negras: Jugador ${fin.white === 0 ? 2 : 1} (${sp[1]} pts)`, true);
   }
   // En línea: el servidor (o quien creó la sala, en la conexión directa) tira los dados y guarda las formaciones; cada
   // dispositivo ve solo lo suyo. sb = lo que le toca a este dispositivo (E.dice.snap).
@@ -3351,7 +3370,7 @@ const Engine = (() => {
   function startLocal(saved) {
     mode = 'local';
     if (!saved && variantOpts().dice) { startDiceLocal(); return; }
-    rotateOpt = $('optRotate').checked && !['duo', 'dobles'].includes(variantOpts().layout);
+    rotateOpt = rotDefault();
     // la partida guardada se revisa como cualquier dato de afuera: el almacenamiento se comparte con las otras páginas del sitio
     const okState = saved && cleanState(saved.state), okHist = saved && Array.isArray(saved.history) ? saved.history.map(cleanState) : [];
     if (okState) {
@@ -3383,7 +3402,7 @@ const Engine = (() => {
     angle = rotateOpt ? playerAngle(state.turn) : baseAngle();
     show('game');
     $('btnUndo').classList.toggle('hidden', online());
-    $('btnMenu').textContent = online() ? 'Salir' : 'Menú';
+    setIcon($('btnMenu'), online() ? 'exit' : 'home', online() ? 'Salir de la sala' : 'Volver al inicio');
     buildBoard();
     $('btnViewL').classList.toggle('hidden', GEO.layout !== 'cross' && GEO.layout !== 'tri' && !(GEO.circ && GEO.players.length > 2));
     $('btnViewR').classList.toggle('hidden', GEO.layout !== 'cross' && GEO.layout !== 'tri' && !(GEO.circ && GEO.players.length > 2));
@@ -3555,6 +3574,32 @@ const Engine = (() => {
   // Cambia el contenido de una casilla solo si cambió: volver a armar el HTML de todas las casillas en cada jugada era lo
   // que más costaba al dibujar (optimización de la v9.1).
   function setHTML(el, h) { if (el._h !== h) { el._h = h; el.innerHTML = h; } }
+  // Íconos de la interfaz (v9.3): dibujos propios de trazo, en el color del texto del botón
+  const ICONS = {
+    rotL: '<path d="M3.5 12a8.5 8.5 0 1 0 2.8-6.3L3.5 8.3"/><path d="M3.5 3.5v4.8h4.8"/>',
+    rotR: '<path d="M20.5 12a8.5 8.5 0 1 1-2.8-6.3l2.8 2.6"/><path d="M20.5 3.5v4.8h-4.8"/>',
+    flip: '<path d="M8 20V4M8 20l-3.5-3.5M8 20l3.5-3.5"/><path d="M16 4v16M16 4l-3.5 3.5M16 4l3.5 3.5"/>',
+    auto: '<path d="M19.5 10A8 8 0 0 0 5.2 7.5"/><path d="M4.5 3.8v4.4h4.4"/><path d="M4.5 14a8 8 0 0 0 14.3 2.5"/><path d="M19.5 20.2v-4.4h-4.4"/><circle cx="12" cy="12" r="2.2" class="icf"/>',
+    flag: '<path d="M6 21V3.5"/><path d="M6 4h11.5l-2.5 4.2 2.5 4.3H6"/>',
+    half: '<text x="12" y="17.2" text-anchor="middle" class="ict">½</text>',
+    undo: '<path d="M9 14.5 4 9.5l5-5"/><path d="M4 9.5h10a5.5 5.5 0 0 1 0 11h-3"/>',
+    undoAsk: '<path d="M8 13 3.5 8.5 8 4"/><path d="M3.5 8.5h8.5a4.5 4.5 0 0 1 4.5 4.5"/><text x="17" y="22.5" text-anchor="middle" class="ict sm">?</text>',
+    pass: '<path d="M5 5l9.5 7L5 19z"/><path d="M19 5v14"/>',
+    home: '<path d="M3.5 11 12 4l8.5 7"/><path d="M6 9.5V20h12V9.5"/><path d="M10 20v-5.5h4V20"/>',
+    exit: '<path d="M10 4H5v16h5"/><path d="M14.5 8l4 4-4 4"/><path d="M18.5 12H9"/>',
+    send: '<path d="M4 12 20 4l-5.5 16-3-7z"/><path d="M11.5 13 20 4"/>',
+    die: '<rect x="4" y="4" width="16" height="16" rx="3.5"/><circle cx="8.6" cy="8.6" r="1.4" class="icf"/><circle cx="12" cy="12" r="1.4" class="icf"/><circle cx="15.4" cy="15.4" r="1.4" class="icf"/>',
+    shuffle: '<path d="M3 6.5h3.5c4 0 6 11 11 11H21"/><path d="M3 17.5h3.5c1.8 0 3-2 4.2-4.4M13.3 8.9c1.1-1.5 2.4-2.4 4.2-2.4H21"/><path d="M18.5 4l2.5 2.5L18.5 9M18.5 15l2.5 2.5-2.5 2.5"/>',
+    check: '<path d="M5 12.5 9.8 17 19 7.5"/>',
+    x: '<path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/>',
+    wait: '<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>',
+  };
+  const iconSVG = n => `<svg class="ic" viewBox="0 0 24 24" aria-hidden="true">${ICONS[n] || ''}</svg>`;
+  function setIcon(el, n, label, badge) { // ícono + nombre (al pasar el mouse y para lectores de pantalla) + número chico opcional
+    setHTML(el, iconSVG(n) + (badge !== undefined && badge !== '' ? `<small class="icn">${esc(String(badge))}</small>` : ''));
+    if (label && el.getAttribute('aria-label') !== label) { el.setAttribute('aria-label', label); el.title = label; }
+  }
+  document.querySelectorAll('[data-ic]').forEach(b => setIcon(b, b.dataset.ic));
   // Lista de filas (cada una, un elemento): solo se rehacen las que cambiaron (v9.1; en multijugador cambia la fila de quien
   // jugó y la del próximo, no las cuatro)
   function setRows(el, rows) {
@@ -3639,7 +3684,6 @@ const Engine = (() => {
     if (state.moveNo !== marksMove) { marksMove = state.moveNo; marks = { arrows: new Map(), circles: new Map() }; } // al jugar se borran
     drawMarks();
     $('btnRotate').classList.toggle('on', rotateOpt);
-    $('btnRotate').classList.toggle('hidden', GEO.layout === 'duo' || GEO.layout === 'dobles');
     $('btnRotate').setAttribute('aria-pressed', rotateOpt ? 'true' : 'false');
     const allowPass = !!(state.opts && state.opts.allowPass);
     $('btnPass').classList.toggle('hidden', !allowPass);
@@ -3647,7 +3691,7 @@ const Engine = (() => {
       const can = canAct(state.turn) && E.canPass(state, state.turn);
       const left = E.passLeft(state, state.turn);
       $('btnPass').disabled = !can; $('btnPass').style.opacity = can ? 1 : .5;
-      $('btnPass').textContent = can && left !== Infinity ? `Pasar (${left})` : 'Pasar';
+      setIcon($('btnPass'), 'pass', can && left !== Infinity ? `Pasar el turno (quedan ${left})` : 'Pasar el turno', can && left !== Infinity ? left : '');
     }
     $('btnUndo').disabled = history.length === 0;
     $('btnUndo').style.opacity = history.length ? 1 : .5;
@@ -3703,7 +3747,7 @@ const Engine = (() => {
       if (off.length) msg = `${off.map(q => esc(E.nm(state, q))).join(', ')} se desconectó. Puede volver a entrar con el mismo código desde el mismo dispositivo.`;
     }
     $('banner').innerHTML = msg + (btn ? ' <button class="btn secondary" id="btnReconnect">Reconectar</button>' : '');
-    $('banner').classList.toggle('hidden', !msg);
+    $('banner').classList.toggle('hidden', !msg); $('banner').classList.remove('info');
     if (btn) $('btnReconnect').onclick = () => joinRoom(net.code, true);
   }
 
@@ -3946,7 +3990,7 @@ const Engine = (() => {
       el.className = 'log'; el._rows = null; el.innerHTML = state.log.slice(-30).reverse().map(t => `<div>${esc(t)}</div>`).join(''); return;
     }
     const n = order.length, multi = n > 2;
-    el.className = 'log mlist' + (multi ? ' multi' : ''); el.style.setProperty('--cols', n);
+    el.className = 'log mlist' + (multi ? ' multi' : '') + (rows.length ? '' : ' nomoves'); el.style.setProperty('--cols', n);
     const ev = t => `<div class="ev">${esc(t)}</div>`;
     const head = (multi && rows.length ? `<div class="mrow mhead"><span class="mn"></span>${order.map(q => `<span class="mc">${dotHTML(q, state.alive[q])}</span>`).join('')}</div>` : '') +
       pre.map(ev).join('');
@@ -4121,7 +4165,7 @@ const Engine = (() => {
     onlineStatus('Creando sala…');
     prefs.name = myName(); savePrefs();
     diag.signaling = 'conectando al servidor…'; renderDiag();
-    rotateOpt = $('optRotate').checked;
+    rotateOpt = rotDefault();
     let tries = 0;
     const attempt = () => {
       serverConnect(randCode(), { type: 'create', tail: true, token: myToken, name: prefs.name, colors: seatColors(variantOpts().layout, colorSel),
@@ -4135,7 +4179,7 @@ const Engine = (() => {
   }
   function serverJoin(code, reconnect) {
     if (!reconnect) { onlineStatus('Conectando…'); prefs.name = myName(); savePrefs(); }
-    rotateOpt = $('optRotate').checked;
+    rotateOpt = rotDefault();
     serverConnect(code, { type: 'hello', token: myToken, name: prefs.name || 'Jugador', tail: true },
       () => { serverClose(); onlineStatus('No se pudo llegar al servidor de salas. Revisá tu conexión a internet.'); });
   }
@@ -4158,7 +4202,7 @@ const Engine = (() => {
         net.colors = seatColors(variantOpts().layout, colorSel);
         Object.assign(net, variantOpts());
         net.seats = [null, null, null, null];
-        rotateOpt = $('optRotate').checked;
+        rotateOpt = rotDefault();
         showLobby();
       });
       peer.on('connection', conn => hostAccept(conn));
@@ -4542,7 +4586,7 @@ const Engine = (() => {
       net.started = true; closeBuy();
       if (first) {
         state = msg.state;
-        rotateOpt = $('optRotate').checked;
+        rotateOpt = rotDefault(state);
         enterGame();
       } else {
         setState(msg.state);
@@ -4636,7 +4680,7 @@ const Engine = (() => {
   // Versión publicada: el navegador puede mostrar una copia vieja de la página (GitHub Pages la guarda hasta 10 minutos).
   // Al abrir el inicio se consulta version.json sin caché; si hay una más nueva se ofrece actualizar, y "Actualizar"
   // abre la página con ?v=<versión>, una dirección nueva que el navegador no tiene guardada.
-  const APP_VERSION = '9.2';
+  const APP_VERSION = '9.3';
   const newVersionUrl = (href, v) => { const u = new URL(href); u.searchParams.set('v', v); return u.toString(); }; // conserva ?sala= y ?servidor=
   async function checkVersion() {
     if (typeof fetch !== 'function' || !/^https?:$/.test(location.protocol)) return;
