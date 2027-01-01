@@ -13,6 +13,12 @@ Cada entrada: fecha, qué se decidió, quién lo decidió y por qué. "Jere" = d
 - **Servidor en Cloudflare Workers + Durable Objects** (Jere aprobó Cloudflare el 2026-12-28; la propuesta es del 2026-12-28): reemplaza la conexión directa entre dispositivos (P2P), que falló en la prueba real del 2026-12-27.
 - **Criterio de terminado del servidor** (acordado el 2026-12-28): 4 dispositivos en redes distintas juegan una partida completa.
 
+## 2027-01-01 (v9.2: estética propia en madera clara y logo nuevo)
+
+- **Paleta** (Jere: "estilo propio a la aplicación, con paleta de colores marrón claro, tipo madera. Que sea menos genérica"; aclaró: "Me refiero a los colores de fondo e interfaces. Para que no sea todo gris genérico. Los diseños de piezas y tableros están bien ya"): fondo de arce claro con una veta muy suave (hecha con CSS, sin imágenes), paneles color papel, botones secundarios de madera más oscura, botón principal nogal, texto marrón oscuro. Los tableros, las piezas, las marcas del tablero y el gráfico de análisis no cambian. Por defecto: la veta queda apenas visible para no competir con el tablero.
+- **Inspiración en Tesela** (Jere: "Me gustó el diseño estético de Tesela, podés inspirarte"): superficies lisas, papel cálido, títulos con serifa (Georgia) y líneas finas en lugar de sombras fuertes. Por defecto: la letra de la interfaz sigue siendo la del sistema; solo el nombre y los títulos van con serifa.
+- **Logo nuevo** (Jere: "El logo es bastante tosco y lowress ahora mismo"; "Podés cambiar el logo"): vectorial, un tablero en cruz (el de 4 jugadores) con los bordes de los cuatro colores y una corona al centro. Reemplaza al escudo en el inicio, en la barra de la partida (logo.svg) y en la pestaña del navegador. Por defecto: el diseño.
+
 ## 2027-01-01 (v9.1: optimización, Dice Chess con dados a mano, regla de los 30 s)
 
 - **Optimización** (Jere: "Optimizá todo 10x, manteniendo funcionalidades"): se midió antes y después con el mismo método (`tools/bench.js`, `tools/bench_chromium.js`). Cambios: copia del estado sin JSON (6 veces más rápida, idéntica, *verificado* en `tests/perf_test.js`); el tablero y la lista de jugadas se redibujan solo donde cambian; en línea, a los dispositivos de la v9.1 se les manda solo lo nuevo del registro, el tablero en texto y sin lo que no cambia (compatible con versiones anteriores, que siguen recibiendo todo). La tabla de resultados va en el reporte, no en el repo (Jere).
