@@ -14,32 +14,46 @@ const at = (st, sq) => { const c = sq.charCodeAt(0) - 97, r = 8 - +sq[1]; return
 // ---------- 1. Motor ----------
 {
   let rng = 0, sums = new Set(), okr = true;
-  for (let i = 0; i < 2000; i++) { const r = D.roll(); okr = okr && r.length === 2 && r.flat().every(n => n >= 1 && n <= 6); sums.add(D.sum(r)); }
-  ok(okr && Math.min(...sums) >= 4 && Math.max(...sums) <= 24 && sums.size >= 18, `tiradas: 2 de 2 dados, sumas entre 4 y 24 (vistas ${sums.size} distintas)`);
+  for (let i = 0; i < 3000; i++) { const r = D.roll(); okr = okr && r.length === 3 && r.every(n => Number.isInteger(n) && n >= 1 && n <= 6); sums.add(D.sum(r)); }
+  ok(okr && Math.min(...sums) === 3 && Math.max(...sums) === 18 && sums.size === 16, `tiradas: 3 de un dado (Jere, 1/1), sumas entre 3 y 18 (vistas ${sums.size} distintas)`);
   ok(D.COST.Q === 9 && D.COST.R === 5 && D.COST.B === 3 && D.COST.N === 3 && D.COST.P === 1, 'precios: dama 9, torre 5, alfil 3, caballo 3, peón 1');
   ok(D.valid(D.form()) && D.form()[4] === 'K' && D.cost(D.form()) === 0, 'formación inicial: solo el rey en e1');
   ok(!D.valid(F(12, 'K')) && !D.valid(F(4, 'K', 5, 'K')) && !D.valid(F(1, 'Q')) && !D.valid(F(4, 'K', 0, 'X')), 'formación inválida: rey en la segunda fila, dos reyes, sin rey o pieza desconocida');
   ok(D.valid(F(4, 'K', 0, 'Q', 1, 'Q', 2, 'Q'), 27) && !D.valid(F(4, 'K', 0, 'Q', 1, 'Q', 2, 'Q'), 26), 'sin tope por tipo (tres damas) y sin pasarse del presupuesto');
   ok(D.valid(F(4, 'K', 0, 'P', 1, 'P', 8, 'P')), 'peones también en la primera fila (Jere)');
-  let all = true; for (let s = 4; s <= 24; s++) { const f = D.auto(s); all = all && D.valid(f, s) && s - D.cost(f) <= 1 + (f.filter(Boolean).length === 16 ? 99 : 0); }
-  ok(all, 'formación automática (Stockfish): válida y gasta todo o casi todo, para cada suma de 4 a 24');
+  let all = true; for (let s = 3; s <= 18; s++) { const f = D.auto(s); all = all && D.valid(f, s) && s - D.cost(f) <= 1 + (f.filter(Boolean).length === 16 ? 99 : 0); }
+  ok(all, 'formación automática (Stockfish): válida y gasta todo o casi todo, para cada suma de 3 a 18');
+  let rnd = true, spare = 0; for (let i = 0; i < 300; i++) { const bud = 3 + (i % 16), f = D.random(bud); rnd = rnd && D.valid(f, bud) && f.filter(t => t === 'K').length === 1; if (D.cost(f) < bud) spare++; }
+  ok(rnd, 'formación al azar: siempre válida, con el rey en la primera fila y sin pasarse de los puntos');
 
   const b = D.buy([0, 2], null, 1000);
-  ok(b.until === 1000 + 40000 && b.seats.join() === '0,2' && D.sum(b.roll[0]) >= 4, 'compra: 40 s y una tirada por lugar');
-  b.roll[0] = [[6, 6], [6, 6]]; b.roll[2] = [[1, 2], [2, 1]];
+  ok(b.next[0] === 1000 + 10000 && b.until[0] === null && b.shown[0] === 0 && b.seats.join() === '0,2', 'compra: 10 s para tirar el primer dado; los 40 s de armar arrancan después de los tres');
+  ok(D.snap(b, [0], 1000).roll.length === 0 && D.snap(b, [0], 1000).rollLeft === 10000 && D.snap(b, [0], 1000).left === null, 'al empezar, ningún dado está tirado');
+  ok(!D.setForm(b, 0, F(4, 'K', 8, 'P')), 'sin dados tirados no se compra nada');
+  ok(D.reveal(b, 0, false, 3000) && b.shown[0] === 1 && b.next[0] === 13000, 'tirar un dado: se ve uno y hay 10 s para el próximo');
+  D.autoRoll(b, 24000);
+  ok(b.shown[0] === 3 && b.until[0] === 23000 + 40000, 'los que no se tiran a tiempo se tiran solos, cada uno al vencer su plazo (y ahí arrancan los 40 s)');
+  ok(b.shown[2] === 2 && b.next[2] === 31000, 'el otro jugador tiene sus propios plazos');
+  D.reveal(b, 2, true, 24500);
+  ok(b.shown[2] === 3 && b.until[2] === 64500, 'se pueden tirar todos los que faltan de una vez');
+  b.roll[0] = [6, 6, 6]; b.roll[2] = [1, 2, 3];
   ok(!D.setForm(b, 2, F(4, 'K', 0, 'Q')), 'no se puede comprar por más de lo que salió en los dados');
   ok(D.setForm(b, 2, F(4, 'K', 0, 'B', 9, 'P'), false) && !b.ok[2], 'se guarda la formación mientras se arma');
-  ok(!D.done(b, 2000) && D.done(b, 41000), 'la compra termina a los 40 s…');
+  ok(!D.done(b, 63100) && !D.done(b, 64000) && D.done(b, 64600), 'la compra termina cuando se acaban los 40 s de los dos…');
   ok(D.setForm(b, 0, F(3, 'K', 0, 'Q', 7, 'R', 8, 'P'), true) && !D.setForm(b, 0, F(4, 'K'), false), '…o con el listo, y después del listo no se cambia');
   D.setForm(b, 2, b.form[2], true);
-  ok(D.done(b, 2000), 'con los dos listos, termina antes');
-  const sn = D.snap(b, [2], 2000);
+  ok(D.done(b, 25000), 'con los dos listos, termina antes');
+  const sn = D.snap(b, [2], 25000);
   ok(sn.seat === 2 && JSON.stringify(sn.roll) === JSON.stringify(b.roll[2]) && sn.form.filter(Boolean).length === 3 && sn.rivalOk === true && !('form0' in sn), 'cada dispositivo ve solo sus dados y su formación');
-  ok(D.snap(b, [], 2000).seat === -1 && D.snap(b, [], 2000).roll === null, 'quien mira sin jugar no ve dados ni formaciones');
+  ok(D.snap(b, [], 25000).seat === -1 && D.snap(b, [], 25000).roll === null, 'quien mira sin jugar no ve dados ni formaciones');
   const fin = D.finish(b);
-  ok(fin.white === 2 && fin.black === 0 && fin.info.spent.join() === '4,15' && fin.info.pts.join() === '6,24', 'juega con blancas quien gastó menos (4 contra 15)');
+  ok(fin.white === 2 && fin.black === 0 && fin.info.spent.join() === '4,15' && fin.info.pts.join() === '6,18', 'juega con blancas quien gastó menos (4 contra 15)');
+  const bz = D.buy([0, 2], null, 1); D.autoRoll(bz, 30001); D.setForm(bz, 2, F(4, 'K', 8, 'P'), false);
+  const fz = D.finish(bz), z0 = fz.white === 0 ? fz.forms[0] : fz.forms[1];
+  ok(D.valid(z0, D.sum(bz.roll[0])) && z0.filter(Boolean).length > 1 && (fz.white === 2 ? fz.forms[0] : fz.forms[1]).filter(Boolean).length === 2,
+    'si se acaba el tiempo sin ninguna pieza puesta, la formación sale al azar; si puso algo, se respeta (Jere)');
   let ws = { 0: 0, 2: 0 };
-  for (let i = 0; i < 400; i++) { const t = D.buy([0, 2]); t.form[0] = F(4, 'K', 8, 'P'); t.form[2] = F(4, 'K', 9, 'P'); t.roll[0] = t.roll[2] = [[1, 1], [1, 1]]; ws[D.finish(t).white]++; }
+  for (let i = 0; i < 400; i++) { const t = D.buy([0, 2]); t.form[0] = F(4, 'K', 8, 'P'); t.form[2] = F(4, 'K', 9, 'P'); t.roll[0] = t.roll[2] = [1, 1, 1]; ws[D.finish(t).white]++; }
   ok(ws[0] > 150 && ws[2] > 150, `si gastaron lo mismo, el color se sortea (${ws[0]} y ${ws[2]} de 400)`);
 
   const st = E.newGame(['Blanco', 'Negro'], { layout: 'duo', rules: 'classic', dice: fin });
@@ -47,7 +61,7 @@ const at = (st, sq) => { const c = sq.charCodeAt(0) - 97, r = 8 - +sq[1]; return
   ok(at(st, 'e8').t === 'K' && at(st, 'e8').p === 2 && at(st, 'h8').t === 'Q' && at(st, 'a8').t === 'R' && at(st, 'h7').t === 'P', 'negras: girada media vuelta, así la ve igual desde su lado (rey d1→e8, dama a1→h8, peón a2→h7)');
   ok(st.board.filter(Boolean).length === 7, 'no hay más piezas que las compradas');
   ok(E.toFen(st) === 'r3k2q/7p/8/8/8/8/1P6/B3K3 w - - 0 1', 'FEN para el análisis, sin enroque: ' + E.toFen(st));
-  ok(st.log[0].includes('gastó 4 de 6') && st.log[0].includes('15 de 24'), 'el registro dice cuánto gastó cada uno: ' + st.log[0]);
+  ok(st.log[0].includes('gastó 4 de 6') && st.log[0].includes('15 de 18'), 'el registro dice cuánto gastó cada uno: ' + st.log[0]);
   // enroque: rey y torre en su lugar de siempre, sin mover
   const cs = E.newGame(null, { layout: 'duo', rules: 'classic', dice: { forms: [F(4, 'K', 7, 'R', 0, 'R'), F(4, 'K')] } });
   ok(E.legalMoves(cs, 7, 4).every(m => !m.castle) && !/[KQkq]/.test(E.toFen(cs).split(' ')[2]), 'sin enroque (Jere)');
@@ -94,7 +108,9 @@ function win(prefs, url = 'http://localhost/?servidor=') {
   const P = { w, d, errors, $: id => d.getElementById(id), click: el => el.dispatchEvent(new w.MouseEvent('click', { bubbles: true })), pc: () => w.__polychess,
     vis: id => !d.getElementById(id).classList.contains('hidden'),
     bsq: j => d.querySelector(`#buyBoard [data-j="${j}"]`), pal: t => d.querySelector(`#buyPal [data-t="${t}"]`) };
-  P.setRoll = r => { const x = P.pc().buy.roll; r.forEach((pair, i) => pair.forEach((n, k) => { x[i][k] = n; })); P.click(P.$('buyTitle')); }; // cambia los dados en el lugar (la compra local usa el mismo arreglo)
+  // dados fijos para la prueba (en este dispositivo): los tres tirados con esos valores
+  P.setRoll = r => { const b = P.pc().buy, lb = b.local.b, q = b.local.q; lb.roll[q] = r.slice(); lb.shown[q] = 3; lb.next[q] = null; lb.until[q] = Date.now() + 40000;
+    b.roll = r.slice(); b.until = lb.until[q]; b.rollUntil = null; P.pc().renderBuy(); };
   P.place = (t, j) => { if (!P.pc().buy.sel || P.pc().buy.sel !== t) P.click(P.pal(t)); P.click(P.bsq(j)); };
   return P;
 }
@@ -115,7 +131,19 @@ const PRE = { players: 2, c960: 'dice', opponent: 'human', board: '' };
     ok(P.vis('buyOverlay') && b && b.q === 0, 'Jugador 1 arma su ejército');
     ok(P.d.querySelectorAll('#buyBoard .sq').length === 48 && P.d.querySelectorAll('#buyBoard [data-j]').length === 16 && P.d.querySelector('#buyBoard .buyfog'), 'la niebla tapa solo las dos filas del rival (Jere); el medio se ve y se arma en las dos propias');
     ok(P.d.querySelectorAll('#buyBoard .pc.dead').length === 1 && P.bsq(4).querySelector('.pc.dead'), 'piezas grises (el color se decide al final): solo el rey en e1');
-    P.setRoll([[3, 4], [5, 6]]); // 18 puntos, para que la prueba sea fija
+    ok(P.pal('P').disabled && !P.vis('buyRollRow') === false && P.d.querySelectorAll('#buyDice .die.wait').length === 3, 'antes de tirar: tres dados por tirar y la compra bloqueada');
+    P.click(P.$('btnRoll')); await tick(20);
+    ok(P.d.querySelector('#buyDice .die.spin') && P.$('btnRoll').disabled, 'al tocar "Tirar", el dado gira (animación)');
+    await until(() => P.pc().buy.roll.length === 1, 2000);
+    ok(P.pc().buy.roll.length === 1 && P.d.querySelectorAll('#buyDice .die.wait').length === 2 && /2 de 3/.test(P.$('btnRoll').textContent), 'después queda el número y sigue el segundo dado');
+    P.pc().buy.rollUntil = Date.now() - 1; await until(() => P.pc().buy.roll.length === 2, 2500);
+    ok(P.pc().buy.roll.length === 2, 'si no se toca en 10 s, el dado se tira solo');
+    P.click(P.$('btnRoll')); await until(() => P.pc().buy.roll.length === 3, 2000);
+    ok(P.pc().buy.roll.length === 3 && !P.vis('buyRollRow') && P.pc().buy.until > Date.now() + 38000, 'con los tres tirados empiezan los 40 s para armar');
+    P.click(P.$('btnBuyRandom'));
+    const rf = P.pc().buy.form;
+    ok(D.valid(rf, D.sum(P.pc().buy.roll)) && rf.filter(Boolean).length >= 2, 'el botón "Al azar" arma una formación entera con esos puntos');
+    P.setRoll([6, 6, 6]); P.pc().buy.form = D.form(); P.pc().renderBuy(); // 18 puntos, para que la prueba sea fija
     P.place('Q', 3); P.place('R', 0); P.place('P', 8); P.place('P', 9);
     ok(P.pc().buy.form[3] === 'Q' && P.pc().buy.form[0] === 'R' && P.pc().buy.form[8] === 'P' && P.$('buyPts').textContent.includes('2'), 'comprar: dama, torre y dos peones (quedan 2 puntos)');
     ok(P.pal('Q').disabled && P.pal('B').disabled && !P.pal('P').disabled, 'lo que ya no alcanza queda deshabilitado');
@@ -132,7 +160,7 @@ const PRE = { players: 2, c960: 'dice', opponent: 'human', board: '' };
     P.click(P.$('btnCurtain')); await tick(20);
     const b2 = P.pc().buy;
     ok(b2.q === 2 && b2.form.filter(Boolean).length === 1, 'Jugador 2 no ve la formación del 1');
-    P.setRoll([[1, 1], [1, 1]]);
+    P.setRoll([1, 1, 2]);
     P.place('P', 12); P.place('B', 2); P.place('P', 13);
     ok(P.pc().buy.form[2] === 'B' && P.pc().buy.form[12] === 'P' && P.pc().buy.form[13] === null, 'Jugador 2 gasta justo sus 4 puntos (peón y alfil) y no puede comprar más');
     b2.until = Date.now() - 1; await tick(400); // se acabaron los 40 s: vale lo que ya está puesto
@@ -152,7 +180,7 @@ const PRE = { players: 2, c960: 'dice', opponent: 'human', board: '' };
     ok(!P.d.querySelector('.o-side'), 'contra Stockfish no se elige color (lo deciden los dados)');
     P.click(P.$('btnStart')); await tick(30);
     ok(!P.vis('buyCurtain') && P.vis('buyOverlay'), 'sin aviso para no mirar: el motor arma su ejército solo');
-    P.setRoll([[6, 6], [6, 6]]); P.place('Q', 3); P.place('Q', 2);
+    P.setRoll([6, 6, 6]); P.place('Q', 3); P.place('Q', 2);
     P.click(P.$('btnBuyOk')); await tick(60);
     const st = P.pc().state;
     ok(st && st.opts.dice && st.opts.bot && [0, 2].includes(st.opts.bot.seat), 'empieza contra Stockfish');
@@ -181,8 +209,12 @@ const PRE = { players: 2, c960: 'dice', opponent: 'human', board: '' };
     ok(A.vis('buyOverlay') && B.vis('buyOverlay') && !A.vis('game') && !B.vis('game'), 'empieza la compra en los dos dispositivos');
     const toB = wire.filter(x => x.d.type === 'buy');
     ok(toB.length > 0 && toB.every(x => x.d.buy.seat === 2 && !JSON.stringify(x.d).includes('"form0"') && x.d.buy.form.filter(Boolean).length <= 1), 'a Beto le llegan solo sus dados y su formación');
+    const rollAll = async P => { for (let i = 0; i < 3; i++) { P.click(P.$('btnRoll')); await until(() => P.pc().buy.roll.length === i + 1 && (P.pc().buy.anim === null || P.pc().buy.anim === undefined), 3000); } };
+    ok(B.pc().buy.roll.length === 0 && B.pc().buy.rollUntil > Date.now() + 8000, 'en línea: cada uno empieza sin dados tirados y con 10 s para el primero');
+    await rollAll(A); await rollAll(B);
     const ra = A.pc().buy.roll, rb = B.pc().buy.roll;
-    ok(D.sum(ra) >= 4 && D.sum(rb) >= 4, `dados: Ana ${D.sum(ra)}, Beto ${D.sum(rb)}`);
+    ok(ra.length === 3 && rb.length === 3 && D.sum(ra) >= 3 && D.sum(rb) >= 3, `en línea: cada uno tira sus tres dados a mano: Ana ${ra.join('+')}, Beto ${rb.join('+')}`);
+    ok(JSON.stringify(A.pc().net.buy.roll[2]) === JSON.stringify(rb) && wire.filter(x => x.d.type === 'buy').every(x => x.d.buy.roll.length <= 3 && JSON.stringify(x.d.buy.roll) === JSON.stringify(rb.slice(0, x.d.buy.roll.length))), 'en línea: los dados los pone quien creó la sala y a Beto le llegan solo los suyos, de a uno');
     // Beto pone un peón (gasta 1), Ana un peón y otro (gasta 2): blancas = Beto
     B.place('P', 8); await tick(400);
     ok(JSON.stringify(A.pc().net.buy.form[2]) === JSON.stringify(B.pc().buy.form), 'la formación de Beto llega a quien creó la sala mientras la arma');
@@ -206,10 +238,11 @@ const PRE = { players: 2, c960: 'dice', opponent: 'human', board: '' };
     A.click(A.$('btnAgain'));
     await until(() => A.vis('buyOverlay') && B.vis('buyOverlay'));
     ok(A.vis('buyOverlay') && B.vis('buyOverlay'), '"Jugar de nuevo" arranca otra compra');
-    A.pc().net.buy.until = Date.now() - 1;
+    { const nb = A.pc().net.buy; for (const q of nb.seats) { nb.shown[q] = 3; nb.next[q] = null; nb.until[q] = Date.now() - 1; } }
     A.click(A.$('btnBuyOk'));
     await until(() => A.vis('game') && B.vis('game'));
     ok(A.vis('game') && B.vis('game') && A.pc().state.opts.dice, 'al acabarse el tiempo sin el listo del otro, empieza igual');
+    ok(A.pc().state.board.filter(x => x && x.p === (A.pc().net.seats[0].name === 'Beto' ? 0 : 2)).length > 1, 'quien no puso ninguna pieza recibe una formación al azar');
   }
   console.log(fails ? `\n${fails} FALLAS` : '\nTodo OK');
   process.exit(fails ? 1 : 0);

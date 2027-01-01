@@ -18,9 +18,11 @@ const view = p => p.evaluate(() => {
 const seen = (rows, q, bottom) => { const r1 = bottom ? rows[7] : rows[0].slice().reverse(), r2 = bottom ? rows[6] : rows[1].slice().reverse();
   return r1.concat(r2).map(x => x !== '.' && x.endsWith(String(q)) ? x[0] : null); };
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
-async function buyForm(p, form) { // arma la formación tocando la pantalla de compra
-  await p.evaluate(() => { const b = window.__polychess.buy; b.roll[0][0] = b.roll[0][1] = b.roll[1][0] = b.roll[1][1] = 6; });
-  await p.click('#buyBoard [data-j="4"]'); await p.click('#buyBoard [data-j="4"]');
+const forceRoll = (p, vals) => p.evaluate(vals => { const P = window.__polychess, b = P.buy, lb = b.local.b, q = b.local.q; lb.roll[q] = vals.slice(); lb.shown[q] = 3; lb.next[q] = null;
+  lb.until[q] = Date.now() + 40000; b.roll = vals.slice(); b.until = lb.until[q]; b.rollUntil = null; P.renderBuy(); }, vals); // dados fijos (en este dispositivo)
+async function rollAll(p) { for (let i = 0; i < 3; i++) { await p.click('#btnRoll'); await p.waitForFunction(n => { const b = window.__polychess.buy; return b.roll.length === n && (b.anim === null || b.anim === undefined); }, i + 1, { timeout: 5000 }); } }
+async function buyForm(p, form, online) { // arma la formación tocando la pantalla de compra
+  if (online) await rollAll(p); else await forceRoll(p, [6, 6, 6]);
   const k = form.indexOf('K'); if (k !== 4) { await p.click('#buyBoard [data-j="4"]'); await p.click(`#buyBoard [data-j="${k}"]`); }
   for (let j = 0; j < 16; j++) { const t = form[j]; if (!t || t === 'K') continue;
     if (!(await p.evaluate(t => window.__polychess.buy.sel === t, t))) await p.click(`#buyPal [data-t="${t}"]`);
@@ -38,7 +40,7 @@ async function clickMove(p) { // una jugada legal tocando las casillas en pantal
   const b = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH, args: ['--no-sandbox'] });
   const page = async (prefs, url) => { const p = await b.newPage({ viewport: { width: 1280, height: 800 } }); p.errs = []; p.on('pageerror', e => p.errs.push(e.message));
     await p.addInitScript(x => localStorage.setItem('polychess_prefs', JSON.stringify(x)), prefs); await p.goto(url); return p; };
-  const XA = F(0, 'Q', 1, 'N', 6, 'K', 7, 'R', 9, 'P', 14, 'B'), XB = F(2, 'K', 8, 'P', 12, 'P');
+  const XA = F(0, 'Q', 1, 'N', 6, 'K', 9, 'P', 14, 'B'), XB = F(2, 'K', 8, 'P', 12, 'P');
   // ---------- 1. En línea (servidor local) ----------
   {
     const PRE = { players: 2, c960: 'dice', opponent: 'human', board: '' };
@@ -53,16 +55,15 @@ async function clickMove(p) { // una jugada legal tocando las casillas en pantal
     await P.click('#btnLobbyStart'); await P.waitForSelector('#buyOverlay:not(.hidden)'); await Q.waitForSelector('#buyOverlay:not(.hidden)');
     await P.evaluate(() => document.getElementById('btnView180').click()); // durante la compra no hay tablero que girar: no pasa nada
     // en línea los dados salen del servidor: formaciones que entran en la tirada más baja posible (4 puntos)
-    const OA = F(0, 'B', 6, 'K', 9, 'P'), OB = F(2, 'K', 8, 'P');
-    await P.evaluate(() => { const b = window.__polychess.buy; b.roll = b.roll.map(r => r.slice()); }); // no tocar los dados reales: se usan los del servidor
-    const fa = await buyForm(P, OA), fb = await buyForm(Q, OB);
+    const OA = F(0, 'P', 6, 'K', 9, 'P', 10, 'P'), OB = F(2, 'K', 8, 'P'); // entran en la tirada más baja (3 puntos)
+    const fa = await buyForm(P, OA, true), fb = await buyForm(Q, OB, true);
     ok(same(fa, OA) && same(fb, OB), 'en línea: cada uno arma su formación tocando la pantalla');
     await Q.click('#btnBuyOk'); await P.click('#btnBuyOk');
     await P.waitForFunction(() => window.__polychess.state && !document.getElementById('game').classList.contains('hidden'));
     await Q.waitForFunction(() => window.__polychess.state && !document.getElementById('game').classList.contains('hidden'));
     await P.waitForTimeout(800);
     const seatP = await P.evaluate(() => window.__polychess.net.seats.findIndex(s => s && s.name === 'Pía')), seatQ = seatP === 0 ? 2 : 0;
-    ok(seatP === 2, 'en línea: Pía gastó más (4 contra 1) y juega con negras');
+    ok(seatP === 2, 'en línea: Pía gastó más (3 contra 1) y juega con negras');
     let vp = await view(P), vq = await view(Q);
     ok(same(seen(vp, seatP, true), OA), 'en línea: Pía (negras) ve su formación abajo, casilla por casilla, tal cual la armó');
     ok(same(seen(vq, seatQ, true), OB), 'en línea: Quique (blancas) ve la suya abajo, tal cual la armó');

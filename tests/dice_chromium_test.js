@@ -3,6 +3,8 @@
 const { chromium } = require(process.env.PLAYWRIGHT_PATH || 'playwright-core');
 const BASE = (process.argv[2] || 'http://127.0.0.1:8099').replace(/\/+$/, '');
 let fails = 0; const ok = (c, m) => { console.log((c ? 'ok  : ' : 'FAIL: ') + m); if (!c) fails++; };
+const forceRoll = (p, vals) => p.evaluate(vals => { const P = window.__polychess, b = P.buy, lb = b.local.b, q = b.local.q; lb.roll[q] = vals.slice(); lb.shown[q] = 3; lb.next[q] = null;
+  lb.until[q] = Date.now() + 40000; b.roll = vals.slice(); b.until = lb.until[q]; b.rollUntil = null; P.renderBuy(); }, vals); // dados fijos (en este dispositivo)
 const SIZES = [[360, 640], [360, 740], [390, 844], [412, 915], [768, 1024], [1280, 720], [1366, 768], [1920, 1080]];
 (async () => {
   const b = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH, args: ['--no-sandbox'] });
@@ -13,9 +15,8 @@ const SIZES = [[360, 640], [360, 740], [390, 844], [412, 915], [768, 1024], [128
     await p.goto(BASE + '/index.html');
     await p.click('#btnWizard'); await p.click('#btnStart'); await p.waitForTimeout(150);
     // la compra más cargada: dados altos y las 16 casillas ocupadas
-    await p.evaluate(() => { const b = window.__polychess.buy; b.roll[0][0] = b.roll[0][1] = b.roll[1][0] = b.roll[1][1] = 6; });
-    await p.click('#buyBoard [data-j="4"]'); await p.click('#buyBoard [data-j="4"]'); // tocar el rey dos veces vuelve a dibujar con los dados nuevos
-    for (const [t, j] of [['Q', 3], ['R', 0], ...[8, 9, 10, 11, 12, 13, 14].map(j => ['P', j])]) {
+    await forceRoll(p, [6, 6, 6]); // 18 puntos
+    for (const [t, j] of [['Q', 3], ['R', 0], ...[8, 9, 10, 11].map(j => ['P', j])]) {
       await p.click(`#buyPal [data-t="${t}"]`).catch(() => {}); // si ya estaba elegida, la segunda vez la suelta: se vuelve a elegir
       if (!(await p.evaluate(t => window.__polychess.buy.sel === t, t))) await p.click(`#buyPal [data-t="${t}"]`);
       await p.click(`#buyBoard [data-j="${j}"]`);
@@ -27,7 +28,7 @@ const SIZES = [[360, 640], [360, 740], [390, 844], [412, 915], [768, 1024], [128
                boardOut: Math.max(0, bb.right - r.right, r.left - bb.left), pieces: document.querySelectorAll('#buyBoard .pc').length, okBtn: document.getElementById('btnBuyOk').getBoundingClientRect().bottom <= innerHeight };
     });
     ok(m.scroll <= 1 && m.out <= 1 && m.boardOut <= 1 && m.okBtn, `${w}×${h}: la compra entra sin scroll (sobra ${m.scroll} px, fuera ${m.out} px), casillas de ${Math.round(m.cell)} px`);
-    ok(m.pieces === 10 && m.cell >= 26, `${w}×${h}: 10 piezas puestas y casillas tocables`);
+    ok(m.pieces === 7 && m.cell >= 26, `${w}×${h}: 7 piezas puestas y casillas tocables`);
     await p.click('#btnBuyOk');
     ok(await p.waitForFunction(() => { const s = window.__polychess.state; return s && s.opts.dice && !document.getElementById('game').classList.contains('hidden'); }, null, { timeout: 5000 }).then(() => true, () => false), `${w}×${h}: empieza la partida`);
     if (w === 1280) {
@@ -44,8 +45,7 @@ const SIZES = [[360, 640], [360, 740], [390, 844], [412, 915], [768, 1024], [128
   await p.addInitScript(() => localStorage.setItem('polychess_prefs', JSON.stringify({ players: 2, c960: 'dice', opponent: 'bot', botLevel: 4 })));
   await p.goto(BASE + '/index.html');
   await p.click('#btnWizard'); await p.click('#btnStart'); await p.waitForTimeout(150);
-  await p.evaluate(() => { const b = window.__polychess.buy; b.roll[0][0] = b.roll[0][1] = 6; b.roll[1][0] = b.roll[1][1] = 1; }); // 14 puntos
-  await p.click('#buyBoard [data-j="4"]'); await p.click('#buyBoard [data-j="4"]');
+  await forceRoll(p, [6, 6, 2]); // 14 puntos
   await p.click('#buyPal [data-t="P"]');
   for (const j of [0, 1, 2, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]) await p.click(`#buyBoard [data-j="${j}"]`);
   await p.click('#btnBuyOk');

@@ -6,7 +6,7 @@
 <title>Polychess</title>
 <!-- Seguridad (v8.9.2): solo corre el script de esta página (por su resumen sha256, que pone tools/csp.js) y lo del propio
      sitio; las conexiones van solo al servidor de salas, a PeerJS y a la propia computadora (pruebas). -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-P0BAJSqoOX+h2K1aQF6iCxnMgLcbYDimQrYaZCpjr+s='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' https://polychess.jereguedesm.workers.dev wss://polychess.jereguedesm.workers.dev https://0.peerjs.com wss://0.peerjs.com http://localhost:* ws://localhost:* http://127.0.0.1:* ws://127.0.0.1:*; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-3ToMOqXPaxaFbleLfHzjxXHDlJDp862blwLPNj7HpFQ='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' https://polychess.jereguedesm.workers.dev wss://polychess.jereguedesm.workers.dev https://0.peerjs.com wss://0.peerjs.com http://localhost:* ws://localhost:* http://127.0.0.1:* ws://127.0.0.1:*; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%20128%20128%22%3E%3Cdefs%3E%0A%3ClinearGradient%20id%3D%22pcSteel%22%20x1%3D%220%22%20x2%3D%221%22%3E%3Cstop%20offset%3D%220%22%20stop-color%3D%22%238f99a6%22/%3E%3Cstop%20offset%3D%22.5%22%20stop-color%3D%22%23f1f4f8%22/%3E%3Cstop%20offset%3D%221%22%20stop-color%3D%22%237d8794%22/%3E%3C/linearGradient%3E%0A%3ClinearGradient%20id%3D%22pcGold%22%20x1%3D%220%22%20y1%3D%220%22%20x2%3D%220%22%20y2%3D%221%22%3E%3Cstop%20offset%3D%220%22%20stop-color%3D%22%23ffe29a%22/%3E%3Cstop%20offset%3D%22.55%22%20stop-color%3D%22%23e0b25a%22/%3E%3Cstop%20offset%3D%221%22%20stop-color%3D%22%23a8792c%22/%3E%3C/linearGradient%3E%0A%3CclipPath%20id%3D%22pcShield%22%3E%3Cpath%20d%3D%22M64%2034%20L102%2042%20V70%20C102%2094%2086%20110%2064%20120%20C42%20110%2026%2094%2026%2070%20V42%20Z%22/%3E%3C/clipPath%3E%0A%3C/defs%3E%3Cg%20transform%3D%22rotate%2845%2064%2064%29%22%3E%3Cpath%20d%3D%22M60.5%2012%20L64%204%20L67.5%2012%20V96%20H60.5%20Z%22%20fill%3D%22url%28%23pcSteel%29%22%20stroke%3D%22%232a2d33%22%20stroke-width%3D%221.5%22/%3E%3Crect%20x%3D%2246%22%20y%3D%2294%22%20width%3D%2236%22%20height%3D%227%22%20rx%3D%223%22%20fill%3D%22url%28%23pcGold%29%22%20stroke%3D%22%233a2a10%22%20stroke-width%3D%221.5%22/%3E%3Crect%20x%3D%2260.5%22%20y%3D%22101%22%20width%3D%227%22%20height%3D%2214%22%20fill%3D%22%235a3b22%22%20stroke%3D%22%232a1a0c%22%20stroke-width%3D%221.2%22/%3E%3Ccircle%20cx%3D%2264%22%20cy%3D%22119%22%20r%3D%225%22%20fill%3D%22url%28%23pcGold%29%22%20stroke%3D%22%233a2a10%22%20stroke-width%3D%221.5%22/%3E%3C/g%3E%3Cg%20transform%3D%22rotate%28-45%2064%2064%29%22%3E%3Cpath%20d%3D%22M60.5%2012%20L64%204%20L67.5%2012%20V96%20H60.5%20Z%22%20fill%3D%22url%28%23pcSteel%29%22%20stroke%3D%22%232a2d33%22%20stroke-width%3D%221.5%22/%3E%3Crect%20x%3D%2246%22%20y%3D%2294%22%20width%3D%2236%22%20height%3D%227%22%20rx%3D%223%22%20fill%3D%22url%28%23pcGold%29%22%20stroke%3D%22%233a2a10%22%20stroke-width%3D%221.5%22/%3E%3Crect%20x%3D%2260.5%22%20y%3D%22101%22%20width%3D%227%22%20height%3D%2214%22%20fill%3D%22%235a3b22%22%20stroke%3D%22%232a1a0c%22%20stroke-width%3D%221.2%22/%3E%3Ccircle%20cx%3D%2264%22%20cy%3D%22119%22%20r%3D%225%22%20fill%3D%22url%28%23pcGold%29%22%20stroke%3D%22%233a2a10%22%20stroke-width%3D%221.5%22/%3E%3C/g%3E%3Cg%20clip-path%3D%22url%28%23pcShield%29%22%3E%3Crect%20x%3D%2220%22%20y%3D%2230%22%20width%3D%2244%22%20height%3D%2236%22%20fill%3D%22%23f3efe4%22/%3E%3Crect%20x%3D%2264%22%20y%3D%2230%22%20width%3D%2244%22%20height%3D%2236%22%20fill%3D%22%23d8393a%22/%3E%3Crect%20x%3D%2220%22%20y%3D%2266%22%20width%3D%2244%22%20height%3D%2260%22%20fill%3D%22%232f6fd6%22/%3E%3Crect%20x%3D%2264%22%20y%3D%2266%22%20width%3D%2244%22%20height%3D%2260%22%20fill%3D%22%231c1c1f%22/%3E%3Crect%20x%3D%2257%22%20y%3D%2230%22%20width%3D%2214%22%20height%3D%2296%22%20fill%3D%22url%28%23pcGold%29%22/%3E%3Crect%20x%3D%2220%22%20y%3D%2259%22%20width%3D%2290%22%20height%3D%2214%22%20fill%3D%22url%28%23pcGold%29%22/%3E%3C/g%3E%3Cpath%20d%3D%22M64%2034%20L102%2042%20V70%20C102%2094%2086%20110%2064%20120%20C42%20110%2026%2094%2026%2070%20V42%20Z%22%20fill%3D%22none%22%20stroke%3D%22%2314100a%22%20stroke-width%3D%227%22%20stroke-linejoin%3D%22round%22/%3E%3Cpath%20d%3D%22M64%2034%20L102%2042%20V70%20C102%2094%2086%20110%2064%20120%20C42%20110%2026%2094%2026%2070%20V42%20Z%22%20fill%3D%22none%22%20stroke%3D%22url%28%23pcGold%29%22%20stroke-width%3D%224%22%20stroke-linejoin%3D%22round%22/%3E%3Ccircle%20cx%3D%2264%22%20cy%3D%2266%22%20r%3D%2211%22%20fill%3D%22%231d1f24%22%20stroke%3D%22url%28%23pcGold%29%22%20stroke-width%3D%222.5%22/%3E%3Cpath%20d%3D%22M62.6%2056.5h2.8v2.4h2.4v2.6h-2.4v2.2h-2.8v-2.2h-2.4v-2.6h2.4z%20M58.5%2074.5h11l-1.4-2.6h-8.2z%20M60.6%2071.4c-.6-3.2.8-5.6%203.4-6.6%202.6%201%204%203.4%203.4%206.6z%22%20fill%3D%22url%28%23pcGold%29%22/%3E%3Cpath%20d%3D%22M41%2036%20L44%2015%20L54%2025%20L64%208%20L74%2025%20L84%2015%20L87%2036%20Z%22%20fill%3D%22url%28%23pcGold%29%22%20stroke%3D%22%233a2a10%22%20stroke-width%3D%222%22%20stroke-linejoin%3D%22round%22/%3E%3Crect%20x%3D%2240%22%20y%3D%2232%22%20width%3D%2248%22%20height%3D%227%22%20rx%3D%222%22%20fill%3D%22url%28%23pcGold%29%22%20stroke%3D%22%233a2a10%22%20stroke-width%3D%222%22/%3E%3Ccircle%20cx%3D%2244%22%20cy%3D%2215%22%20r%3D%223.2%22%20fill%3D%22%23d8393a%22%20stroke%3D%22%233a2a10%22%20stroke-width%3D%221.2%22/%3E%3Ccircle%20cx%3D%2264%22%20cy%3D%228%22%20r%3D%223.6%22%20fill%3D%22%232f6fd6%22%20stroke%3D%22%233a2a10%22%20stroke-width%3D%221.2%22/%3E%3Ccircle%20cx%3D%2284%22%20cy%3D%2215%22%20r%3D%223.2%22%20fill%3D%22%23d8393a%22%20stroke%3D%22%233a2a10%22%20stroke-width%3D%221.2%22/%3E%3Ccircle%20cx%3D%2252%22%20cy%3D%2235.5%22%20r%3D%221.8%22%20fill%3D%22%23f3efe4%22/%3E%3Ccircle%20cx%3D%2264%22%20cy%3D%2235.5%22%20r%3D%221.8%22%20fill%3D%22%231c1c1f%22/%3E%3Ccircle%20cx%3D%2276%22%20cy%3D%2235.5%22%20r%3D%221.8%22%20fill%3D%22%23f3efe4%22/%3E%3C/svg%3E">
 <style>
   :root{
@@ -550,6 +550,11 @@
   .buyhead{display:flex;flex-wrap:wrap;gap:6px 14px;justify-content:center;align-items:center;font-size:15px;margin:2px 0 6px}
   .buyhead .die{display:inline-flex;width:24px;height:24px;border-radius:6px;background:#eceff4;color:#1d1f24;font-weight:800;align-items:center;justify-content:center;margin:0 1px;font-size:15px}
   .buyhead b{font-variant-numeric:tabular-nums}
+  .buyroll{display:flex;gap:10px;align-items:center;justify-content:center;margin:0 0 6px;font-size:12.5px;color:var(--muted)}
+  .buyroll .btn{width:auto;padding:8px 16px;font-size:15px}
+  .buyhead .die.wait{background:var(--panel2);color:var(--muted)}
+  .buyhead .die.spin{background:var(--accent);animation:diespin .14s linear infinite}
+  @keyframes diespin{0%{transform:rotate(0)}50%{transform:rotate(12deg) scale(1.08)}100%{transform:rotate(0)}}
   .buybar{height:5px;background:var(--panel2);border-radius:3px;overflow:hidden;margin:0 0 8px}
   .buybar > div{height:100%;background:var(--accent);transition:width .2s linear}
   .buyboard{--cell:min(44px,10.5vw,4.9vh);display:grid;grid-template-columns:repeat(8,var(--cell));justify-content:center;margin:0 auto 8px;border-radius:6px;overflow:hidden;width:max-content}
@@ -565,6 +570,7 @@
   .buypal button.on{border-color:var(--accent)}
   .buypal button:disabled{opacity:.4;cursor:default}
   .buyhelp{font-size:12.5px;margin:0 0 8px!important}
+  .buyactions{display:flex;gap:8px} .buyactions #btnBuyRandom{flex:0 0 32%} .buyactions #btnBuyOk{flex:1}
   #buyRival{font-size:13px;margin:6px 0 0!important}
   .promo{display:flex;justify-content:center;gap:10px;margin-top:10px}
   .promo button{background:var(--light);border:0;border-radius:12px;width:64px;height:64px;cursor:pointer;
@@ -586,7 +592,7 @@
       <div>
         <h1 class="wordmark">Poly<span>chess</span></h1>
         <div class="sub">Ajedrez sin límites.</div>
-        <div class="appver" id="appVersion">v9.0.1</div>
+        <div class="appver" id="appVersion">v9.1</div>
       </div>
     </header>
     <div class="newver hidden" id="newVersion"><span id="newVersionText"></span><button class="btn primary" id="btnNewVersion">Actualizar</button></div>
@@ -636,7 +642,7 @@
         <li>Tablas en todos los modos: la misma posición tres veces (con el mismo jugador por mover, los mismos jugadores en juego y los mismos pases usados), o 30 jugadas de cada jugador que sigue en juego sin capturas ni movimientos de peón (60 turnos entre 2, 90 entre 3, 120 entre 4; un pase cuenta como turno). Con reglas clásicas en 2 jugadores son 50, como en el ajedrez de siempre. En 2 contra 2, las tablas son para los dos equipos.</li>
         <li>3 jugadores: hexágono de 96 casillas, cada ejército en un lado y los lados de en medio libres. Turnos en sentido horario; empieza uno al azar. Cada peón avanza derecho por su carril: los cuatro de la izquierda coronan en el fondo del jugador de la izquierda y los cuatro de la derecha, en el del jugador de la derecha. Las piezas mueven como siempre, siguiendo las filas y columnas aunque se curven. Las torres pasan solo entre casillas que comparten un lado; al cruzar el centro, la torre y la dama pueden seguir la curva o seguir derecho (media vuelta alrededor del punto del medio). Las casillas van de a1 a h12: Blanco filas 1 a 4, Azul 5 a 8 y Negro 9 a 12, con columnas a–h vistas desde cada dueño. En el centro se tocan seis casillas: la diagonal sigue por las dos del mismo color (el alfil nunca cambia de color), el rey llega a cuatro de las otras cinco, y el caballo cae en cualquier casilla a la que se llegue con dos pasos rectos y uno de costado.</li>
         <li>2 jugadores: tablero de 8×8, contra otra persona o contra Stockfish (8 niveles). Al terminar una partida con reglas clásicas se puede analizar con Stockfish: evaluación de cada jugada, imprecisiones (?!), errores (?) y errores graves (??) con los mismos umbrales que lichess, y la mejor jugada en cada posición.</li>
-        <li>Dice Chess (1 contra 1): cada uno arranca solo con el rey y tira dos veces dos dados; con la suma compra piezas (dama 9, torre 5, alfil 3, caballo 3, peón 1, sin tope por tipo; lo que sobra se pierde) y las ubica en sus dos primeras filas, peones incluidos en la primera, con el rey en la primera. La compra dura 40 s (o hasta que los dos tocan Listo); mientras tanto se puede revender, la niebla tapa las dos filas del otro y las piezas se ven grises. Juega con blancas quien gastó menos; si gastaron lo mismo, se sortea. Sin enroque. Un peón puede avanzar dos casillas en su primera jugada desde cualquier fila. En la primera jugada de cada uno no se puede capturar ni dar jaque al rey. Con reglas clásicas o de Polychess.</li>
+        <li>Dice Chess (1 contra 1): cada uno arranca solo con el rey y tira tres veces un dado, con 10 s para cada tirada (si no tira, se tira solo); con la suma compra piezas (dama 9, torre 5, alfil 3, caballo 3, peón 1, sin tope por tipo; lo que sobra se pierde) y las ubica en sus dos primeras filas, peones incluidos en la primera, con el rey en la primera. Para comprar y ubicar tiene 40 s (o hasta que los dos tocan Listo); si no pone nada, la formación sale al azar, y también hay un botón "Al azar". Mientras tanto se puede revender, la niebla tapa las dos filas del otro y las piezas se ven grises. Juega con blancas quien gastó menos; si gastaron lo mismo, se sortea. Sin enroque. Un peón puede avanzar dos casillas en su primera jugada desde cualquier fila. En la primera jugada de cada uno no se puede capturar ni dar jaque al rey. Con reglas clásicas o de Polychess.</li>
         <li>2 contra 2 codo a codo: tablero de 16×14, una pareja abajo y otra arriba, cada ejército frente a su rival directo. Turnos: abajo a la izquierda, arriba a la derecha, arriba a la izquierda, abajo a la derecha. Cualquier pieza captura a cualquiera de los dos rivales. Se gana con la regla Normal o con Muerte súbita.</li>
         <li>2 contra 2 en 8×8 (Dobles): el tablero y las piezas de siempre, pero cada pareja comparte un ejército y se turna para mover (Blanco 1, Negro 1, Blanco 2, Negro 2). En lugar de la dama hay un segundo rey: el de e es del primero de la pareja y el de d, del segundo; las demás piezas las mueve cualquiera de los dos. Los dos reyes enrocan hacia cualquier lado con la regla de siempre, sin atravesarse. Solo con reglas de Polychess. Normal: si cae un rey, su compañero sigue solo con todas las piezas y juega todos los turnos del equipo; gana quien hace caer los dos reyes rivales. Muerte súbita: gana quien hace caer el primero. En línea, las flechas y círculos de clic derecho los ve también el compañero, durante 3 segundos.</li>
         <li>2 contra 2 (cruzado o codo a codo): Normal = si cae un rey, sus piezas quedan grises y su compañero sigue solo; gana el equipo que hace caer a los dos rivales. Muerte súbita = gana el equipo que hace caer el primer rey. Al compañero no se lo captura, ni a sus piezas grises.</li>
@@ -809,11 +815,12 @@
   <div class="dialog buydlg">
     <h2 id="buyTitle">Compra</h2>
     <div class="buyhead"><span id="buyDice"></span><span id="buyPts"></span><span id="buyTime"></span></div>
+    <div class="buyroll" id="buyRollRow"><button class="btn primary" id="btnRoll">Tirar el dado</button><span id="buyRollHint"></span></div>
     <div class="buybar"><div id="buyBar"></div></div>
     <div class="buyboard" id="buyBoard"></div>
     <div class="buypal" id="buyPal"></div>
-    <p class="buyhelp" id="buyHelp">Elegí una pieza y tocá una casilla de tus dos primeras filas. Tocá una pieza tuya para venderla. Para mover el rey, tocalo y tocá otra casilla de la primera fila.</p>
-    <button class="btn primary" id="btnBuyOk">Listo</button>
+    <p class="buyhelp" id="buyHelp">Tirá los tres dados. Después elegí una pieza y tocá una casilla de tus dos primeras filas. Tocá una pieza tuya para venderla. Para mover el rey, tocalo y tocá otra casilla de la primera fila.</p>
+    <div class="buyactions"><button class="btn secondary" id="btnBuyRandom">Al azar</button><button class="btn primary" id="btnBuyOk">Listo</button></div>
     <p id="buyRival"></p>
   </div>
 </div>
@@ -1051,12 +1058,60 @@ const Engine = (() => {
     ['K', 'Q', 'R', 'R', 'B', 'B', 'N', 'N'].sort().join() === o.slice().sort().join() &&
     o.indexOf('B') % 2 !== o.lastIndexOf('B') % 2 && o.indexOf('R') < o.indexOf('K') && o.indexOf('K') < o.lastIndexOf('R');
 
+  // Copia profunda de un estado, con el mismo resultado que JSON.parse(JSON.stringify(x)) (undefined en listas pasa a null y
+  // en objetos se omite), unas 6 veces más rápida (optimización de la v9.1: cada jugada copia el estado entero).
+  // Copia de un estado para la jugada siguiente (v9.1): el registro solo crece y sus entradas no se modifican nunca, así que
+  // las listas se copian sin duplicar cada entrada; lo demás se copia entero. Mismo resultado que copy(), en tiempo casi fijo.
+  const LOG_KEYS = { log: 1, logBy: 1, logMv: 1, fens: 1, sans: 1, ucis: 1 };
+  function copyState(s) {
+    const o = {};
+    for (const k in s) {
+      if (!Object.prototype.hasOwnProperty.call(s, k)) continue;
+      const v = s[k];
+      if (v === undefined || typeof v === 'function') continue;
+      if (LOG_KEYS[k] === 1 && Array.isArray(v)) o[k] = v.slice(); // entradas: texto, número u objeto chico que no se modifica
+      else if (k === 'reps' && v && typeof v === 'object' && !Array.isArray(v)) o[k] = Object.assign({}, v);
+      else o[k] = (v === null || typeof v !== 'object') ? (typeof v === 'number' ? (isFinite(v) ? v + 0 : null) : v) : copy(v);
+    }
+    return o;
+  }
+  function copy(x) {
+    if (Array.isArray(x)) {
+      const n = x.length, a = new Array(n);
+      for (let i = 0; i < n; i++) { const v = x[i]; a[i] = v === undefined || typeof v === 'function' ? null : (v === null || typeof v !== 'object') ? (typeof v === 'number' ? (isFinite(v) ? v + 0 : null) : v) : copy(v); }
+      return a;
+    }
+    const o = {};
+    for (const k in x) {
+      if (!Object.prototype.hasOwnProperty.call(x, k)) continue;
+      const v = x[k];
+      if (v === undefined || typeof v === 'function') continue;
+      o[k] = (v === null || typeof v !== 'object') ? (typeof v === 'number' ? (isFinite(v) ? v + 0 : null) : v) : copy(v);
+    }
+    return o;
+  }
+  // Tablero en texto, una letra por casilla (v9.1: los mensajes en línea mandan esto en vez de la lista de piezas).
+  // Letra = jugador × 12 + tipo × 2 + movida; "." = vacía.
+  const PACK = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuv', PTYPES = 'KQRBNP';
+  const packBoard = b => b.map(x => x ? PACK[x.p * 12 + PTYPES.indexOf(x.t) * 2 + (x.m ? 1 : 0)] : '.').join('');
+  function unpackBoard(str) {
+    if (typeof str !== 'string') return null;
+    const out = new Array(str.length);
+    for (let i = 0; i < str.length; i++) { const ch = str[i]; if (ch === '.') { out[i] = null; continue; } const k = PACK.indexOf(ch); if (k < 0) return null;
+      out[i] = { p: Math.floor(k / 12), t: PTYPES[Math.floor((k % 12) / 2)], m: k % 2 === 1 }; }
+    return out;
+  }
   // ----- Dice Chess (Jere, 31/12) -----
-  // Cada uno arranca solo con el rey, hace 2 tiradas de 2 dados y con la suma compra piezas (dama 9, torre 5, alfil 3,
+  // Cada uno arranca solo con el rey, hace 3 tiradas de un dado (Jere, 1/1: "que sean 3 tiradas de un dado en lugar de dos de
+  // dos"; antes, 2 de 2) y con la suma compra piezas (dama 9, torre 5, alfil 3,
   // caballo 3, peón 1; sin tope por tipo; lo que sobra se pierde) que coloca en sus dos primeras filas, peones incluidos en la
   // primera. Formación = 16 casillas vistas desde el propio lado: 0-7 primera fila de a a h, 8-15 segunda. El rey va en la primera.
-  const DICE_COST = { Q: 9, R: 5, B: 3, N: 3, P: 1 }, DICE_BUY_MS = 40000;
-  const diceRoll = rand => { const d = () => 1 + Math.floor((rand || Math.random)() * 6); return [[d(), d()], [d(), d()]]; };
+  // Las tiradas son a mano, con un botón (Jere: "que las tiradas sean manuales, con botón y animación"). Los dados salen al
+  // empezar la compra (en línea, en el servidor), pero cada uno se muestra recién al tirarlo. Tiempos (Jere, 1/1): "10
+  // segundos para tirar cada dado (roll automático si no se clickea) y luego 40 segundos para ordenar el material": cada
+  // jugador tiene sus propios plazos. Si se acaba el tiempo sin ninguna pieza puesta, la formación sale al azar.
+  const DICE_COST = { Q: 9, R: 5, B: 3, N: 3, P: 1 }, DICE_BUY_MS = 40000, DICE_N = 3, DICE_ROLL_MS = 10000;
+  const diceRoll = rand => { const d = () => 1 + Math.floor((rand || Math.random)() * 6); return Array.from({ length: DICE_N }, d); };
   const diceSum = roll => roll.flat().reduce((a, b) => a + b, 0);
   const formCost = f => f.reduce((a, t) => a + (DICE_COST[t] || 0), 0);
   function validForm(f, budget) {
@@ -1067,26 +1122,65 @@ const Engine = (() => {
   const diceForm = () => { const f = new Array(16).fill(null); f[4] = 'K'; return f; }; // de entrada, solo el rey en e1
   // Fase de compra: dados de cada lugar, formación (empieza con el rey solo) y quién ya dio el "listo".
   function diceBuy(seats, rand, now) {
-    const b = { until: (now || Date.now()) + DICE_BUY_MS, seats: seats.slice(), roll: {}, form: {}, ok: {} };
-    for (const q of seats) { b.roll[q] = diceRoll(rand); b.form[q] = diceForm(); b.ok[q] = false; }
+    const t = now || Date.now();
+    // next[q]: hasta cuándo puede tirar el próximo dado; until[q]: fin de su compra (se fija al tirar el último dado)
+    const b = { seats: seats.slice(), roll: {}, shown: {}, next: {}, until: {}, form: {}, ok: {} };
+    for (const q of seats) { b.roll[q] = diceRoll(rand); b.shown[q] = 0; b.next[q] = t + DICE_ROLL_MS; b.until[q] = null; b.form[q] = diceForm(); b.ok[q] = false; }
     return b;
+  }
+  const diceShown = (b, q) => b.roll[q].slice(0, b.shown[q] ?? DICE_N); // los dados ya tirados
+  function diceStep(b, q, at) { // un dado más, tirado en el momento "at"
+    b.shown[q]++;
+    if (b.shown[q] < DICE_N) b.next[q] = at + DICE_ROLL_MS; else { b.next[q] = null; b.until[q] = at + DICE_BUY_MS; }
+  }
+  // Tirar el próximo dado de q (all: todos los que faltan).
+  function diceReveal(b, q, all, now) {
+    if (!b || !b.seats.includes(q) || b.ok[q] || b.shown[q] >= DICE_N) return false;
+    const t = now || Date.now();
+    do diceStep(b, q, t); while (all && b.shown[q] < DICE_N);
+    return true;
+  }
+  // Los dados que no se tiraron a tiempo se tiran solos (cada uno en el momento en que vencía su plazo).
+  function diceAutoRoll(b, now) {
+    const t = now || Date.now();
+    for (const q of b.seats) while (b.shown[q] < DICE_N && b.next[q] !== null && t >= b.next[q]) diceStep(b, q, b.next[q]);
+  }
+  // Formación al azar (botón "Al azar" o tiempo vencido sin piezas): rey en la primera fila y piezas que alcancen en casillas
+  // libres, hasta quedarse sin puntos o sin lugar (puede sobrar; Jere: "No asegura que se consuma todo el material").
+  function diceRandom(budget, rand) {
+    const r = rand || Math.random, f = new Array(16).fill(null);
+    f[Math.floor(r() * 8)] = 'K';
+    let left = budget;
+    for (;;) {
+      const can = Object.keys(DICE_COST).filter(t => DICE_COST[t] <= left), free = f.map((t, j) => t ? -1 : j).filter(j => j >= 0);
+      if (!can.length || !free.length) break;
+      const t = can[Math.floor(r() * can.length)];
+      f[free[Math.floor(r() * free.length)]] = t; left -= DICE_COST[t];
+    }
+    return f;
   }
   // Un lugar actualiza su formación (y opcionalmente da el listo). Devuelve false si no vale (y no cambia nada).
   function diceSetForm(b, q, f, ok) {
-    if (!b || !b.seats.includes(q) || b.ok[q] || !validForm(f, diceSum(b.roll[q]))) return false;
+    if (!b || !b.seats.includes(q) || b.ok[q] || !validForm(f, diceSum(diceShown(b, q)))) return false;
     b.form[q] = f.slice(); if (ok) b.ok[q] = true; return true;
   }
   // Lo que ve cada dispositivo de la compra: sus dados y su formación (los del rival quedan ocultos) y si el rival ya está listo.
   // mine = lugares de ese dispositivo; si tiene los dos, arma primero uno y después el otro.
   function diceSnap(b, mine, now) {
     const own = b.seats.filter(q => mine.includes(q)), seat = own.find(q => !b.ok[q]) ?? (own.length ? own[0] : -1);
-    return { seat, roll: seat >= 0 ? b.roll[seat] : null, form: seat >= 0 ? b.form[seat].slice() : null, ok: seat >= 0 ? b.ok[seat] : false,
-             rivalOk: b.seats.filter(q => !mine.includes(q)).every(q => b.ok[q]), left: Math.max(0, b.until - (now || Date.now())) };
+    const t = now || Date.now();
+    return { seat, roll: seat >= 0 ? diceShown(b, seat) : null, form: seat >= 0 ? b.form[seat].slice() : null, ok: seat >= 0 ? b.ok[seat] : false,
+             rivalOk: b.seats.filter(q => !mine.includes(q)).every(q => b.ok[q]),
+             left: seat >= 0 && b.until[seat] !== null ? Math.max(0, b.until[seat] - t) : null, rollLeft: seat >= 0 && b.next[seat] !== null ? Math.max(0, b.next[seat] - t) : null };
   }
-  const diceDone = (b, now) => b.seats.every(q => b.ok[q]) || (now || Date.now()) >= b.until;
+  const diceDone = (b, now) => { const t = now || Date.now(); diceAutoRoll(b, t); return b.seats.every(q => b.ok[q] || (b.until[q] !== null && t >= b.until[q])); };
   // Fin de la compra: juega con blancas quien gastó menos (Jere: "juegue con blancas quién tiene menos material"); si gastaron
   // lo mismo, al azar (por defecto). Devuelve { white, black, forms, info } con los lugares de cada color.
   function diceFinish(b, rand) {
+    for (const q of b.seats) {
+      b.shown[q] = DICE_N; // al terminar se muestran todos (y cuentan en la información de la partida)
+      if (!b.ok[q] && b.form[q].filter(Boolean).length === 1) b.form[q] = diceRandom(diceSum(b.roll[q]), rand); // no puso nada: al azar
+    }
     const [a, c] = b.seats, ca = formCost(b.form[a]), cc = formCost(b.form[c]);
     const aWhite = ca < cc || (ca === cc && (rand || Math.random)() < 0.5);
     const w = aWhite ? a : c, k = aWhite ? c : a;
@@ -1161,7 +1255,7 @@ const Engine = (() => {
                      passLimit: Number.isInteger(opts.passLimit) && opts.passLimit >= 0 ? opts.passLimit : 3, c960,
                      rules: opts.rules === 'classic' ? 'classic' : 'polychess' },
              setup,
-             passesUsed: [0, 0, 0, 0], passStreak: 0 };
+             passesUsed: [0, 0, 0, 0], passStreak: 0, acted: [false, false, false, false] };
     if (st.opts.rules === 'classic') st.opts.allowPass = false; // los pases son una regla de Polychess
     if (dice) { st.opts.dice = true; st.setup = null; st.dmoved = [false, false, false, false];
       if (dice.info) { st.dice = JSON.parse(JSON.stringify(dice.info));
@@ -1615,12 +1709,13 @@ const Engine = (() => {
   function passTurn(prev) {
     const p = prev.turn;
     if (!canPass(prev, p)) return null;
-    const state = JSON.parse(JSON.stringify(prev));
+    const state = copyState(prev);
     state.passesUsed = state.passesUsed || [0, 0, 0, 0];
     state.passesUsed[p]++;
     state.drawOffer = null;
     state.justPassed = state.justPassed || [false, false, false, false];
     state.justPassed[p] = true;
+    if (state.acted) state.acted[p] = true;
     addLog(state, `${nm(state, p)} pasa el turno.`, -1);
     state.passStreak = (state.passStreak || 0) + 1;
     state.halfmove = (state.halfmove || 0) + 1; // un pase cuenta como turno sin captura ni peón
@@ -1651,7 +1746,7 @@ const Engine = (() => {
   // Lo que puede ver un equipo: tablero tapado, registro y última jugada filtrados, sin estadísticas hasta el final.
   function fogView(state, team) {
     if (!state.opts || !state.opts.fog || isOver(state)) return state;
-    const v = JSON.parse(JSON.stringify(state));
+    const v = copy(state);
     const vis = team === 0 || team === 1 ? visibleSquares(state, team) : new Array(G.size).fill(0);
     v.board = v.board.map((x, i) => vis[i] ? x : null);
     v.vis = vis.join('');
@@ -1676,10 +1771,11 @@ const Engine = (() => {
   function applyMove(prev, mv, promoType) {
     const rec = analyzable(prev) ? { uci: toUci(prev, mv, promoType), san: sanOf(prev, mv, promoType) } : null;
     use(prev);
-    const state = JSON.parse(JSON.stringify(prev));
+    const state = copyState(prev);
     const b = state.board, pc = b[id(mv.fr, mv.fc)], p = pc.p;
     const who = state.shared ? state.turn : p; // en Dobles mueve quien tiene el turno, aunque la pieza sea del compañero
     if (state.dmoved) state.dmoved[who] = true; // Dice Chess: ya hizo su primera jugada
+    if (state.acted) state.acted[who] = true; // ya jugó alguna vez (regla de los 30 s en línea)
     let captured = mv.castle ? null : b[id(mv.tr, mv.tc)];
     if (mv.castle) {
       const rook = b[id(mv.castle.fr, mv.castle.fc)], kt = mv.kto || [mv.tr, mv.tc];
@@ -1753,7 +1849,7 @@ const Engine = (() => {
   // en 2 contra 2 pierde su duelo. Se puede rendir en cualquier momento, también fuera de su turno.
   function resign(prev, p) {
     if (isOver(prev) || !prev.alive[p]) return null;
-    const state = JSON.parse(JSON.stringify(prev));
+    const state = copyState(prev);
     state.drawOffer = null;
     addLog(state, `${nm(state, p)} se rinde.`, -1);
     if (state.teams) teamOut(state, p, 'abandono');
@@ -1778,7 +1874,7 @@ const Engine = (() => {
   }
   function flag(prev, p) {
     if (isOver(prev) || !prev.alive[p] || !prev.clock) return null;
-    const state = JSON.parse(JSON.stringify(prev));
+    const state = copyState(prev);
     state.clock.left[p] = 0; state.drawOffer = null; state.undoReq = null;
     addLog(state, `${nm(state, p)} se queda sin tiempo.`, -1);
     const others = (state.players || [0, 1, 2, 3]).filter(q => q !== p && state.alive[q]);
@@ -1790,12 +1886,26 @@ const Engine = (() => {
     return state;
   }
 
+  // En línea (Jere, 1/1): "Si jugando online alguien no mueve luego de 30 segundos de comenzada la partida, pierde
+  // automáticamente". Cuentan desde que le toca por primera vez; pierde como si se quedara sin tiempo (en 2 contra 2 y de a
+  // 3 o 4 cae su rey y la partida sigue). Lo hace cumplir el servidor (o quien creó la sala); acá solo el cambio de estado.
+  const FIRST_MOVE_MS = 30000;
+  function noShow(prev, p) {
+    if (isOver(prev) || !prev.alive[p] || !prev.acted || prev.acted[p] || prev.turn !== p) return null;
+    const state = copyState(prev);
+    state.drawOffer = null; state.undoReq = null;
+    if (state.teams) { addLog(state, `${nm(state, p)} no hizo su primera jugada en 30 segundos.`, -1); teamOut(state, p, 'sin jugar en 30 s'); }
+    else eliminate(state, p, 'sin jugar en 30 s'); // el registro dice "pierde (sin jugar en 30 s)" o "queda eliminado (…)"
+    if (!isOver(state) && (!state.alive[state.turn] || state.turn === p)) advanceTurn(state);
+    else if (!state.teams && [0, 1, 2, 3].filter(q => state.alive[q]).length <= 1) advanceTurn(state);
+    return state;
+  }
   // Tablas de común acuerdo: las ofrece un jugador en juego y tienen que aceptarlas todos los demás que siguen en juego
   // (en 2 contra 2, los otros tres). La oferta se cae con la próxima jugada o si alguien la rechaza.
   const drawNeeded = state => [0, 1, 2, 3].filter(q => state.alive[q] && (!state.drawOffer || q !== state.drawOffer.by));
   function offerDraw(prev, p) {
     if (isOver(prev) || !prev.alive[p] || prev.drawOffer) return null;
-    const state = JSON.parse(JSON.stringify(prev));
+    const state = copyState(prev);
     state.drawOffer = { by: p, yes: [] };
     addLog(state, `${nm(state, p)} ofrece tablas.`, -1);
     return state;
@@ -1803,7 +1913,7 @@ const Engine = (() => {
   function answerDraw(prev, p, yes) {
     const o = prev.drawOffer;
     if (isOver(prev) || !o || !drawNeeded(prev).includes(p) || o.yes.includes(p)) return null;
-    const state = JSON.parse(JSON.stringify(prev));
+    const state = copyState(prev);
     if (!yes) { state.drawOffer = null; addLog(state, `${nm(state, p)} rechaza las tablas.`, -1); return state; }
     state.drawOffer.yes.push(p);
     if (drawNeeded(state).every(q => state.drawOffer.yes.includes(q))) { state.drawOffer = null; drawGame(state, 'acuerdo entre los jugadores'); }
@@ -1819,7 +1929,7 @@ const Engine = (() => {
   const undoLive = (state, now) => !!(state.undoReq && now < state.undoReq.exp);
   function requestUndo(prev, p, now) {
     if (isOver(prev) || !prev.alive[p] || undoLive(prev, now)) return null;
-    const state = JSON.parse(JSON.stringify(prev));
+    const state = copyState(prev);
     state.undoReq = { by: p, yes: [], exp: now + UNDO_MS };
     addLog(state, `${nm(state, p)} pide deshacer su última jugada.`, -1);
     return state;
@@ -1828,7 +1938,7 @@ const Engine = (() => {
   function answerUndo(prev, p, yes, now) {
     const o = prev.undoReq;
     if (isOver(prev) || !o || !undoNeeded(prev).includes(p) || o.yes.includes(p)) return null;
-    const state = JSON.parse(JSON.stringify(prev));
+    const state = copyState(prev);
     if (!undoLive(prev, now)) { state.undoReq = null; return { state, accepted: false }; }
     if (!yes) { state.undoReq = null; addLog(state, `${nm(state, p)} rechaza deshacer.`, -1); return { state, accepted: false }; }
     state.undoReq.yes.push(p);
@@ -2076,12 +2186,14 @@ const Engine = (() => {
   // Cada función pública toma la geometría del estado o tablero que recibe como primer argumento.
   const pub = { nm, fogView, visibleSquares, passTurn, canPass, passLeft, standings, isOver, canMove, teamOf, partner,
     legalMoves, allLegal, applyMove, inCheck, kingPos, isAttacked, advanceTurn, toFen, toUci, fromUci, sanOf, sfFen,
-    resign, offerDraw, answerDraw, drawNeeded, requestUndo, answerUndo, undoNeeded, undoLive, chargeClock, flag };
+    resign, offerDraw, answerDraw, drawNeeded, requestUndo, answerUndo, undoNeeded, undoLive, chargeClock, flag, noShow };
   const wrapped = {};
   for (const [k, f] of Object.entries(pub)) wrapped[k] = function (a, ...rest) { if (a && (Array.isArray(a) || a.board)) use(a); return f(a, ...rest); };
   return { ...wrapped, tri: { step: triStep, next: triNext, shape: triShape }, circ: { shape: circShape, layout: n => ({ ...LAYOUTS['circ' + n], valid: undefined, home: undefined, progress: undefined, rankIdx: undefined, homeZone: undefined }) }, fenBoard, analyzable, sqName, coordOf, sqLabel, ANALYSIS, setup960, valid960, N: 14, PLAYERS, ORDER, NAMES, PROMO_PROGRESS, KING_CAPTURE, VALUE, TEAM_OF, partner, newGame, geo,
-           LAYOUTS: Object.keys(LAYOUTS),
-           dice: { COST: DICE_COST, BUY_MS: DICE_BUY_MS, roll: diceRoll, sum: diceSum, cost: formCost, valid: validForm, form: diceForm,
+           LAYOUTS: Object.keys(LAYOUTS), packBoard, unpackBoard, FIRST_MOVE_MS,
+           // v9.1: lo que no cambia durante una partida (en los mensajes por partes se manda solo al principio)
+           STATIC: ['layout', 'players', 'names', 'opts', 'setup', 'styles', 'colors', 'teams', 'variant', 'teamRule', 'shared'],
+           dice: { COST: DICE_COST, BUY_MS: DICE_BUY_MS, N: DICE_N, ROLL_MS: DICE_ROLL_MS, reveal: diceReveal, autoRoll: diceAutoRoll, shown: diceShown, random: diceRandom, roll: diceRoll, sum: diceSum, cost: formCost, valid: validForm, form: diceForm,
                    buy: diceBuy, setForm: diceSetForm, done: diceDone, snap: diceSnap, finish: diceFinish, auto: diceAuto },
            // compatibilidad: valid, id y homeZone del tablero en cruz
            valid: LAYOUTS.cross.valid, id: (r, c) => r * 14 + c, homeZone: LAYOUTS.cross.homeZone };
@@ -2456,7 +2568,7 @@ const Engine = (() => {
     if (layout === 'codo') return `${n(0)} y ${n(3)} abajo contra ${n(2)} y ${n(1)} arriba, en un tablero de 16×14. Cada uno tiene a su rival enfrente y a su compañero al lado. Turnos: ${n(0)}, ${n(1)}, ${n(2)} y ${n(3)} (uno de abajo, los dos de arriba y el otro de abajo). Cualquier pieza puede capturar a cualquiera de los dos rivales; al compañero no.`;
     return `${n(0)} y ${n(3)} contra ${n(1)} y ${n(2)}. Cada uno tiene a su rival enfrente y a su compañero al costado, y cada equipo tiene a uno que abre su duelo y a otro que responde. No se captura al compañero; al rival del otro duelo sí.`;
   }
-  const DICE_TEXT = 'Cada uno arranca solo con el rey y compra su ejército con dos tiradas de dos dados: dama 9, torre 5, alfil y caballo 3, peón 1 (lo que sobra se pierde). Lo ubica en sus dos primeras filas, con el rey en la primera. La compra dura 40 s y nadie ve las dos filas del otro hasta que empieza la partida; juega con blancas quien gastó menos. Sin enroque; los peones pueden avanzar dos casillas en su primera jugada desde cualquier fila, y en la primera jugada de cada uno no se puede capturar ni dar jaque al rey.';
+  const DICE_TEXT = 'Cada uno arranca solo con el rey, tira tres veces un dado (10 s por tirada; si no tira, se tira solo) y con la suma compra su ejército: dama 9, torre 5, alfil y caballo 3, peón 1 (lo que sobra se pierde). Lo ubica en sus dos primeras filas, con el rey en la primera, en 40 s; si no pone nada, se arma al azar, y hay un botón para armarlo al azar. Nadie ve las dos filas del otro hasta que empieza la partida; juega con blancas quien gastó menos. Sin enroque; los peones pueden avanzar dos casillas en su primera jugada desde cualquier fila, y en la primera jugada de cada uno no se puede capturar ni dar jaque al rey.';
   const c960Text = c => c === 'same' ? ' Posición 960, el mismo sorteo para los cuatro.' : c === 'mixed' ? ' Posición 960, un sorteo distinto para cada jugador.' : '';
   function variantSummary(v, rule, colors, fog, c960, layout) {
     if (layout === 'duo' && c960 === 'dice') return '<b>1 contra 1 · Dice Chess.</b> ' + DICE_TEXT;
@@ -3066,8 +3178,13 @@ const Engine = (() => {
     if (!buy) return;
     const b = buy, left = buyLeft(), st = b.style || 'clasico';
     $('buyTitle').textContent = b.title || 'Compra';
-    $('buyDice').innerHTML = b.roll.map(r => r.map(n => `<span class="die">${n}</span>`).join('')).join(' + ') + ` = <b>${DC.sum(b.roll)}</b> puntos`;
-    $('buyPts').innerHTML = `Te quedan <b>${left}</b>`;
+    const rolled = b.roll.length, all = rolled >= DC.N;
+    $('buyDice').innerHTML = Array.from({ length: DC.N }, (_, i) => b.anim === i ? `<span class="die spin">${1 + Math.floor(Math.random() * 6)}</span>`
+      : i < rolled ? `<span class="die">${b.roll[i]}</span>` : '<span class="die wait">?</span>').join(' + ') + ` = <b>${DC.sum(b.roll)}</b> puntos`;
+    $('buyPts').innerHTML = all ? `Te quedan <b>${left}</b>` : '';
+    $('buyRollRow').classList.toggle('hidden', all || !!b.ok);
+    $('btnRoll').textContent = `Tirar el dado (${Math.min(rolled + 1, DC.N)} de ${DC.N})`;
+    $('btnRoll').disabled = b.anim !== null && b.anim !== undefined;
     // la niebla tapa solo las dos filas del rival (Jere, 31/12: "Que la niebla solo afecte las dos filas de cada jugador")
     let h = `<div class="buyfog">Niebla: el ejército del rival se ve cuando empieza la partida</div>`;
     for (let rank = 5; rank >= 2; rank--) for (let f = 0; f < 8; f++) h += `<div class="sq mid ${(rank + f) % 2 === 0 ? 'dark' : 'light'}"></div>`;
@@ -3077,15 +3194,39 @@ const Engine = (() => {
       h += `<div class="sq ${cls}${can ? ' can' : ''}${t === 'K' && b.sel === 'K' ? ' ksel' : ''}" data-j="${j}" aria-label="${FILES_TXT[f]}${rank + 1}">${t ? pieceHTML(0, t, false, 0, st) : ''}</div>`;
     }
     $('buyBoard').innerHTML = h;
-    $('buyPal').innerHTML = ['Q', 'R', 'B', 'N', 'P'].map(t => `<button data-t="${t}" class="${b.sel === t ? 'on' : ''}" ${b.ok || left < DC.COST[t] ? 'disabled' : ''} ` +
+    $('buyPal').innerHTML = ['Q', 'R', 'B', 'N', 'P'].map(t => `<button data-t="${t}" class="${b.sel === t ? 'on' : ''}" ${b.ok || !all || left < DC.COST[t] ? 'disabled' : ''} ` +
       `aria-label="${BUY_NAMES[t]}, ${DC.COST[t]} ${DC.COST[t] === 1 ? 'punto' : 'puntos'}"><span class="sq">${pieceHTML(0, t, false, 0, st)}</span>${DC.COST[t]}</button>`).join('');
     $('btnBuyOk').disabled = !!b.ok;
+    $('btnBuyRandom').disabled = !!b.ok || !all;
     $('btnBuyOk').textContent = b.ok ? 'Listo · esperando que empiece' : 'Listo';
     $('buyRival').textContent = b.rivalText ? b.rivalText() : '';
     $('buyBoard').querySelectorAll('[data-j]').forEach(el => el.onclick = () => buyClick(+el.dataset.j));
+    buyRollHint();
     $('buyPal').querySelectorAll('[data-t]').forEach(el => el.onclick = () => { if (!buy || buy.ok) return; buy.sel = buy.sel === el.dataset.t ? null : el.dataset.t; renderBuy(); });
   }
   const FILES_TXT = 'abcdefgh';
+  function buyRollHint() {
+    const b = buy; if (!b || b.roll.length >= DC.N) return;
+    $('buyRollHint').textContent = `Si no lo tirás, se tira solo en ${Math.max(0, Math.ceil(((b.rollUntil || 0) - Date.now()) / 1000))} s`;
+  }
+  // Tirar un dado: se ve girar un momento y después queda el número (el número ya salió: en línea lo dice el servidor).
+  const DIE_ANIM_MS = 650;
+  function buyRoll(all) {
+    const b = buy; if (!b || b.ok || b.roll.length >= DC.N || (b.anim !== null && b.anim !== undefined)) return;
+    b.anim = b.roll.length; b.animT = Date.now(); b.pending = null;
+    if (b.local) { const lb = b.local.b, q = b.local.q; DC.reveal(lb, q, all, Date.now()); b.pending = DC.shown(lb, q); b.rollUntil = lb.next[q]; b.until = lb.until[q]; }
+    else netBuySend('buyRoll', null, all);
+    renderBuy();
+    clearInterval(b.animI);
+    b.animI = setInterval(() => {
+      if (buy !== b) { clearInterval(b.animI); return; }
+      const el = document.querySelector('#buyDice .die.spin'); if (el) el.textContent = 1 + Math.floor(Math.random() * 6);
+      if (Date.now() - b.animT >= (all ? 250 : DIE_ANIM_MS) && b.pending && b.pending.length > b.anim) {
+        clearInterval(b.animI); b.roll = b.pending.slice(); b.pending = null; b.anim = null; renderBuy();
+      } else if (Date.now() - b.animT > 5000) { clearInterval(b.animI); b.anim = null; renderBuy(); } // sin respuesta: se puede volver a tirar
+    }, 70);
+  }
+  $('btnRoll').onclick = () => buyRoll(false);
   // Tocar una casilla: con una pieza elegida, la compra ahí (si había otra, la vende antes); sin pieza elegida, vende la
   // que haya. El rey no se vende: se lo toca y se toca otra casilla libre de la primera fila.
   function buyClick(j) {
@@ -3103,14 +3244,30 @@ const Engine = (() => {
     b.form = f; renderBuy();
     if (b.send) { clearTimeout(buySendT); buySendT = setTimeout(() => { if (buy === b && !b.ok) b.send('form', b.form); }, 250); }
   }
+  // Al azar (Jere, 1/1): reemplaza la formación entera por una al azar con los puntos de los dados
+  $('btnBuyRandom').onclick = () => {
+    const b = buy; if (!b || b.ok || b.roll.length < DC.N) return;
+    b.form = DC.random(DC.sum(b.roll)); b.sel = null; renderBuy();
+    if (b.send) b.send('form', b.form);
+  };
   $('btnBuyOk').onclick = () => {
     const b = buy; if (!b || b.ok) return;
     b.ok = true; clearTimeout(buySendT); renderBuy();
     if (b.send) b.send('ok', b.form);
     if (b.onOk) b.onOk();
   };
+  // Tiempos (Jere, 1/1): 10 s para cada dado (si no se toca, se tira solo) y después 40 s para ordenar el material.
   function buyTimer() {
     const b = buy; if (!b) return;
+    const anim = b.anim !== null && b.anim !== undefined;
+    if (b.roll.length < DC.N || b.until === null || b.until === undefined) { // tirando los dados
+      const left = Math.max(0, (b.rollUntil || 0) - Date.now());
+      $('buyTime').innerHTML = `<b>${Math.ceil(left / 1000)}</b> s`;
+      $('buyBar').style.width = (100 * left / DC.ROLL_MS) + '%';
+      buyRollHint();
+      if (left <= 0 && !anim && b.autoAt !== b.roll.length) { b.autoAt = b.roll.length; buyRoll(false); }
+      return;
+    }
     const left = Math.max(0, b.until - Date.now());
     $('buyTime').innerHTML = `<b>${Math.ceil(left / 1000)}</b> s`;
     $('buyBar').style.width = (100 * left / DC.BUY_MS) + '%';
@@ -3126,11 +3283,13 @@ const Engine = (() => {
     const v = variantOpts(), cols = seatColors('duo', colorSel), styles = seatColors('duo', styleSel), b = DC.buy([0, 2]);
     const human = (q, title, next) => {
       let done = false;
-      const end = () => { if (done) return; done = true; DC.setForm(b, q, buy ? buy.form : b.form[q], true); next(); };
-      openBuy({ q, roll: b.roll[q], form: b.form[q].slice(), ok: false, until: Date.now() + DC.BUY_MS, title, style: styles[q], onOk: end, onEnd: end });
+      const end = ok => { if (done) return; done = true; DC.setForm(b, q, buy ? buy.form : b.form[q], ok); next(); }; // sin el listo y sin piezas: al azar
+      b.shown[q] = 0; b.next[q] = Date.now() + DC.ROLL_MS; b.until[q] = null; // los plazos de cada uno arrancan cuando le toca
+      openBuy({ q, local: { b, q }, roll: [], form: b.form[q].slice(), ok: false, until: null, rollUntil: b.next[q],
+        title, style: styles[q], onOk: () => end(true), onEnd: () => end(false) });
     };
     const finish = () => { closeBuy(); finishDiceLocal(v, b, cols, styles); };
-    if (v.bot) { b.form[2] = DC.auto(DC.sum(b.roll[2])); b.ok[2] = true; human(0, 'Tu ejército', finish); return; }
+    if (v.bot) { b.shown[2] = DC.N; b.until[2] = 0; b.form[2] = DC.auto(DC.sum(b.roll[2])); b.ok[2] = true; human(0, 'Tu ejército', finish); return; } // Stockfish tira solo
     curtain('Jugador 1 arma su ejército', 'Jugador 2 no mira la pantalla hasta que le toque.', () => human(0, 'Jugador 1 · tu ejército', () => {
       closeBuy(); curtain('Jugador 2 arma su ejército', 'Jugador 1 no mira la pantalla hasta que le toque.', () => human(2, 'Jugador 2 · tu ejército', finish));
     }));
@@ -3155,22 +3314,25 @@ const Engine = (() => {
   }
   // En línea: el servidor (o quien creó la sala, en la conexión directa) tira los dados y guarda las formaciones; cada
   // dispositivo ve solo lo suyo. sb = lo que le toca a este dispositivo (E.dice.snap).
-  const okRoll = r => Array.isArray(r) && r.length === 2 && r.every(x => Array.isArray(x) && x.length === 2 && x.every(n => Number.isInteger(n) && n >= 1 && n <= 6));
+  const okRoll = r => Array.isArray(r) && r.length <= 3 && r.every(n => Number.isInteger(n) && n >= 1 && n <= 6); // 3 tiradas de un dado (las ya tiradas)
   function netBuy(sb) {
     if (!sb || !Number.isInteger(sb.seat) || sb.seat < 0 || !okRoll(sb.roll)) { closeBuy(); renderLobby(); return; } // mira sin jugar
-    const until = Date.now() + Math.max(0, Math.min(DC.BUY_MS, +sb.left || 0)), seatSt = net.seats[sb.seat] && STYLES[net.seats[sb.seat].style] ? net.seats[sb.seat].style : 'clasico';
-    if (buy && buy.net && buy.q === sb.seat && JSON.stringify(buy.roll) === JSON.stringify(sb.roll)) {
-      buy.rivalOk = !!sb.rivalOk; if (sb.ok) buy.ok = true; buy.until = until; renderBuy(); return;
+    const until = sb.left === null || sb.left === undefined ? null : Date.now() + Math.max(0, Math.min(DC.BUY_MS, +sb.left || 0)), seatSt = net.seats[sb.seat] && STYLES[net.seats[sb.seat].style] ? net.seats[sb.seat].style : 'clasico';
+    const rollUntil = sb.rollLeft === null || sb.rollLeft === undefined ? null : Date.now() + Math.max(0, Math.min(DC.ROLL_MS, +sb.rollLeft || 0));
+    if (buy && buy.net && buy.q === sb.seat && JSON.stringify(buy.roll) === JSON.stringify(sb.roll.slice(0, buy.roll.length))) {
+      buy.rivalOk = !!sb.rivalOk; if (sb.ok) buy.ok = true; buy.until = until; buy.rollUntil = rollUntil;
+      if (sb.roll.length > buy.roll.length) { if (buy.anim !== null && buy.anim !== undefined) buy.pending = sb.roll.slice(); else buy.roll = sb.roll.slice(); }
+      if (buy.anim === null || buy.anim === undefined) renderBuy(); return;
     }
-    openBuy({ net: true, q: sb.seat, roll: sb.roll, form: DC.valid(sb.form) ? sb.form.slice() : DC.form(), ok: !!sb.ok, rivalOk: !!sb.rivalOk, until,
+    openBuy({ net: true, q: sb.seat, roll: sb.roll.slice(), rollUntil, form: DC.valid(sb.form) ? sb.form.slice() : DC.form(), ok: !!sb.ok, rivalOk: !!sb.rivalOk, until,
       title: 'Tu ejército', style: seatSt,
       rivalText: () => buy && buy.rivalOk ? 'Tu rival ya está listo.' : 'Tu rival está armando su ejército.',
       send: (k, f) => netBuySend(k === 'ok' ? 'buyOk' : 'buyForm', f),
       onEnd: () => netBuySend('buyEnd', buy ? buy.form : null) });
   }
-  function netBuySend(type, form) {
-    if (mode === 'host') hostOnBuy(myToken, type, form);
-    else sendTo(net.hostConn, { type, form: Array.isArray(form) ? form : null });
+  function netBuySend(type, form, all) {
+    if (mode === 'host') hostOnBuy(myToken, type, form, all);
+    else sendTo(net.hostConn, { type, form: Array.isArray(form) ? form : null, all: !!all });
   }
 
   function startLocal(saved) {
@@ -3377,6 +3539,18 @@ const Engine = (() => {
     return state;
   }
 
+  // Cambia el contenido de una casilla solo si cambió: volver a armar el HTML de todas las casillas en cada jugada era lo
+  // que más costaba al dibujar (optimización de la v9.1).
+  function setHTML(el, h) { if (el._h !== h) { el._h = h; el.innerHTML = h; } }
+  // Lista de filas (cada una, un elemento): solo se rehacen las que cambiaron (v9.1; en multijugador cambia la fila de quien
+  // jugó y la del próximo, no las cuatro)
+  function setRows(el, rows) {
+    const kids = el.children;
+    if (el._rows && el._rows.length === rows.length && kids.length === rows.length && el._h === undefined) {
+      for (let k = 0; k < rows.length; k++) if (el._rows[k] !== rows[k]) kids[k].outerHTML = rows[k];
+    } else { el.innerHTML = rows.join(''); el._h = undefined; }
+    el._rows = rows.slice();
+  }
   function render() {
     const state = viewOf();
     if (!state) return;
@@ -3403,21 +3577,30 @@ const Engine = (() => {
       if (GEO.layout === 'tri' || GEO.circ) { // la pieza va en el centro de la casilla; la franja de turno se marca con el color de fondo
         d.classList.toggle('turnrow', t0 >= 0 && GEO.isBackRank(t0, r, c));
         const k = GEO.circ ? d.dataset.k : null, sz = k ? `;--k:${k};width:calc(var(--cell)*${k});height:calc(var(--cell)*${k})` : '';
-        d.innerHTML = (d.dataset.co || '').replace(/data-p="([^"]*)"/g, (m, st) => `style="${st};transform:translate(-50%,-50%) rotate(${-angle}deg)"`) +
-          (x ? `<span class="tpc" style="left:${d.dataset.cx}%;top:${d.dataset.cy}%${sz}">${pieceHTML(x.p, x.t, state.alive[x.p], -angle)}</span>` : '');
+        setHTML(d, (d.dataset.co || '').replace(/data-p="([^"]*)"/g, (m, st) => `style="${st};transform:translate(-50%,-50%) rotate(${-angle}deg)"`) +
+          (x ? `<span class="tpc" style="left:${d.dataset.cx}%;top:${d.dataset.cy}%${sz}">${pieceHTML(x.p, x.t, state.alive[x.p], -angle)}</span>` : ''));
         continue;
       }
-      const edge = (t0 >= 0 && GEO.layout !== 'duo' && GEO.layout !== 'dobles' && GEO.isBackRank(t0, r, c)) // en 1 contra 1 el turno se ve en el panel
-        ? `<i class="edge e${EDGE_OF(GEO.fwd[t0])}" style="background:${colOf(t0).fill}"></i>` : '';
-      const co = coords.get(i);
-      d.innerHTML = edge + (co ? `<span class="co" style="transform:rotate(${-angle}deg)">${co.l ? `<b class="cl">${co.l}</b>` : ''}${co.b ? `<b class="cb">${co.b}</b>` : ''}</span>` : '') +
-        (x ? pieceHTML(x.p, x.t, state.alive[x.p], -angle) : '') + (x && x.t === 'K' && state.shared ? kingLabel(state, x.p, angle) : '');
+      // franja de turno: un elemento aparte, así al cambiar el turno no se rehacen las piezas de dos filas enteras (v9.1)
+      const edgeOn = t0 >= 0 && GEO.layout !== 'duo' && GEO.layout !== 'dobles' && GEO.isBackRank(t0, r, c); // en 1 contra 1 el turno se ve en el panel
+      const co = coords.get(i), hadH = d._h;
+      setHTML(d, (co ? `<span class="co" style="transform:rotate(${-angle}deg)">${co.l ? `<b class="cl">${co.l}</b>` : ''}${co.b ? `<b class="cb">${co.b}</b>` : ''}</span>` : '') +
+        (x ? pieceHTML(x.p, x.t, state.alive[x.p], -angle) : '') + (x && x.t === 'K' && state.shared ? kingLabel(state, x.p, angle) : ''));
+      let eg = d._h === hadH ? d._edge : null; // si se rehízo la casilla, la franja vieja ya no está
+      if (edgeOn) {
+        const cls = `edge e${EDGE_OF(GEO.fwd[t0])}`, bg = colOf(t0).fill;
+        if (!eg) { eg = document.createElement('i'); d.insertBefore(eg, d.firstChild); }
+        if (eg.className !== cls) eg.className = cls;
+        if (eg._bg !== bg) { eg._bg = bg; eg.style.background = bg; }
+      } else if (eg) { eg.remove(); eg = null; }
+      d._edge = eg;
     }
     const t = state.turn;
     const mine = online() && mySeats().includes(t);
-    $('turnWho').innerHTML = E.isOver(state)
+    setHTML($('turnWho'), E.isOver(state)
       ? (state.winner !== null ? dotHTML(state.winner, true) : '') + esc(resultText())
-      : `${dotHTML(t, true)}${esc(E.nm(state, t))}${mine ? ' · te toca' : ''}${botOf() && botOf().seat === t ? ' · pensando…' : ''}${checked[t] ? ' · rey atacado' : ''}`;
+      : `${dotHTML(t, true)}${esc(E.nm(state, t))}${mine ? ' · te toca' : ''}${botOf() && botOf().seat === t ? ' · pensando…' : ''}${checked[t] ? ' · rey atacado' : ''}` +
+        (idleLeft(state) !== null ? `<span id="idleNote"> · primera jugada: ${Math.max(0, Math.ceil(idleLeft(state) / 1000))} s</span>` : ''));
     // Turno (Jere, 29/12: "La marca del tablero alcanza para ver quién va"): sin cartel de turno. El cartel queda solo para
     // el resultado. De a 2, la lista de jugadores se ve solo en línea (nombres
     // y conexión); en los modos de 3 o 4, la lista marca con una barra de color a quien le toca.
@@ -3426,18 +3609,18 @@ const Engine = (() => {
     $('players').classList.toggle('hidden', two && !online() && !state.clock);
     $('players').classList.toggle('duo', two);
     const seatsShown = two && state.clock && Math.abs(((angle % 360) + 360) % 360 - 180) < 1 ? (state.players || [0, 2]).slice() : two && state.clock ? (state.players || [0, 2]).slice().reverse() : (state.players || [0, 1, 2, 3]);
-    $('players').innerHTML = seatsShown.map(q => { // de a 2 con reloj, como en lichess: arriba el rival, abajo quien está abajo en el tablero
+    setRows($('players'), seatsShown.map(q => { // de a 2 con reloj, como en lichess: arriba el rival, abajo quien está abajo en el tablero
       const seat = net.seats[q];
       const off = online() && seat && !seat.connected;
       const two = (state.players || [0, 1, 2, 3]).length === 2;
-      const outText = state.teams ? `Cayó (${state.out[q] || 'fuera'})` : two ? ({ abandono: 'Se rindió', tiempo: 'Sin tiempo' }[state.out[q]] || 'Perdió') : `Eliminado (${state.out[q]})`;
+      const outText = state.teams ? `Cayó (${state.out[q] || 'fuera'})` : two ? ({ abandono: 'Se rindió', tiempo: 'Sin tiempo', 'sin jugar en 30 s': 'No jugó en 30 s' }[state.out[q]] || 'Perdió') : `Eliminado (${state.out[q]})`;
       const lim = state.opts && state.opts.allowPass && state.opts.passLimit > 0 && state.alive[q] ? ` · pases: ${E.passLeft(state, q)}` : '';
       const st = esc((!state.alive[q] ? outText : off ? 'Desconectado' : checked[q] ? 'Rey atacado' : '') + lim);
       return `<div class="pl ${!two && q === t && state.alive[q] ? 'active' : ''} ${state.alive[q] ? '' : 'out'}" style="--pc:${colOf(q).fill}">
         ${dotHTML(q, state.alive[q])}
         <span class="name">${esc(E.nm(state, q))}${seatLabel(q)}${state.teams ? `<small class="team">eq. ${E.teamOf(state, q) + 1}</small>` : ''}</span>
         <span class="st ${checked[q] || off ? 'chk' : ''}">${st}</span>${state.clock ? `<span class="clk${q === t && !E.isOver(state) && state.clock.moved[q] ? ' run' : ''}" data-q="${q}">${fmtClock(clockLeft(state, q))}</span>` : ''}</div>`;
-    }).join('');
+    }));
     renderMoveList(state);
     renderOpening(state);
     if (state.moveNo !== marksMove) { marksMove = state.moveNo; marks = { arrows: new Map(), circles: new Map() }; } // al jugar se borran
@@ -3565,6 +3748,19 @@ const Engine = (() => {
     if (mode === 'local') { const next = E.flag(st, q); if (next) { history.push(st); setState(next); save(); } }
   }
   setInterval(tickClock, 100);
+  // Regla de los 30 s (en línea): quien no hizo su primera jugada 30 s después de que le tocó, pierde. Lo decide el servidor
+  // (o quien creó la sala); los invitados le avisan cuando ven que se cumplió, por si nadie más manda nada.
+  let idleSent = null;
+  function idleLeft(st) { return st && st.acted && !st.acted[st.turn] && !E.isOver(st) && online() ? E.FIRST_MOVE_MS - (Date.now() - clockT0) : null; }
+  function tickIdle() {
+    const st = state; if (!st || $('game').classList.contains('hidden') || mode === 'local') return;
+    const left = idleLeft(st); if (left === null) return;
+    const el = $('idleNote'); if (el) el.textContent = ` · primera jugada: ${Math.max(0, Math.ceil(left / 1000))} s`;
+    if (left > -300) return;
+    if (mode === 'guest') { const k = st.moveNo + ':' + st.turn; if (idleSent !== k) { idleSent = k; sendTo(net.hostConn, { type: 'idle' }); } return; }
+    if (mode === 'host') { const next = E.noShow(st, st.turn); if (next) { setState(next); hostBroadcast(); } }
+  }
+  setInterval(tickIdle, 250);
 
   // ----- Premove (Jere, 29/12: "Tampoco hay... opción de premove"), como en lichess: una jugada por adelantado, elegida fuera
   // de turno; se juega sola al llegar el turno si sigue siendo legal (si corona, a dama) y se cancela con clic derecho o con
@@ -3612,6 +3808,8 @@ const Engine = (() => {
     let svg = document.getElementById('annot');
     if (!svg) { svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); svg.id = 'annot'; boardEl.appendChild(svg); }
     else if (svg.parentNode !== boardEl) boardEl.appendChild(svg);
+    // sin marcas no hace falta medir el tablero: medirlo obligaba a diagramar la página en cada jugada (v9.1)
+    if (!marks.circles.size && !marks.arrows.size && !peerMarks.length) { if (svg.firstChild) svg.innerHTML = ''; return; }
     const W = boardEl.offsetWidth || 1, H = boardEl.offsetHeight || 1, k = 1000 / W;
     const any = cells.find(Boolean), cell = (any && any.offsetWidth ? Math.min(any.offsetWidth, any.offsetHeight || any.offsetWidth) : W / 8) * k;
     svg.setAttribute('viewBox', `0 0 1000 ${Math.round(1000 * H / W)}`);
@@ -3732,15 +3930,29 @@ const Engine = (() => {
   function renderMoveList(state) {
     const el = $('log'), { order, rows, pre, hasMoves } = moveRows(state);
     if (!hasMoves && !(state.logMv && state.logMv.length === state.log.length)) { // partida guardada con una versión anterior
-      el.className = 'log'; el.innerHTML = state.log.slice(-30).reverse().map(t => `<div>${esc(t)}</div>`).join(''); return;
+      el.className = 'log'; el._rows = null; el.innerHTML = state.log.slice(-30).reverse().map(t => `<div>${esc(t)}</div>`).join(''); return;
     }
     const n = order.length, multi = n > 2;
     el.className = 'log mlist' + (multi ? ' multi' : ''); el.style.setProperty('--cols', n);
     const ev = t => `<div class="ev">${esc(t)}</div>`;
-    el.innerHTML = (multi && rows.length ? `<div class="mrow mhead"><span class="mn"></span>${order.map(q => `<span class="mc">${dotHTML(q, state.alive[q])}</span>`).join('')}</div>` : '') +
-      pre.map(ev).join('') +
-      rows.map((r, j) => `<div class="mrow${j === rows.length - 1 ? ' lastrow' : ''}"><span class="mn">${r.n}.</span>${r.cells.map(c => `<span class="mc"${c && c.l !== c.s ? ` title="${esc(c.l)}"` : ''}>${c ? esc(c.s) : ''}</span>`).join('')}</div>` + r.after.map(ev).join('')).join('');
-    el.scrollTop = el.scrollHeight; el.scrollLeft = el.scrollWidth;
+    const head = (multi && rows.length ? `<div class="mrow mhead"><span class="mn"></span>${order.map(q => `<span class="mc">${dotHTML(q, state.alive[q])}</span>`).join('')}</div>` : '') +
+      pre.map(ev).join('');
+    const rowHTML = rows.map((r, j) => `<div class="mrow${j === rows.length - 1 ? ' lastrow' : ''}"><span class="mn">${r.n}.</span>${r.cells.map(c => `<span class="mc"${c && c.l !== c.s ? ` title="${esc(c.l)}"` : ''}>${c ? esc(c.s) : ''}</span>`).join('')}</div>` + r.after.map(ev).join(''));
+    // Solo se cambian las filas nuevas o distintas (la lista crece con la partida; rehacerla entera en cada jugada costaba
+    // cada vez más: optimización de la v9.1)
+    const nHead = (multi && rows.length ? 1 : 0) + pre.length;
+    if (el._head !== head || !el._rows || el.children.length !== nHead + el._rows.length) {
+      el.innerHTML = head + rowHTML.join(''); el._head = head; el._rows = rowHTML.slice();
+    } else {
+      const old = el._rows, kids = el.children;
+      for (let k = 0; k < Math.min(old.length, rowHTML.length); k++) if (old[k] !== rowHTML[k]) kids[nHead + k].outerHTML = rowHTML[k];
+      for (let k = old.length - 1; k >= rowHTML.length; k--) kids[nHead + k].remove();
+      if (rowHTML.length > old.length) el.insertAdjacentHTML('beforeend', rowHTML.slice(old.length).join(''));
+      el._rows = rowHTML.slice();
+    }
+    // bajar la lista al final en el próximo cuadro: leer scrollHeight acá obligaba al navegador a diagramar la página a mitad
+    // del dibujo (y otra vez después); en el cuadro, la diagramación ya es la que usa para pintar (v9.1)
+    if (!el._sp) { el._sp = true; (window.requestAnimationFrame || setTimeout)(() => { el._sp = false; el.scrollTop = el.scrollHeight; el.scrollLeft = el.scrollWidth; }); }
   }
 
   // Nombre de la apertura (Jere, 29/12: "que etiquete la apertura como en otras plataformas, en el modo clásico"): solo en
@@ -3889,7 +4101,7 @@ const Engine = (() => {
       // reconexión automática con espera creciente (1, 2, 4, 8, 15 s)
       net.hostLost = true; if (state) render(); else renderLobby();
       const wait = [1000, 2000, 4000, 8000, 15000][Math.min(net.wsTries = (net.wsTries || 0) + 1, 5) - 1];
-      net.wsRetry = setTimeout(() => serverConnect(code, { type: 'hello', token: myToken, name: prefs.name || 'Jugador' }, onFail), wait);
+      net.wsRetry = setTimeout(() => serverConnect(code, { type: 'hello', token: myToken, name: prefs.name || 'Jugador', tail: true }, onFail), wait);
     };
   }
   function serverCreate() {
@@ -3899,7 +4111,7 @@ const Engine = (() => {
     rotateOpt = $('optRotate').checked;
     let tries = 0;
     const attempt = () => {
-      serverConnect(randCode(), { type: 'create', token: myToken, name: prefs.name, colors: seatColors(variantOpts().layout, colorSel),
+      serverConnect(randCode(), { type: 'create', tail: true, token: myToken, name: prefs.name, colors: seatColors(variantOpts().layout, colorSel),
         names: seatColors(variantOpts().layout, colorSel).map(k => PALETTE[k].name), opts: variantOpts() }, why => {
         if (why === 'exists' && ++tries < 5) { attempt(); return; }
         serverClose();
@@ -3911,7 +4123,7 @@ const Engine = (() => {
   function serverJoin(code, reconnect) {
     if (!reconnect) { onlineStatus('Conectando…'); prefs.name = myName(); savePrefs(); }
     rotateOpt = $('optRotate').checked;
-    serverConnect(code, { type: 'hello', token: myToken, name: prefs.name || 'Jugador' },
+    serverConnect(code, { type: 'hello', token: myToken, name: prefs.name || 'Jugador', tail: true },
       () => { serverClose(); onlineStatus('No se pudo llegar al servidor de salas. Revisá tu conexión a internet.'); });
   }
 
@@ -3968,7 +4180,7 @@ const Engine = (() => {
       const old = net.conns.get(token);
       if (old && old !== conn) { old.replaced = true; try { old.close(); } catch (e) {} }
       conn.token = token;
-      conn.pname = cleanText(msg.name, 20) || 'Jugador';
+      conn.pname = cleanText(msg.name, 20) || 'Jugador'; conn.tail = msg.tail === true; conn.sent = null;
       net.conns.set(token, conn);
       net.seats.forEach(s => { if (s && s.token === token) { s.connected = true; s.name = conn.pname; } });
       if (net.started && !net.seats.some(s => s && s.token === token)) {
@@ -3982,8 +4194,9 @@ const Engine = (() => {
     if (msg.type === 'claim' && !net.started && seat >= 0 && seatsFor(net.layout).includes(seat) && !net.seats[seat]) {
       net.seats[seat] = { token: conn.token, name: conn.pname, connected: true };
       hostBroadcast();
-    } else if ((msg.type === 'buyForm' || msg.type === 'buyOk' || msg.type === 'buyEnd') && net.buy) {
-      hostOnBuy(conn.token, msg.type, msg.form);
+    } else if (msg.type === 'resync') { conn.sent = null; if (msg.always === true) conn.tail = false; hostSend(conn);
+    } else if ((msg.type === 'buyForm' || msg.type === 'buyOk' || msg.type === 'buyEnd' || msg.type === 'buyRoll') && net.buy) {
+      hostOnBuy(conn.token, msg.type, msg.form, msg.all === true);
     } else if (msg.type === 'chat') {
       if (!hostAddChat(conn.token, conn.pname, msg.text, msg.scope)) sendTo(conn, { type: 'error', msg: 'El chat de equipo llega con el modo 2 contra 2.' });
     } else if (msg.type === 'style' && !net.started && seat >= 0 && net.seats[seat] && net.seats[seat].token === conn.token && STYLES[msg.style]) {
@@ -4026,11 +4239,30 @@ const Engine = (() => {
       showCheck: net.showCheck, allowPass: net.allowPass, passLimit: net.passLimit, fog: net.fog, c960: net.c960, layout: net.layout, rules: net.rules, dice: !!net.dice };
     if (net.buy) return { type: 'buy', code: net.code, seats: net.seats, colors: net.colors, chat, ...v, buy: DC.snap(net.buy, seatsOf(token)) };
     return net.started
-      ? { type: 'state', code: net.code, seats: net.seats, colors: net.colors, state: E.fogView(state, teamOfToken(token)), chat, ...v }
+      ? { type: 'state', code: net.code, seats: net.seats, colors: net.colors, state: E.fogView(state, teamOfToken(token)), chat, epoch: net.epoch || 0, ...v }
       : { type: 'lobby', code: net.code, seats: net.seats, colors: net.colors, chat, ...v };
   }
+  // v9.1: a cada invitado, solo lo nuevo del registro (como hace el servidor de salas)
+  function hostSend(c) {
+    let snap = hostSnapshot(c.token);
+    if (snap.type === 'state' && c.tail && snap.state) {
+      const st = snap.state, cur = {};
+      for (const k of HIST) if (Array.isArray(st[k])) cur[k] = st[k].length;
+      const prev = c.sent;
+      if (prev && prev.e === (net.epoch || 0) && !st.vis && HIST.every(k => (cur[k] || 0) >= (prev.l[k] || 0))) {
+        const part = { ...st };
+        for (const k of HIST) if (Array.isArray(st[k])) part[k] = st[k].slice(prev.l[k] || 0);
+        for (const k of E.STATIC) delete part[k];
+        delete part.reps; part.bs = E.packBoard(st.board); delete part.board;
+        if (!st.over) delete part.stats;
+        snap = { ...snap, state: part, tail: prev.l };
+      }
+      c.sent = st.vis ? null : { e: net.epoch || 0, l: cur };
+    }
+    sendTo(c, snap);
+  }
   function hostBroadcast() {
-    net.conns.forEach(c => sendTo(c, hostSnapshot(c.token)));
+    net.conns.forEach(c => hostSend(c));
     net.chatView = visibleChat(myToken);
     if (net.buy) { renderLobby(); netBuy(DC.snap(net.buy, seatsOf(myToken))); } else if (net.started && state) render(); else renderLobby();
     renderChat();
@@ -4122,9 +4354,11 @@ const Engine = (() => {
     clearTimeout(net.buyTimer); net.buyTimer = setTimeout(() => hostOnBuy(null, 'buyEnd', null), DC.BUY_MS + 600);
     showLobby(); hostBroadcast();
   }
-  function hostOnBuy(token, type, form) {
+  function hostOnBuy(token, type, form, all) {
     const b = net.buy; if (!b) return;
+    DC.autoRoll(b, Date.now());
     const mine = token ? seatsOf(token) : [], q = b.seats.find(x => mine.includes(x) && !b.ok[x]);
+    if (type === 'buyRoll') { if (q !== undefined && DC.reveal(b, q, !!all)) hostBroadcast(); return; }
     if (q !== undefined && Array.isArray(form)) DC.setForm(b, q, form, type === 'buyOk');
     if (DC.done(b, Date.now() + (type === 'buyEnd' ? 1500 : 0))) { hostFinishBuy(); return; } // hasta 1,5 s antes, por la demora de la red
     if (type === 'buyOk') hostBroadcast();
@@ -4135,6 +4369,7 @@ const Engine = (() => {
     const fin = DC.finish(b), [s0, s1] = b.seats;
     if (fin.white !== s0) { const t = net.seats[s0]; net.seats[s0] = net.seats[s1]; net.seats[s1] = t; } // blancas = quien gastó menos
     closeBuy();
+    net.epoch = (net.epoch || 0) + 1; // otra partida: el registro se manda entero
     state = E.newGame(net.colors.map(k => PALETTE[k].name), { layout: net.layout, rules: net.rules, clock: net.clock, dice: fin });
     state.colors = net.colors.slice();
     state.styles = net.seats.map(s => (s && STYLES[s.style]) ? s.style : 'clasico');
@@ -4145,6 +4380,7 @@ const Engine = (() => {
     if (seatsFor(net.layout).some(q => !net.seats[q])) return;
     if (net.dice) { hostBuyStart(); return; }
     net.started = true;
+    net.epoch = (net.epoch || 0) + 1; // otra partida: el registro se manda entero
     state = E.newGame(net.colors.map(k => PALETTE[k].name), { variant: net.variant, teamRule: net.teamRule, showCheck: net.showCheck, allowPass: net.allowPass, passLimit: net.passLimit, fog: net.variant === 'teams' && net.fog, c960: net.c960, layout: net.layout, rules: net.rules });
     state.colors = net.colors.slice();
     state.styles = net.seats.map(s => (s && STYLES[s.style]) ? s.style : 'clasico');
@@ -4153,6 +4389,7 @@ const Engine = (() => {
   }
   function hostNewGame() {
     if (net.dice) { hostBuyStart(); return; }
+    net.epoch = (net.epoch || 0) + 1; // otra partida: el registro se manda entero
     state = E.newGame(net.colors.map(k => PALETTE[k].name), { variant: net.variant, teamRule: net.teamRule, showCheck: net.showCheck, allowPass: net.allowPass, passLimit: net.passLimit, fog: net.variant === 'teams' && net.fog, c960: net.c960, layout: net.layout, rules: net.rules });
     state.colors = net.colors.slice();
     state.styles = net.seats.map(s => (s && STYLES[s.style]) ? s.style : 'clasico');
@@ -4192,7 +4429,7 @@ const Engine = (() => {
         clearTimeout(net.joinTimer);
         if (mode !== 'guest') state = null;
         mode = 'guest';
-        sendTo(conn, { type: 'hello', token: myToken, name });
+        sendTo(conn, { type: 'hello', token: myToken, name, tail: true });
       });
       conn.on('data', guestOnMsg);
       conn.on('close', () => { if (net.hostConn === conn) fail('Se cortó la conexión con quien creó la sala.'); });
@@ -4207,6 +4444,7 @@ const Engine = (() => {
   // Estado que llega de afuera (otro dispositivo en la conexión directa, el servidor o una partida guardada): se revisa la forma
   // antes de usarlo, para que un anfitrión modificado o datos rotos no rompan la página ni metan HTML (tirada 2, v8.9.3).
   // Devuelve una copia limpia o null si no tiene la forma de una partida.
+  const HIST = ['log', 'logBy', 'logMv', 'fens', 'sans', 'ucis'], HIST_MAX = 5000; // listas del registro (se reciben por partes, v9.1)
   function cleanState(st) {
     if (!st || typeof st !== 'object' || Array.isArray(st)) return null;
     const lay = E.LAYOUTS.includes(st.layout) ? st.layout : null;
@@ -4224,15 +4462,16 @@ const Engine = (() => {
     v.out = [0, 1, 2, 3].map(q => str((v.out || [])[q], 60) || null);
     v.colors = [0, 1, 2, 3].map(q => PALETTE[(v.colors || [])[q]] ? v.colors[q] : DEFAULT_COLORS[q]);
     if (v.styles) v.styles = [0, 1, 2, 3].map(q => STYLE_KEYS.includes(v.styles[q]) ? v.styles[q] : 'clasico');
-    v.log = (Array.isArray(v.log) ? v.log : []).slice(-600).map(x => str(x, 300));
-    v.logBy = (Array.isArray(v.logBy) ? v.logBy : []).slice(-600).map(x => Number.isInteger(x) ? x : -1);
-    v.logMv = (Array.isArray(v.logMv) ? v.logMv : []).slice(-600).map(x => x && typeof x === 'object' ? { p: q4(x.p) ? x.p : -1, s: str(x.s, 24), l: str(x.l, 60) } : null);
+    v.log = (Array.isArray(v.log) ? v.log : []).slice(-HIST_MAX).map(x => str(x, 300));
+    v.logBy = (Array.isArray(v.logBy) ? v.logBy : []).slice(-HIST_MAX).map(x => Number.isInteger(x) ? x : -1);
+    v.logMv = (Array.isArray(v.logMv) ? v.logMv : []).slice(-HIST_MAX).map(x => x && typeof x === 'object' ? { p: q4(x.p) ? x.p : -1, s: str(x.s, 24), l: str(x.l, 60) } : null);
     v.drawReason = str(v.drawReason, 80);
     if (v.winner !== null && v.winner !== undefined && !q4(v.winner)) v.winner = null;
     if (v.winTeam !== null && v.winTeam !== undefined && v.winTeam !== 0 && v.winTeam !== 1) v.winTeam = null;
     if (v.vis !== undefined && !(typeof v.vis === 'string' && v.vis.length === g.size && /^[01]*$/.test(v.vis))) return null;
-    for (const k of ['fens', 'sans', 'ucis']) if (v[k] !== undefined) v[k] = Array.isArray(v[k]) ? v[k].slice(0, 2000).map(x => str(x, 100)) : [];
+    for (const k of ['fens', 'sans', 'ucis']) if (v[k] !== undefined) v[k] = Array.isArray(v[k]) ? v[k].slice(0, HIST_MAX).map(x => str(x, 100)) : [];
     if (v.fens) v.fens = v.fens.filter(f => /^[pnbrqkPNBRQK1-8/]+ [wb] [KQkq-]+ [a-h1-8-]+ \d+ \d+$/.test(f));
+    if (v.acted !== undefined) v.acted = [0, 1, 2, 3].map(q => !!(Array.isArray(v.acted) && v.acted[q]));
     if (v.dmoved !== undefined) v.dmoved = [0, 1, 2, 3].map(q => !!(Array.isArray(v.dmoved) && v.dmoved[q]));
     if (v.dice !== undefined) { const n2 = a => Array.isArray(a) && a.length === 2 && a.every(Number.isInteger) ? a : [0, 0];
       v.dice = v.dice && typeof v.dice === 'object' ? { pts: n2(v.dice.pts), spent: n2(v.dice.spent), rolls: Array.isArray(v.dice.rolls) && v.dice.rolls.every(okRoll) ? v.dice.rolls : [] } : null; }
@@ -4242,7 +4481,19 @@ const Engine = (() => {
   }
   function guestOnMsg(msg) {
     if (!msg || typeof msg !== 'object') return;
-    if (msg.type === 'state') { msg = { ...msg, state: cleanState(msg.state) }; if (!msg.state) return; }
+    // v9.1: estado por partes. "tail" dice desde dónde sigue cada lista del registro; si lo que hay acá no coincide (o la
+    // partida es otra), se pide el estado entero. Con listas más largas que las que se aceptan, se piden siempre enteras.
+    if (msg.type === 'state' && msg.tail && typeof msg.tail === 'object' && msg.state && typeof msg.state === 'object') {
+      const have = state && net.epoch === msg.epoch ? state : null;
+      if (!have || HIST.some(k => (Array.isArray(have[k]) ? have[k].length : 0) !== (Number.isInteger(msg.tail[k]) ? msg.tail[k] : 0))) { sendTo(net.hostConn, { type: 'resync' }); return; }
+      const full = { ...msg.state };
+      for (const k of E.STATIC.concat(['stats'])) if (!(k in full) && k in have) full[k] = have[k];
+      if (typeof full.bs === 'string') { const bd = E.unpackBoard(full.bs); if (!bd) { sendTo(net.hostConn, { type: 'resync' }); return; } full.board = bd; delete full.bs; }
+      for (const k of HIST) if (Array.isArray(full[k]) || Array.isArray(have[k])) full[k] = (have[k] || []).concat(Array.isArray(full[k]) ? full[k] : []);
+      if (HIST.some(k => full[k] && full[k].length > HIST_MAX)) { sendTo(net.hostConn, { type: 'resync', always: true }); return; }
+      msg = { ...msg, state: full, tail: undefined };
+    }
+    if (msg.type === 'state') { net.epoch = msg.epoch; msg = { ...msg, state: cleanState(msg.state) }; if (!msg.state) return; }
     if (Array.isArray(msg.seats)) msg.seats = msg.seats.slice(0, 4).map(s => s && typeof s === 'object' ? { ...s, name: String(s.name || '').slice(0, 30), style: STYLE_KEYS.includes(s.style) ? s.style : 'clasico' } : null);
     if (Array.isArray(msg.chat)) msg.chat = msg.chat.filter(m => m && typeof m === 'object').map(m => ({ name: String(m.name || '').slice(0, 30), text: String(m.text || '').slice(0, 300), q: Number.isInteger(m.q) && m.q >= 0 && m.q < 4 ? m.q : -1, scope: m.scope === 'team' ? 'team' : 'all', team: m.team }));
     if (msg.code !== undefined) msg.code = cleanCode(msg.code);
@@ -4372,7 +4623,7 @@ const Engine = (() => {
   // Versión publicada: el navegador puede mostrar una copia vieja de la página (GitHub Pages la guarda hasta 10 minutos).
   // Al abrir el inicio se consulta version.json sin caché; si hay una más nueva se ofrece actualizar, y "Actualizar"
   // abre la página con ?v=<versión>, una dirección nueva que el navegador no tiene guardada.
-  const APP_VERSION = '9.0.1';
+  const APP_VERSION = '9.1';
   const newVersionUrl = (href, v) => { const u = new URL(href); u.searchParams.set('v', v); return u.toString(); }; // conserva ?sala= y ?servidor=
   async function checkVersion() {
     if (typeof fetch !== 'function' || !/^https?:$/.test(location.protocol)) return;
@@ -4389,7 +4640,7 @@ const Engine = (() => {
   checkVersion();
   window.addEventListener('focus', () => { if (!$('menu').classList.contains('hidden')) checkVersion(); });
   window.__polychess = { get state() { return state; }, get mode() { return mode; }, get net() { return net; }, E, SF, THEMES: BOARD_THEMES,
-    get buy() { return buy; }, newVersionUrl, setOpenings(j) { OPENINGS = j; }, openingOf, load(st) { state = st; if (mode === 'host') hostBroadcast(); else render(); } };
+    get buy() { return buy; }, renderBuy: () => renderBuy(), newVersionUrl, setOpenings(j) { OPENINGS = j; }, openingOf, load(st) { state = st; if (mode === 'host') hostBroadcast(); else render(); } };
 })();
 </script>
 </body>

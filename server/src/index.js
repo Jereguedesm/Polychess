@@ -2,7 +2,7 @@
 // El Durable Object es la autoridad de la partida: valida cada jugada con el mismo motor que el navegador
 // (server/src/engine.js, copiado de index.html) y le manda a cada dispositivo solo lo que puede ver.
 // Usa la API de hibernación de WebSockets: mientras nadie mueve, la sala no consume cómputo.
-const SERVER_VERSION = '9.0'; // se informa en /health para saber qué versión está desplegada
+const SERVER_VERSION = '9.1'; // se informa en /health para saber qué versión está desplegada
 import { DurableObject } from 'cloudflare:workers';
 import E from './engine.js';
 
@@ -57,6 +57,7 @@ export default {
 
 // Texto de otros: sin caracteres de control ni de formato (como los que dan vuelta el texto o los invisibles, que dejan imitar
 // otro nombre), espacios juntos y largo máximo (tirada 2, v8.9.3).
+const HIST = ['log', 'logBy', 'logMv', 'fens', 'sans', 'ucis']; // listas del estado que solo crecen (se mandan por partes, v9.1)
 const clean = (s, n) => String(s == null ? '' : s).replace(/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/gu, '').replace(/\s+/g, ' ').trim().slice(0, n);
 async function gateAsk(env, ip, kind) {
   try {
@@ -156,11 +157,34 @@ export class Room extends DurableObject {
     // undoLeft: ms que le quedan al pedido de deshacer, medidos con el reloj del servidor (cada dispositivo los cuenta con el suyo)
     const undoLeft = r.started && r.state && r.state.undoReq ? Math.max(0, r.state.undoReq.exp - Date.now()) : 0;
     // clockAge: ms desde que empezó el turno actual (reloj del servidor); cada dispositivo descuenta desde ahí con el suyo
-    const clockAge = r.started && r.state && r.state.clock ? Math.max(0, Date.now() - (r.turnStart || Date.now())) : 0;
-    return r.started ? { type: 'state', state: E.fogView(r.state, this.fogTeam(token)), undoLeft, clockAge, ...base } : { type: 'lobby', ...base };
+    const clockAge = r.started && r.state ? Math.max(0, Date.now() - (r.turnStart || Date.now())) : 0; // también para la regla de los 30 s
+    return r.started ? { type: 'state', state: E.fogView(r.state, this.fogTeam(token)), undoLeft, clockAge, epoch: r.epoch || 0, ...base } : { type: 'lobby', ...base };
   }
   broadcast() {
-    for (const ws of this.sockets()) { const a = this.att(ws); if (a.token) this.send(ws, this.snapshot(a.token)); }
+    for (const ws of this.sockets()) { const a = this.att(ws); if (a.token) this.sendSnap(ws, a); }
+  }
+  // Manda el estado a un dispositivo. Optimización de la v9.1: el registro de jugadas (y lo del análisis) solo crece, así que a
+  // quien ya tiene la parte anterior se le manda solo lo nuevo ("tail": desde dónde sigue cada lista). Sin niebla y solo a los
+  // dispositivos que lo piden (los de la v9.1 en adelante); si algo no coincide, el dispositivo pide el estado entero ("resync").
+  sendSnap(ws, a) {
+    a = a || this.att(ws);
+    let snap = this.snapshot(a.token);
+    if (snap.type === 'state' && a.tail) {
+      const st = snap.state, cur = {};
+      for (const k of HIST) if (Array.isArray(st[k])) cur[k] = st[k].length;
+      const prev = a.sent;
+      if (prev && prev.e === this.room.epoch && !st.vis && HIST.every(k => (cur[k] || 0) >= (prev.l[k] || 0))) {
+        const part = { ...st };
+        for (const k of HIST) if (Array.isArray(st[k])) part[k] = st[k].slice(prev.l[k] || 0);
+        for (const k of E.STATIC) delete part[k]; // no cambia en la partida: el dispositivo ya lo tiene
+        delete part.reps; // la usa solo el servidor (tablas por repetición)
+        part.bs = E.packBoard(st.board); delete part.board; // tablero en texto
+        if (!st.over) delete part.stats; // las estadísticas se muestran al final: van en el mensaje del final
+        snap = { ...snap, state: part, tail: prev.l };
+      }
+      ws.serializeAttachment({ ...a, sent: st.vis ? null : { e: this.room.epoch, l: cur } });
+    }
+    this.send(ws, snap);
   }
   newState(dice) {
     const r = this.room, o = r.opts;
@@ -216,7 +240,7 @@ export class Room extends DurableObject {
       for (const other of this.sockets()) {
         if (other !== ws && this.att(other).token === token) { other.serializeAttachment({ ...this.att(other), token: null }); try { other.close(4000, 'reemplazada'); } catch (e) {} }
       }
-      ws.serializeAttachment({ ...a, token, name });
+      ws.serializeAttachment({ ...a, token, name, tail: msg.tail === true, sent: null });
       let renamed = msg.type === 'create';
       this.room.seats.forEach(s => { if (s && s.token === token && s.name !== name) { s.name = name; renamed = true; } });
       if (this.room.started && !this.room.seats.some(s => s && s.token === token)) this.send(ws, { type: 'full' });
@@ -227,6 +251,7 @@ export class Room extends DurableObject {
 
     const token = a.token, r = this.room;
     if (!token || !r) return;
+    if (msg.type === 'resync') { ws.serializeAttachment({ ...a, sent: null, tail: a.tail && msg.always !== true }); this.sendSnap(ws); return; } // v9.1: estado entero
     const seat = Number.isInteger(msg.seat) && msg.seat >= 0 && msg.seat < 4 ? msg.seat : -1;
     const err = text => this.send(ws, { type: 'error', msg: text });
     let changed = false;
@@ -259,12 +284,20 @@ export class Room extends DurableObject {
       r.started = true;
       if (r.opts.dice) { r.buy = E.dice.buy(this.seatList(), null, Date.now()); r.state = null; changed = true; }
       else { r.state = this.newState(); r.init = r.state; r.acts = []; r.turnStart = Date.now(); changed = true; }
+      r.epoch = (r.epoch || 0) + 1;
     } else if (msg.type === 'again' && r.started && token === r.admin && r.state && E.isOver(r.state)) {
       if (r.opts.dice) { r.buy = E.dice.buy(this.seatList(), null, Date.now()); r.state = null; changed = true; }
       else { r.state = this.newState(); r.init = r.state; r.acts = []; r.turnStart = Date.now(); changed = true; }
-    } else if ((msg.type === 'buyForm' || msg.type === 'buyOk' || msg.type === 'buyEnd') && r.buy) {
-      // Dice Chess: cada uno manda su formación mientras la arma (sin guardar en el almacenamiento: dura 40 s) y el "listo"
+      r.epoch = (r.epoch || 0) + 1;
+    } else if ((msg.type === 'buyForm' || msg.type === 'buyOk' || msg.type === 'buyEnd' || msg.type === 'buyRoll') && r.buy) {
+      // Dice Chess: cada uno tira sus dados (v9.1: a mano, uno por vez), manda su formación mientras la arma (sin guardar en el
+      // almacenamiento: dura 40 s) y el "listo"
       const b = r.buy, mine = this.seatsOf(token), q = b.seats.find(x => mine.includes(x) && !b.ok[x]);
+      E.dice.autoRoll(b, Date.now());
+      if (msg.type === 'buyRoll') { // se guarda: si el servidor se duerme durante la compra, los dados ya tirados no se pierden (hasta 6 escrituras)
+        if (q !== undefined && E.dice.reveal(b, q, msg.all === true)) { await this.save(); for (const w of this.sockets()) if (this.att(w).token === token) this.sendSnap(w); }
+        return;
+      }
       if (q !== undefined && Array.isArray(msg.form)) E.dice.setForm(b, q, msg.form, msg.type === 'buyOk');
       if (E.dice.done(b, Date.now() + (msg.type === 'buyEnd' ? 1500 : 0))) { this.finishBuy(); changed = true; } // hasta 1,5 s antes, por la demora de la red
       else if (msg.type === 'buyOk') { await this.save(); this.broadcast(); return; } // se guarda (por si el servidor se duerme) y el rival ve que ya está listo
@@ -273,7 +306,12 @@ export class Room extends DurableObject {
       const st = r.state, now = Date.now(), turn0 = st.turn;
       const used = now - (r.turnStart || now), ck = st.clock, outOfTime = ck && ck.moved[st.turn] && used >= ck.left[st.turn];
       const owns = q => r.seats[q] && r.seats[q].token === token;
-      if (outOfTime && (msg.type === 'move' || msg.type === 'pass' || msg.type === 'flag')) { // se le acabó el tiempo antes de jugar
+      // Regla de los 30 s (Jere, 1/1): quien no hizo su primera jugada 30 s después de que le tocó, pierde (con o sin reloj)
+      const idle = st.acted && !st.acted[st.turn] && used >= E.FIRST_MOVE_MS;
+      if (idle && ['move', 'pass', 'flag', 'idle'].includes(msg.type)) {
+        const q0 = st.turn; r.state = E.noShow(st, q0) || st; changed = r.state !== st; if (changed) this.record({ t: 'noshow', q: q0 });
+      } else if (msg.type === 'idle') { return; // todavía no se cumplieron los 30 s
+      } else if (outOfTime && (msg.type === 'move' || msg.type === 'pass' || msg.type === 'flag')) { // se le acabó el tiempo antes de jugar
         r.state = E.flag(st, st.turn); changed = true; this.record({ t: 'flag', q: st.turn });
       } else if (msg.type === 'flag') { return; // todavía tiene tiempo (el aviso llegó antes de hora): no pasa nada
       } else if (msg.type === 'move' && msg.mv) {
@@ -282,7 +320,7 @@ export class Room extends DurableObject {
         // la pieza tiene que ser de quien tiene el turno (o compartida, en Dobles)
         const W = E.geo(st).W, pc = Number.isInteger(fr) && Number.isInteger(fc) ? st.board[fr * W + fc] : null;
         const mv = E.canMove(st, pc, st.turn) && E.legalMoves(st, fr, fc).find(m => m.tr === tr && m.tc === tc);
-        if (!mv) { err('Jugada no válida.'); this.send(ws, this.snapshot(token)); return; }
+        if (!mv) { err('Jugada no válida.'); this.sendSnap(ws); return; }
         const promo = ['Q', 'R', 'B', 'N'].includes(msg.promo) ? msg.promo : 'Q';
         r.state = E.chargeClock(E.applyMove(st, mv, mv.promo ? promo : null), st.turn, used); changed = true;
         this.record({ t: 'move', q: st.turn, mv: { fr, fc, tr, tc }, promo: mv.promo ? promo : null });
@@ -310,7 +348,7 @@ export class Room extends DurableObject {
         }
       }
     }
-    if (changed && r.started && r.state && (r.lastTurn !== r.state.turn || ['move', 'pass', 'flag'].includes(msg.type))) r.turnStart = Date.now(); // el reloj del que sigue arranca ahora
+    if (changed && r.started && r.state && (r.lastTurn !== r.state.turn || ['move', 'pass', 'flag', 'idle'].includes(msg.type))) r.turnStart = Date.now(); // el reloj del que sigue arranca ahora
     if (r.started && r.state) r.lastTurn = r.state.turn;
     if (changed) { await this.save(); this.broadcast(); }
   }
@@ -333,7 +371,7 @@ export class Room extends DurableObject {
   finishBuy() {
     const r = this.room, b = r.buy, fin = E.dice.finish(b), [s0, s1] = b.seats;
     if (fin.white !== s0) { const t = r.seats[s0]; r.seats[s0] = r.seats[s1]; r.seats[s1] = t; }
-    r.buy = null; r.state = this.newState(fin); r.init = r.state; r.acts = []; r.turnStart = Date.now();
+    r.buy = null; r.state = this.newState(fin); r.init = r.state; r.acts = []; r.turnStart = Date.now(); r.epoch = (r.epoch || 0) + 1;
   }
   // Registro de acciones de la partida desde r.init: permite deshacer volviendo a jugarlas (no hace falta guardar estados viejos).
   record(act) { const r = this.room; if (r.acts) { r.acts.push(act); if (r.acts.length > 3000) r.acts = null; } }
@@ -349,13 +387,14 @@ export class Room extends DurableObject {
       else if (a.t === 'drawOffer') next = E.offerDraw(st, a.q);
       else if (a.t === 'drawAnswer') next = E.answerDraw(st, a.q, a.yes);
       else if (a.t === 'flag') next = E.flag(st, a.q);
+      else if (a.t === 'noshow') next = E.noShow(st, a.q);
       if (!next) return; // no debería pasar: si algo no se puede volver a jugar, no se deshace nada
       st = next;
     }
     st = JSON.parse(JSON.stringify(st));
     if (st.clock && r.state.clock) st.clock = JSON.parse(JSON.stringify(r.state.clock)); // el tiempo gastado no se devuelve
     st.log.push(`Se deshace la última jugada de ${E.nm(st, by)}.`); (st.logBy = st.logBy || []).length = st.log.length - 1; st.logBy.push(-1);
-    r.state = st; r.acts = r.acts.slice(0, n);
+    r.state = st; r.acts = r.acts.slice(0, n); r.epoch = (r.epoch || 0) + 1; // las listas del registro cambian: se manda todo de nuevo
   }
 
   // Limpieza: borra la sala si pasaron 7 días sin actividad.

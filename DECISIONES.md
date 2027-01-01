@@ -13,6 +13,14 @@ Cada entrada: fecha, qué se decidió, quién lo decidió y por qué. "Jere" = d
 - **Servidor en Cloudflare Workers + Durable Objects** (Jere aprobó Cloudflare el 2026-12-28; la propuesta es del 2026-12-28): reemplaza la conexión directa entre dispositivos (P2P), que falló en la prueba real del 2026-12-27.
 - **Criterio de terminado del servidor** (acordado el 2026-12-28): 4 dispositivos en redes distintas juegan una partida completa.
 
+## 2027-01-01 (v9.1: optimización, Dice Chess con dados a mano, regla de los 30 s)
+
+- **Optimización** (Jere: "Optimizá todo 10x, manteniendo funcionalidades"): se midió antes y después con el mismo método (`tools/bench.js`, `tools/bench_chromium.js`). Cambios: copia del estado sin JSON (6 veces más rápida, idéntica, *verificado* en `tests/perf_test.js`); el tablero y la lista de jugadas se redibujan solo donde cambian; en línea, a los dispositivos de la v9.1 se les manda solo lo nuevo del registro, el tablero en texto y sin lo que no cambia (compatible con versiones anteriores, que siguen recibiendo todo). La tabla de resultados va en el reporte, no en el repo (Jere).
+- **Dice Chess: 3 tiradas de un dado** (Jere, 1/1: "que sean 3 tiradas de un dado en lugar de dos de dos. Creo que va a estar más balanceado"), **a mano, con botón y animación**. Los dados los tira el servidor (o quien creó la sala) y se muestran de a uno.
+- **Tiempos de Dice Chess** (Jere: "10 segundos para tirar cada dado (roll automático si no se clickea) y luego 40 segundos para ordenar el material. Random si no se clickea (con botón de randomizar también. No asegura que se consuma todo el material)"). Cada jugador tiene sus propios plazos. Confirmado por Jere ("Correctas ambas"): si se acaba el tiempo con la formación a medio armar, se respeta; el azar entra solo si no puso nada; el botón "Al azar" reemplaza la formación entera. Stockfish tira solo.
+- **Regla de los 30 s en línea** (Jere: "Si jugando online alguien no mueve luego de 30 segundos de comenzada la partida, pierde automáticamente"; confirmado: en todos los modos en línea, desde el primer turno de cada uno, en multijugador cae su rey y sigue la partida, y con reloj también; y "solo para el primer movimiento de cada jugador"). La hace cumplir el servidor; sin servidor, quien creó la sala.
+- **Próximo** (Jere): estética propia con fondos e interfaz en marrón claro tipo madera y logo nuevo; tableros y piezas quedan como están.
+
 ## 2026-12-31 (v9.0.1: vista de Dice Chess verificada)
 
 - **Cada uno ve su formación tal cual la armó** (Jere, 23:38: "Cada uno arma su posición y debe verse tal cuál siempre. Se sortean los colores, pero no se gira nada"): así funcionaba la v9.0 (*verificado* en Chromium, casilla por casilla, en línea, contra Stockfish y en este dispositivo). La "media vuelta" de la v9.0 era solo cómo se guarda en el tablero la formación de negras, para que desde su lado se vea igual; desde el punto de vista de cada jugador, nada se gira.
