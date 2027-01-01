@@ -22,7 +22,7 @@ function client(room, name) {
 }
 (async () => {
   const h = await (await fetch(BASE + '/health')).json();
-  ok(h.version === '9.1', 'servidor 9.1: ' + h.version);
+  ok(h.version === '9.4', 'servidor 9.4: ' + h.version);
   // ---------- protocolo ----------
   const room = code(), A = await client(room, 'A'), B = await client(room, 'B'), C = await client(room, 'C');
   A.send({ type: 'create', token: A.token, name: 'Ana', opts: { layout: 'duo', dice: true, rules: 'polychess', c960: 'same' } });

@@ -25,6 +25,14 @@ const at = (st, sq) => { const c = sq.charCodeAt(0) - 97, r = 8 - +sq[1]; return
   ok(all, 'formación automática (Stockfish): válida y gasta todo o casi todo, para cada suma de 3 a 18');
   let rnd = true, spare = 0; for (let i = 0; i < 300; i++) { const bud = 3 + (i % 16), f = D.random(bud); rnd = rnd && D.valid(f, bud) && f.filter(t => t === 'K').length === 1; if (D.cost(f) < bud) spare++; }
   ok(rnd, 'formación al azar: siempre válida, con el rey en la primera fila y sin pasarse de los puntos');
+  { // v9.4 (Jere, 1/1: "azar con posiciones siempre defendidas"): cada pieza defendida, comprobado con el motor del juego
+    E.newGame(null, { layout: 'duo' }); const AL = [true, false, true, false]; let s = 11; const rr = () => (s = (s * 16807) % 2147483647) / 2147483647;
+    let loose = 0, used = 0, bud = 0, n = 3000;
+    for (let i = 0; i < n; i++) { const b = D.sum(D.roll(rr)), f = D.random(b, rr), bd = new Array(64).fill(null);
+      f.forEach((t, j) => { if (t) bd[(j < 8 ? 7 : 6) * 8 + j % 8] = { p: 0, t, m: false }; });
+      if (!D.valid(f, b) || f.some((t, j) => t && t !== 'K' && !E.isAttacked(bd, AL, j < 8 ? 7 : 6, j % 8, 2))) loose++; used += D.cost(f); bud += b; }
+    ok(loose === 0 && used / bud > 0.9, `formación al azar: en ${n} formaciones ninguna pieza queda sin defender y se usa el ${(100 * used / bud).toFixed(1)} % de los puntos`);
+  }
 
   const b = D.buy([0, 2], null, 1000);
   ok(b.next[0] === 1000 + 10000 && b.until[0] === null && b.shown[0] === 0 && b.seats.join() === '0,2', 'compra: 10 s para tirar el primer dado; los 40 s de armar arrancan después de los tres');

@@ -13,6 +13,12 @@ Cada entrada: fecha, qué se decidió, quién lo decidió y por qué. "Jere" = d
 - **Servidor en Cloudflare Workers + Durable Objects** (Jere aprobó Cloudflare el 2026-12-28; la propuesta es del 2026-12-28): reemplaza la conexión directa entre dispositivos (P2P), que falló en la prueba real del 2026-12-27.
 - **Criterio de terminado del servidor** (acordado el 2026-12-28): 4 dispositivos en redes distintas juegan una partida completa.
 
+## 2027-01-01 (v9.4: formaciones al azar siempre defendidas en Dice Chess)
+
+- **Azar defendido** (Jere: "Cambiemos a azar con posiciones siempre defendidas"): el botón "Al azar" y la formación que se arma sola cuando se acaba el tiempo sin piezas compran al azar como antes, pero cada pieza queda en una casilla defendida por el propio ejército; si una pieza nueva corta la defensa de otra, la que queda suelta se saca. Por defecto: se prefieren casillas defendidas por otra pieza y no solo por el rey (el rey no puede recapturar si la pieza que captura está defendida). Sigue sin asegurar gastar todo (Jere, 31/12): usa en promedio el 96,8 % de los puntos (antes, 100 %).
+- **Dato** (`tools/sim_dice.js`, 5.000 partidas, misma semilla): al azar contra al azar, blancas gana material en su primera jugada en 3,0 % de las partidas (antes 15,5 %), captura gratis 1,1 % (antes 13,9 %), dama gratis 0,1 % (antes 1,4 %), da vuelta la ventaja 1,3 % (antes 7,0 %). Formaciones al azar con alguna pieza suelta: 0 de 20.000 (antes 89,6 %). Lo que queda son cambios normales (por ejemplo, peón por caballo defendido) y defensas que el rey no puede cumplir.
+- Servidor 9.4: el cambio también corre en el servidor, que arma la formación al azar cuando se acaba el tiempo.
+
 ## 2027-01-01 (v9.3: íconos en lugar de texto y giro automático en 1 contra 1)
 
 - Jere aprobó la estética v9.2 ("se ve fresco y agradable a la vista").

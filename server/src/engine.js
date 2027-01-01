@@ -259,17 +259,42 @@ const Engine = (() => {
     const t = now || Date.now();
     for (const q of b.seats) while (b.shown[q] < DICE_N && b.next[q] !== null && t >= b.next[q]) diceStep(b, q, b.next[q]);
   }
-  // Formación al azar (botón "Al azar" o tiempo vencido sin piezas): rey en la primera fila y piezas que alcancen en casillas
-  // libres, hasta quedarse sin puntos o sin lugar (puede sobrar; Jere: "No asegura que se consuma todo el material").
+  // Formación al azar (botón "Al azar" o tiempo vencido sin piezas). v9.4 (Jere, 1/1: "Cambiemos a azar con posiciones siempre
+  // defendidas"): la compra sigue siendo al azar (puede sobrar; Jere: "No asegura que se consuma todo el material"), pero cada
+  // pieza queda defendida por el propio ejército: el rey va al azar en la primera fila y cada pieza, en una casilla libre que
+  // ya defienda lo que está puesto. Al final se revisa todo (una pieza nueva puede cortar la defensa de otra) y lo que quede
+  // sin defender se saca, hasta que no quede nada suelto.
+  function diceDefended(f, j, noKing) { // ¿la casilla j de la formación (0-7 primera fila, 8-15 segunda) está defendida por las propias?
+    const at = k => { const r = k < 8 ? 0 : 1, c = k % 8; return [r, c]; }, pieceAt = (r, c) => (r === 0 || r === 1) && c >= 0 && c < 8 ? f[r * 8 + c] : null;
+    const [r0, c0] = at(j); // fila 0 = primera (abajo), 1 = segunda; "arriba" es +1
+    for (let k = 0; k < 16; k++) {
+      const t = f[k]; if (!t || k === j) continue;
+      const [r, c] = at(k), dr = r0 - r, dc = c0 - c, adr = Math.abs(dr), adc = Math.abs(dc);
+      if (t === 'K' && adr <= 1 && adc <= 1) { if (noKing) continue; return true; }
+      if (t === 'N' && ((adr === 1 && adc === 2) || (adr === 2 && adc === 1))) return true;
+      if (t === 'P' && dr === 1 && adc === 1) return true; // el peón defiende en diagonal hacia adelante
+      const line = (t === 'R' || t === 'Q') && (dr === 0 || dc === 0), diag = (t === 'B' || t === 'Q') && adr === adc;
+      if (line || diag) { const sr = Math.sign(dr), sc = Math.sign(dc); let rr = r + sr, cc = c + sc, free = true;
+        while (rr !== r0 || cc !== c0) { if (pieceAt(rr, cc)) { free = false; break; } rr += sr; cc += sc; }
+        if (free) return true; }
+    }
+    return false;
+  }
   function diceRandom(budget, rand) {
     const r = rand || Math.random, f = new Array(16).fill(null);
     f[Math.floor(r() * 8)] = 'K';
-    let left = budget;
+    let left = budget, fails = 0;
     for (;;) {
       const can = Object.keys(DICE_COST).filter(t => DICE_COST[t] <= left), free = f.map((t, j) => t ? -1 : j).filter(j => j >= 0);
-      if (!can.length || !free.length) break;
-      const t = can[Math.floor(r() * can.length)];
-      f[free[Math.floor(r() * free.length)]] = t; left -= DICE_COST[t];
+      if (!can.length || !free.length || fails > 12) break;
+      // mejor una casilla defendida por otra pieza: el rey no puede recapturar si la pieza que captura está defendida
+      const t = can[Math.floor(r() * can.length)], ok0 = free.filter(j => diceDefended(f, j)), ok1 = ok0.filter(j => diceDefended(f, j, true)), ok = ok1.length ? ok1 : ok0;
+      if (!ok.length) { fails++; continue; }
+      f[ok[Math.floor(r() * ok.length)]] = t; left -= DICE_COST[t];
+    }
+    for (let loose = true; loose;) { // lo que una pieza nueva dejó sin defensa se saca
+      loose = false;
+      for (let j = 0; j < 16; j++) if (f[j] && f[j] !== 'K' && !diceDefended(f, j)) { f[j] = null; loose = true; }
     }
     return f;
   }
@@ -1307,7 +1332,7 @@ const Engine = (() => {
            LAYOUTS: Object.keys(LAYOUTS), packBoard, unpackBoard, FIRST_MOVE_MS,
            // v9.1: lo que no cambia durante una partida (en los mensajes por partes se manda solo al principio)
            STATIC: ['layout', 'players', 'names', 'opts', 'setup', 'styles', 'colors', 'teams', 'variant', 'teamRule', 'shared'],
-           dice: { COST: DICE_COST, BUY_MS: DICE_BUY_MS, N: DICE_N, ROLL_MS: DICE_ROLL_MS, reveal: diceReveal, autoRoll: diceAutoRoll, shown: diceShown, random: diceRandom, roll: diceRoll, sum: diceSum, cost: formCost, valid: validForm, form: diceForm,
+           dice: { COST: DICE_COST, BUY_MS: DICE_BUY_MS, N: DICE_N, ROLL_MS: DICE_ROLL_MS, reveal: diceReveal, autoRoll: diceAutoRoll, shown: diceShown, random: diceRandom, defended: diceDefended, roll: diceRoll, sum: diceSum, cost: formCost, valid: validForm, form: diceForm,
                    buy: diceBuy, setForm: diceSetForm, done: diceDone, snap: diceSnap, finish: diceFinish, auto: diceAuto },
            // compatibilidad: valid, id y homeZone del tablero en cruz
            valid: LAYOUTS.cross.valid, id: (r, c) => r * 14 + c, homeZone: LAYOUTS.cross.homeZone };

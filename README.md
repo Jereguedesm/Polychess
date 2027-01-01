@@ -126,6 +126,7 @@ Las reglas configurables están al principio del bloque `Engine` en `index.html`
 - v8.8: 2 contra 2 (cruzado y codo a codo) con regla Normal (se juega hasta que caigan los dos de un equipo) o Muerte súbita (termina con el primer rey); salen Refuerzo y Bughouse.
 - v8.9: modo Dobles (2 contra 2 en 8×8 con piezas compartidas y dos reyes por bando); el servidor comprueba de quién es cada pieza.
 - v8.9.1: en Dobles, cada rey lleva el nombre de su dueño y se ilumina el de quien juega; prueba de deshacer corregida.
+- v9.4: Dice Chess: las formaciones al azar dejan cada pieza defendida.
 - v9.3: botones con íconos en vez de texto; giro automático disponible en 1 contra 1 (apagado por defecto).
 - v9.2: estética propia en madera clara (fondos e interfaz; tableros y piezas igual) y logo nuevo en vectores.
 - v9.1: optimización (copia de estado 6x, dibujo solo de lo que cambia, mensajes en línea por partes); Dice Chess con 3 tiradas de un dado a mano, 10 s por dado y 40 s para ordenar; en línea, 30 s para la primera jugada.

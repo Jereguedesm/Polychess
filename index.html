@@ -6,7 +6,7 @@
 <title>Polychess</title>
 <!-- Seguridad (v8.9.2): solo corre el script de esta página (por su resumen sha256, que pone tools/csp.js) y lo del propio
      sitio; las conexiones van solo al servidor de salas, a PeerJS y a la propia computadora (pruebas). -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-KTrY2lUt+3kDg64chPsPOnKu5ca4OOIFSGW50xtrDl8='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' https://polychess.jereguedesm.workers.dev wss://polychess.jereguedesm.workers.dev https://0.peerjs.com wss://0.peerjs.com http://localhost:* ws://localhost:* http://127.0.0.1:* ws://127.0.0.1:*; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-ugaFUgAsctSxMPBgsNHF8H4i6O1tL7OIPMJnkiJypeE='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' https://polychess.jereguedesm.workers.dev wss://polychess.jereguedesm.workers.dev https://0.peerjs.com wss://0.peerjs.com http://localhost:* ws://localhost:* http://127.0.0.1:* ws://127.0.0.1:*; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg%20xmlns=%22http://www.w3.org/2000/svg%22%20viewBox=%220%200%20128%20128%22%20role=%22img%22%20aria-label=%22Polychess%22%3E%3Ctitle%3EPolychess%3C/title%3E%3Cpath%20d=%22M32%208H96V32H120V96H96V120H32V96H8V32H32Z%22%20fill=%22#f0dfbb%22/%3E%3Cpath%20d=%22M32%208h8v8h-8zM48%208h8v8h-8zM64%208h8v8h-8zM80%208h8v8h-8zM40%2016h8v8h-8zM56%2016h8v8h-8zM72%2016h8v8h-8zM88%2016h8v8h-8zM32%2024h8v8h-8zM48%2024h8v8h-8zM64%2024h8v8h-8zM80%2024h8v8h-8zM8%2032h8v8h-8zM24%2032h8v8h-8zM40%2032h8v8h-8zM56%2032h8v8h-8zM72%2032h8v8h-8zM88%2032h8v8h-8zM104%2032h8v8h-8zM16%2040h8v8h-8zM32%2040h8v8h-8zM48%2040h8v8h-8zM64%2040h8v8h-8zM80%2040h8v8h-8zM96%2040h8v8h-8zM112%2040h8v8h-8zM8%2048h8v8h-8zM24%2048h8v8h-8zM40%2048h8v8h-8zM56%2048h8v8h-8zM72%2048h8v8h-8zM88%2048h8v8h-8zM104%2048h8v8h-8zM16%2056h8v8h-8zM32%2056h8v8h-8zM48%2056h8v8h-8zM64%2056h8v8h-8zM80%2056h8v8h-8zM96%2056h8v8h-8zM112%2056h8v8h-8zM8%2064h8v8h-8zM24%2064h8v8h-8zM40%2064h8v8h-8zM56%2064h8v8h-8zM72%2064h8v8h-8zM88%2064h8v8h-8zM104%2064h8v8h-8zM16%2072h8v8h-8zM32%2072h8v8h-8zM48%2072h8v8h-8zM64%2072h8v8h-8zM80%2072h8v8h-8zM96%2072h8v8h-8zM112%2072h8v8h-8zM8%2080h8v8h-8zM24%2080h8v8h-8zM40%2080h8v8h-8zM56%2080h8v8h-8zM72%2080h8v8h-8zM88%2080h8v8h-8zM104%2080h8v8h-8zM16%2088h8v8h-8zM32%2088h8v8h-8zM48%2088h8v8h-8zM64%2088h8v8h-8zM80%2088h8v8h-8zM96%2088h8v8h-8zM112%2088h8v8h-8zM40%2096h8v8h-8zM56%2096h8v8h-8zM72%2096h8v8h-8zM88%2096h8v8h-8zM32%20104h8v8h-8zM48%20104h8v8h-8zM64%20104h8v8h-8zM80%20104h8v8h-8zM40%20112h8v8h-8zM56%20112h8v8h-8zM72%20112h8v8h-8zM88%20112h8v8h-8z%22%20fill=%22#d4ac78%22/%3E%3Crect%20x=%2234%22%20y=%22113%22%20width=%2260%22%20height=%225%22%20rx=%221%22%20fill=%22#ffffff%22%20stroke=%22#4e3119%22%20stroke-width=%221%22/%3E%3Crect%20x=%2210%22%20y=%2234%22%20width=%225%22%20height=%2260%22%20rx=%221%22%20fill=%22#2f6fd6%22/%3E%3Crect%20x=%2234%22%20y=%2210%22%20width=%2260%22%20height=%225%22%20rx=%221%22%20fill=%22#242424%22/%3E%3Crect%20x=%22113%22%20y=%2234%22%20width=%225%22%20height=%2260%22%20rx=%221%22%20fill=%22#d63b3b%22/%3E%3Cpath%20d=%22M32%208H96V32H120V96H96V120H32V96H8V32H32Z%22%20fill=%22none%22%20stroke=%22#4e3119%22%20stroke-width=%223%22%20stroke-linejoin=%22round%22/%3E%3Ccircle%20cx=%2264%22%20cy=%2264%22%20r=%2225%22%20fill=%22#fbf3e3%22%20stroke=%22#4e3119%22%20stroke-width=%223%22/%3E%3Cpath%20d=%22M48.5%2072%20L45%2053%20L55.5%2061%20L64%2046%20L72.5%2061%20L83%2053%20L79.5%2072%20Z%22%20fill=%22#8b5a2b%22%20stroke=%22#4e3119%22%20stroke-width=%222.2%22%20stroke-linejoin=%22round%22/%3E%3Crect%20x=%2248%22%20y=%2274.5%22%20width=%2232%22%20height=%225.5%22%20rx=%222%22%20fill=%22#8b5a2b%22%20stroke=%22#4e3119%22%20stroke-width=%222.2%22/%3E%3Ccircle%20cx=%2245%22%20cy=%2252%22%20r=%222.6%22%20fill=%22#4e3119%22/%3E%3Ccircle%20cx=%2264%22%20cy=%2245%22%20r=%222.6%22%20fill=%22#4e3119%22/%3E%3Ccircle%20cx=%2283%22%20cy=%2252%22%20r=%222.6%22%20fill=%22#4e3119%22/%3E%3C/svg%3E">
 <style>
   :root{
@@ -622,7 +622,7 @@
       <div>
         <h1 class="wordmark">Poly<span>chess</span></h1>
         <div class="sub">Ajedrez sin límites.</div>
-        <div class="appver" id="appVersion">v9.3</div>
+        <div class="appver" id="appVersion">v9.4</div>
       </div>
     </header>
     <div class="newver hidden" id="newVersion"><span id="newVersionText"></span><button class="btn primary" id="btnNewVersion">Actualizar</button></div>
@@ -1174,17 +1174,42 @@ const Engine = (() => {
     const t = now || Date.now();
     for (const q of b.seats) while (b.shown[q] < DICE_N && b.next[q] !== null && t >= b.next[q]) diceStep(b, q, b.next[q]);
   }
-  // Formación al azar (botón "Al azar" o tiempo vencido sin piezas): rey en la primera fila y piezas que alcancen en casillas
-  // libres, hasta quedarse sin puntos o sin lugar (puede sobrar; Jere: "No asegura que se consuma todo el material").
+  // Formación al azar (botón "Al azar" o tiempo vencido sin piezas). v9.4 (Jere, 1/1: "Cambiemos a azar con posiciones siempre
+  // defendidas"): la compra sigue siendo al azar (puede sobrar; Jere: "No asegura que se consuma todo el material"), pero cada
+  // pieza queda defendida por el propio ejército: el rey va al azar en la primera fila y cada pieza, en una casilla libre que
+  // ya defienda lo que está puesto. Al final se revisa todo (una pieza nueva puede cortar la defensa de otra) y lo que quede
+  // sin defender se saca, hasta que no quede nada suelto.
+  function diceDefended(f, j, noKing) { // ¿la casilla j de la formación (0-7 primera fila, 8-15 segunda) está defendida por las propias?
+    const at = k => { const r = k < 8 ? 0 : 1, c = k % 8; return [r, c]; }, pieceAt = (r, c) => (r === 0 || r === 1) && c >= 0 && c < 8 ? f[r * 8 + c] : null;
+    const [r0, c0] = at(j); // fila 0 = primera (abajo), 1 = segunda; "arriba" es +1
+    for (let k = 0; k < 16; k++) {
+      const t = f[k]; if (!t || k === j) continue;
+      const [r, c] = at(k), dr = r0 - r, dc = c0 - c, adr = Math.abs(dr), adc = Math.abs(dc);
+      if (t === 'K' && adr <= 1 && adc <= 1) { if (noKing) continue; return true; }
+      if (t === 'N' && ((adr === 1 && adc === 2) || (adr === 2 && adc === 1))) return true;
+      if (t === 'P' && dr === 1 && adc === 1) return true; // el peón defiende en diagonal hacia adelante
+      const line = (t === 'R' || t === 'Q') && (dr === 0 || dc === 0), diag = (t === 'B' || t === 'Q') && adr === adc;
+      if (line || diag) { const sr = Math.sign(dr), sc = Math.sign(dc); let rr = r + sr, cc = c + sc, free = true;
+        while (rr !== r0 || cc !== c0) { if (pieceAt(rr, cc)) { free = false; break; } rr += sr; cc += sc; }
+        if (free) return true; }
+    }
+    return false;
+  }
   function diceRandom(budget, rand) {
     const r = rand || Math.random, f = new Array(16).fill(null);
     f[Math.floor(r() * 8)] = 'K';
-    let left = budget;
+    let left = budget, fails = 0;
     for (;;) {
       const can = Object.keys(DICE_COST).filter(t => DICE_COST[t] <= left), free = f.map((t, j) => t ? -1 : j).filter(j => j >= 0);
-      if (!can.length || !free.length) break;
-      const t = can[Math.floor(r() * can.length)];
-      f[free[Math.floor(r() * free.length)]] = t; left -= DICE_COST[t];
+      if (!can.length || !free.length || fails > 12) break;
+      // mejor una casilla defendida por otra pieza: el rey no puede recapturar si la pieza que captura está defendida
+      const t = can[Math.floor(r() * can.length)], ok0 = free.filter(j => diceDefended(f, j)), ok1 = ok0.filter(j => diceDefended(f, j, true)), ok = ok1.length ? ok1 : ok0;
+      if (!ok.length) { fails++; continue; }
+      f[ok[Math.floor(r() * ok.length)]] = t; left -= DICE_COST[t];
+    }
+    for (let loose = true; loose;) { // lo que una pieza nueva dejó sin defensa se saca
+      loose = false;
+      for (let j = 0; j < 16; j++) if (f[j] && f[j] !== 'K' && !diceDefended(f, j)) { f[j] = null; loose = true; }
     }
     return f;
   }
@@ -2222,7 +2247,7 @@ const Engine = (() => {
            LAYOUTS: Object.keys(LAYOUTS), packBoard, unpackBoard, FIRST_MOVE_MS,
            // v9.1: lo que no cambia durante una partida (en los mensajes por partes se manda solo al principio)
            STATIC: ['layout', 'players', 'names', 'opts', 'setup', 'styles', 'colors', 'teams', 'variant', 'teamRule', 'shared'],
-           dice: { COST: DICE_COST, BUY_MS: DICE_BUY_MS, N: DICE_N, ROLL_MS: DICE_ROLL_MS, reveal: diceReveal, autoRoll: diceAutoRoll, shown: diceShown, random: diceRandom, roll: diceRoll, sum: diceSum, cost: formCost, valid: validForm, form: diceForm,
+           dice: { COST: DICE_COST, BUY_MS: DICE_BUY_MS, N: DICE_N, ROLL_MS: DICE_ROLL_MS, reveal: diceReveal, autoRoll: diceAutoRoll, shown: diceShown, random: diceRandom, defended: diceDefended, roll: diceRoll, sum: diceSum, cost: formCost, valid: validForm, form: diceForm,
                    buy: diceBuy, setForm: diceSetForm, done: diceDone, snap: diceSnap, finish: diceFinish, auto: diceAuto },
            // compatibilidad: valid, id y homeZone del tablero en cruz
            valid: LAYOUTS.cross.valid, id: (r, c) => r * 14 + c, homeZone: LAYOUTS.cross.homeZone };
@@ -4680,7 +4705,7 @@ const Engine = (() => {
   // Versión publicada: el navegador puede mostrar una copia vieja de la página (GitHub Pages la guarda hasta 10 minutos).
   // Al abrir el inicio se consulta version.json sin caché; si hay una más nueva se ofrece actualizar, y "Actualizar"
   // abre la página con ?v=<versión>, una dirección nueva que el navegador no tiene guardada.
-  const APP_VERSION = '9.3';
+  const APP_VERSION = '9.4';
   const newVersionUrl = (href, v) => { const u = new URL(href); u.searchParams.set('v', v); return u.toString(); }; // conserva ?sala= y ?servidor=
   async function checkVersion() {
     if (typeof fetch !== 'function' || !/^https?:$/.test(location.protocol)) return;
